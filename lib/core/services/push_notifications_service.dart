@@ -1,0 +1,195 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:mafqud/core/navigation/root_navigator.dart';
+import 'package:mafqud/core/services/app_notifications_store.dart';
+import 'package:mafqud/features/posts/presentation/pages/post_detail_page.dart';
+import 'package:onesignal_flutter/onesignal_flutter.dart';
+
+/// Push delivery for Mafqud.
+///
+/// Firebase Authentication remains the source of identity. OneSignal v5 uses
+/// the Firebase UID as the External ID, so a single Mafqud account can be
+/// associated with its push subscriptions on multiple devices.
+///
+/// Important: this class never contains a OneSignal REST API key. Sending
+/// notifications to other users must happen from a trusted backend (for
+/// example a Cloud Function), not from the APK.
+class PushNotificationsService {
+  PushNotificationsService._();
+  static final PushNotificationsService instance = PushNotificationsService._();
+
+  static const _appId = String.fromEnvironment('ONESIGNAL_APP_ID');
+
+  bool _initialized = false;
+  bool _listenersRegistered = false;
+  String? _loggedInUid;
+  Map<String, dynamic>? _pendingNotificationData;
+
+  bool get isConfigured => _appId.isNotEmpty;
+  bool get isInitialized => _initialized;
+
+  Future<void> initialize() async {
+    if (_initialized || !isConfigured) return;
+
+    await OneSignal.initialize(_appId);
+    _registerListeners();
+    _initialized = true;
+  }
+
+  /// Associates the currently authenticated Firebase user with OneSignal.
+  ///
+  /// This method deliberately does NOT request notification permission during
+  /// login. Permission is requested only after the user explicitly enables
+  /// notifications in Settings or through a future onboarding explanation.
+  Future<void> initializeForUser(
+    String uid, {
+    required bool notificationsEnabled,
+  }) async {
+    await initialize();
+    if (!isConfigured || uid.isEmpty) return;
+
+    try {
+      if (_loggedInUid != uid) {
+        await OneSignal.login(uid);
+        _loggedInUid = uid;
+      }
+
+      if (!notificationsEnabled) {
+        await OneSignal.User.pushSubscription.optOut();
+        return;
+      }
+
+      // If permission was already granted (for example after reinstalling the
+      // app without clearing OS notification permission), restore the local
+      // subscription without showing a permission prompt.
+      if (OneSignal.Notifications.permission) {
+        await OneSignal.User.pushSubscription.optIn();
+      }
+    } catch (error, stackTrace) {
+      debugPrint('OneSignal user initialization failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
+  /// Enables/disables push notifications after an explicit user action.
+  ///
+  /// Returns the effective state. This prevents the UI from storing `true`
+  /// when Android/iOS has actually denied the permission.
+  Future<bool> setEnabled(bool enabled) async {
+    await initialize();
+    if (!isConfigured) return enabled;
+
+    try {
+      if (!enabled) {
+        await OneSignal.User.pushSubscription.optOut();
+        return false;
+      }
+
+      if (!OneSignal.Notifications.permission) {
+        final canRequest = await OneSignal.Notifications.canRequest();
+        if (canRequest) {
+          await OneSignal.Notifications.requestPermission(false);
+        }
+      }
+
+      if (!OneSignal.Notifications.permission) {
+        return false;
+      }
+
+      await OneSignal.User.pushSubscription.optIn();
+      return OneSignal.User.pushSubscription.optedIn ?? true;
+    } catch (error, stackTrace) {
+      debugPrint('OneSignal notification preference update failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      return false;
+    }
+  }
+
+  /// Logs the Firebase user out of the OneSignal user model as well.
+  Future<void> unregisterForUser() async {
+    if (!isConfigured || !_initialized) return;
+
+    try {
+      if (_loggedInUid != null) {
+        await OneSignal.logout();
+      }
+    } catch (error, stackTrace) {
+      debugPrint('OneSignal logout failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      _loggedInUid = null;
+    }
+  }
+
+  /// Called once the Flutter Navigator exists. This handles a notification
+  /// opened while the application was cold-starting.
+  void onNavigatorReady() {
+    final data = _pendingNotificationData;
+    _pendingNotificationData = null;
+    if (data != null) {
+      _handleNotificationData(data);
+    }
+  }
+
+  void _registerListeners() {
+    if (_listenersRegistered) return;
+
+    OneSignal.Notifications.addClickListener(_onNotificationClicked);
+    OneSignal.Notifications.addForegroundWillDisplayListener(_onForegroundNotification);
+    _listenersRegistered = true;
+  }
+
+  void _onNotificationClicked(OSNotificationClickEvent event) {
+    final data = event.notification.additionalData;
+    if (data == null || data.isEmpty) return;
+    _handleNotificationData(Map<String, dynamic>.from(data));
+  }
+
+  void _onForegroundNotification(OSNotificationWillDisplayEvent event) {
+    final notification = event.notification;
+    final title = notification.title?.trim();
+    if (title != null && title.isNotEmpty) {
+      AppNotificationsStore.instance.push(
+        title,
+        type: notification.additionalData?['type']?.toString() ?? 'system',
+        data: notification.additionalData ?? const {},
+      );
+    }
+
+    // OneSignal v5 requires explicitly displaying the notification when using
+    // the foreground will-display listener.
+    notification.display();
+  }
+
+  void _handleNotificationData(Map<String, dynamic> data) {
+    final type = data['type']?.toString().trim().toLowerCase();
+    final postId = data['postId']?.toString().trim();
+
+    if (type == 'post' && postId != null && postId.isNotEmpty) {
+      _navigateToPost(postId);
+      return;
+    }
+
+    // Keep the payload queued for future deep-link handlers (community,
+    // comment, profile, etc.) instead of silently losing it.
+    _pendingNotificationData = data;
+  }
+
+  void _navigateToPost(String postId) {
+    final navigator = rootNavigatorKey.currentState;
+    if (navigator == null) {
+      _pendingNotificationData = <String, dynamic>{
+        'type': 'post',
+        'postId': postId,
+      };
+      return;
+    }
+
+    navigator.push(
+      MaterialPageRoute(
+        builder: (_) => PostDetailPage(postId: postId),
+      ),
+    );
+  }
+}

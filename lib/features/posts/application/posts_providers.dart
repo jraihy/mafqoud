@@ -1,0 +1,288 @@
+import 'dart:io';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mafqud/core/models/post_category.dart';
+import 'package:mafqud/core/models/post_status.dart';
+import 'package:mafqud/core/models/report_post.dart';
+import 'package:mafqud/core/utils/search_keywords.dart';
+import 'package:mafqud/features/auth/application/auth_controller.dart';
+import 'package:mafqud/features/posts/data/posts_repository.dart';
+import 'package:mafqud/features/posts/data/storage_repository.dart';
+
+final postsRepositoryProvider = Provider<PostsRepository>((ref) => PostsRepository());
+final storageRepositoryProvider = Provider<StorageRepository>((ref) => StorageRepository());
+
+/// Realtime public feed. Category/status *chip* filtering happens
+/// client-side over this stream (cheap, no extra reads) — but a typed
+/// search query goes through [searchResultsProvider] instead, which
+/// hits Firestore directly so it covers the whole collection, not just
+/// whatever's already streamed in here.
+final publicFeedProvider = StreamProvider<List<ReportPost>>((ref) {
+  return ref.watch(postsRepositoryProvider).watchPublicFeed();
+});
+
+/// Server-side search, keyed by the raw query string so Riverpod
+/// caches identical searches automatically. Returns `null` for an
+/// empty query so callers can distinguish "no query yet" from
+/// "searched and found nothing".
+final searchResultsProvider = FutureProvider.family<List<ReportPost>?, String>((ref, query) async {
+  final keywords = SearchKeywords.forQuery(query);
+  if (keywords.isEmpty) return null;
+
+  final results = await ref.read(postsRepositoryProvider).searchPublic(keywords: keywords);
+
+  // Firestore's arrayContainsAny is "any of these words appear", not
+  // ranked — sort client-side by how many query words actually
+  // matched so a post matching 3/3 words outranks one matching 1/3.
+  final queryWords = keywords.toSet();
+  int score(ReportPost p) {
+    final postWords = SearchKeywords.forPost(title: p.title, body: p.body, location: p.location, category: p.category, status: p.status).toSet();
+    return postWords.intersection(queryWords).length;
+  }
+
+  final sorted = [...results]..sort((a, b) => score(b).compareTo(score(a)));
+  return sorted;
+});
+
+/// "This might be it" — posts of the opposite status sharing keywords
+/// with the given post. This is the app's core value proposition: the
+/// person who found something and the person who lost it, connected
+/// automatically instead of relying on both stumbling onto the same
+/// post by chance.
+///
+/// Keyed by postId (a plain String) rather than the whole [ReportPost]
+/// object — a fresh `ReportPost` instance is built on every Firestore
+/// snapshot even when nothing changed, which would otherwise defeat
+/// Riverpod's family caching and re-run the match query constantly.
+final possibleMatchesProvider = FutureProvider.autoDispose.family<List<ReportPost>, String>((ref, postId) async {
+  final repo = ref.read(postsRepositoryProvider);
+  final post = await repo.fetchById(postId);
+  if (post == null) return const [];
+
+  final keywords = SearchKeywords.forPost(title: post.title, body: post.body, location: post.location, category: post.category, status: post.status);
+  final opposite = post.status == PostStatus.missing ? PostStatus.found : PostStatus.missing;
+  return repo.findPossibleMatches(excludePostId: post.id, keywords: keywords, oppositeOf: opposite);
+});
+
+final postsForCommunityProvider = StreamProvider.autoDispose.family<List<ReportPost>, String>((ref, communityId) {
+  return ref.watch(postsRepositoryProvider).watchForCommunity(communityId);
+});
+
+final postByIdProvider = StreamProvider.autoDispose.family<ReportPost?, String>((ref, postId) {
+  return ref.watch(postsRepositoryProvider).watchById(postId);
+});
+
+final myPostsProvider = StreamProvider<List<ReportPost>>((ref) {
+  final firebaseUser = ref.watch(firebaseUserStreamProvider).value;
+  if (firebaseUser == null) return const Stream.empty();
+  return ref.watch(postsRepositoryProvider).watchOwnedBy(firebaseUser.uid);
+});
+
+/// The user’s private reading list. It stays separate from likes: saving a
+/// report is a quiet follow-up action and never notifies its owner.
+final savedPostIdsProvider = StreamProvider<List<String>>((ref) {
+  final uid = ref.watch(firebaseUserStreamProvider).value?.uid;
+  if (uid == null) return const Stream.empty();
+  return ref.watch(postsRepositoryProvider).watchSavedPostIds(uid);
+});
+
+class SavePostController extends AsyncNotifier<void> {
+  @override
+  Future<void> build() async {}
+
+  Future<void> toggle({required String postId, required bool currentlySaved}) async {
+    final uid = ref.read(firebaseUserStreamProvider).value?.uid;
+    if (uid == null) return;
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(
+      () => ref.read(postsRepositoryProvider).setSaved(uid: uid, postId: postId, saved: !currentlySaved),
+    );
+  }
+}
+
+final savePostControllerProvider = AsyncNotifierProvider<SavePostController, void>(SavePostController.new);
+
+class LikeController extends AsyncNotifier<void> {
+  @override
+  Future<void> build() async {}
+
+  Future<void> toggle(ReportPost post) async {
+    final uid = ref.read(firebaseUserStreamProvider).value?.uid;
+    if (uid == null) return;
+    final currentlyLiked = post.likedByUser(uid);
+    await ref.read(postsRepositoryProvider).setLiked(postId: post.id, uid: uid, liked: !currentlyLiked);
+  }
+}
+
+final likeControllerProvider = AsyncNotifierProvider<LikeController, void>(LikeController.new);
+
+class DeletePostController extends AsyncNotifier<void> {
+  @override
+  Future<void> build() async {}
+
+  Future<bool> delete(ReportPost post) async {
+    state = const AsyncLoading();
+    final result = await AsyncValue.guard(() async {
+      await ref.read(postsRepositoryProvider).deletePost(post.id);
+      await ref.read(storageRepositoryProvider).deleteAll(post.imageUrls);
+    });
+    state = result;
+    return !result.hasError;
+  }
+}
+
+final deletePostControllerProvider = AsyncNotifierProvider<DeletePostController, void>(DeletePostController.new);
+
+class PostResolutionController extends AsyncNotifier<void> {
+  @override
+  Future<void> build() async {}
+
+  Future<bool> setResolution(ReportPost post, PostResolution resolution, {String? closingReason}) async {
+    if (post.resolution == resolution && closingReason == null) return true;
+    state = const AsyncLoading();
+    final result = await AsyncValue.guard(
+      () => ref.read(postsRepositoryProvider).updateResolution(
+        postId: post.id,
+        resolution: resolution,
+        closingReason: closingReason,
+      ),
+    );
+    state = result;
+    return !result.hasError;
+  }
+}
+
+final postResolutionControllerProvider = AsyncNotifierProvider<PostResolutionController, void>(PostResolutionController.new);
+
+/// Draft data collected by the create/edit-post form before submit.
+class PostDraft {
+  const PostDraft({
+    required this.title,
+    required this.body,
+    required this.category,
+    required this.status,
+    required this.location,
+    required this.phone,
+    required this.sharePhone,
+    required this.newImageFiles,
+    required this.existingImageUrls,
+    required this.audience,
+    this.communityId,
+    this.recipientUserIds = const <String>[],
+    this.geoPoint,
+    this.commentsOnly = false,
+  });
+
+  final String title;
+  final String body;
+  final PostCategory category;
+  final PostStatus status;
+  final String location;
+  final String phone;
+  /// A phone number is written to the public post only after explicit consent.
+  final bool sharePhone;
+  final List<File> newImageFiles;
+  final List<String> existingImageUrls;
+  final PostAudience audience;
+  final String? communityId;
+  final List<String> recipientUserIds;
+  final GeoPoint? geoPoint;
+  final bool commentsOnly;
+}
+
+class CreatePostController extends AsyncNotifier<void> {
+  /// Upload progress across all pending images, 0..1. Watched by the
+  /// submit button to show a real progress indicator instead of a
+  /// generic spinner during potentially slow multi-image uploads.
+  late final ValueNotifier<double> uploadProgress;
+
+  @override
+  Future<void> build() async {
+    uploadProgress = ValueNotifier(0);
+    ref.onDispose(uploadProgress.dispose);
+  }
+
+  Future<bool> submit(PostDraft draft, {ReportPost? existingPost}) async {
+    final firebaseUser = ref.read(firebaseUserStreamProvider).value;
+    if (firebaseUser == null) {
+      state = AsyncError('not-signed-in', StackTrace.current);
+      return false;
+    }
+
+    state = const AsyncLoading();
+    uploadProgress.value = 0;
+
+    final result = await AsyncValue.guard(() async {
+      final postsRepo = ref.read(postsRepositoryProvider);
+      final storageRepo = ref.read(storageRepositoryProvider);
+      final postId = existingPost?.id ?? postsRepo.newPostId();
+      final uploadedUrls = <String>[];
+
+      try {
+        for (var i = 0; i < draft.newImageFiles.length; i++) {
+          final url = await storageRepo.uploadPostImage(
+            uid: firebaseUser.uid,
+            postId: postId,
+            file: draft.newImageFiles[i],
+            index: draft.existingImageUrls.length + i,
+            onProgress: (p) {
+              final overallCount = draft.newImageFiles.length;
+              uploadProgress.value = overallCount == 0 ? 1 : (i + p) / overallCount;
+            },
+          );
+          uploadedUrls.add(url);
+        }
+
+        final profile = ref.read(currentUserProfileProvider).value;
+        final isVerified = profile?.isVerified ?? false;
+        final authorName = (profile?.fullName != null && profile!.fullName.isNotEmpty)
+            ? profile.fullName
+            : (firebaseUser.displayName ?? '');
+
+        final post = ReportPost(
+          id: postId,
+          ownerUid: firebaseUser.uid,
+          title: draft.title,
+          body: draft.body,
+          category: draft.category,
+          status: draft.status,
+          location: draft.location,
+          imageUrls: [...draft.existingImageUrls, ...uploadedUrls],
+          createdAt: existingPost?.createdAt ?? DateTime.now(),
+          phone: draft.sharePhone ? draft.phone : '',
+          reporterName: authorName,
+          likedBy: existingPost?.likedBy ?? const [],
+          commentsCount: existingPost?.commentsCount ?? 0,
+          communityId: draft.audience == PostAudience.community ? draft.communityId : null,
+          audience: draft.audience,
+          recipientUserIds: draft.recipientUserIds,
+          geoPoint: draft.geoPoint ?? existingPost?.geoPoint,
+          isAuthorVerified: isVerified,
+          commentsOnly: draft.commentsOnly,
+          viewsCount: existingPost?.viewsCount ?? 0,
+          closingReason: existingPost?.closingReason ?? '',
+          resolution: existingPost?.resolution ?? PostResolution.open,
+          resolvedAt: existingPost?.resolvedAt,
+        );
+
+        if (existingPost != null) {
+          await postsRepo.updatePost(post);
+          final removedUrls = existingPost.imageUrls.where((url) => !post.imageUrls.contains(url)).toList();
+          if (removedUrls.isNotEmpty) await storageRepo.deleteAll(removedUrls);
+        } else {
+          await postsRepo.createPostWithId(post);
+        }
+        uploadProgress.value = 1;
+      } catch (error, stackTrace) {
+        if (uploadedUrls.isNotEmpty) await storageRepo.deleteAll(uploadedUrls);
+        Error.throwWithStackTrace(error, stackTrace);
+      }
+    });
+
+    return !result.hasError;
+  }
+}
+
+final createPostControllerProvider = AsyncNotifierProvider<CreatePostController, void>(CreatePostController.new);

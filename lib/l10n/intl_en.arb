@@ -1,0 +1,147 @@
+{
+  "@@locale": "en",
+  "appName": "Mafqud",
+  "@appName": {
+    "description": "The name of the application"
+  },
+  "arabicLang": "Arabic",
+  "@arabicLang": {
+    "description": "Arabic language option name"
+  },
+  "englishLang": "English",
+  "@englishLang": {
+    "description": "English language option name"
+  },
+  "flagArabic": "🇸🇦",
+  "@flagArabic": {
+    "description": "Emoji flag for Arabic language"
+  },
+  "flagEnglish": "🇺🇸",
+  "@flagEnglish": {
+    "description": "Emoji flag for English language"
+  },
+  "google": "Google",
+  "@google": {
+    "description": "Google brand name"
+  },
+  "distanceKm": "{count} km",
+  "@distanceKm": {
+    "description": "Distance in kilometers",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "imageIndexCounter": "{current} / {total}",
+  "@imageIndexCounter": {
+    "description": "Current image index out of total images with spaces",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "imageIndexCompact": "{current}/{total}",
+  "@imageIndexCompact": {
+    "description": "Compact current image index out of total",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "selectedCount": "{count}",
+  "@selectedCount": {
+    "description": "Selected item count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "photoCount": "{count}",
+  "@photoCount": {
+    "description": "Photo count indicator",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statusWithCategory": "{status} • {category}",
+  "@statusWithCategory": {
+    "description": "Combined post status and category label",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "postsCount": "{count}",
+  "@postsCount": {
+    "description": "Number of posts",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statusLabel": "Status: {status}",
+  "@statusLabel": {
+    "description": "Status prefix and label",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryWithTime": "{category} • {timeAgo}",
+  "@categoryWithTime": {
+    "description": "Combined category and relative time label",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "timeAgo": {
+        "type": "String"
+      }
+    }
+  },
+  "likesCount": "{count}",
+  "@likesCount": {
+    "description": "Number of likes received",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "membersCount": "{count} members",
+  "@membersCount": {
+    "description": "Number of community members",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "attachedPhotosCount": "{count} attached",
+  "@attachedPhotosCount": {
+    "description": "Number of attached photos",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
+}

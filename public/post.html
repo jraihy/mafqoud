@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>بلاغ - تطبيق مفقود</title>
+  <meta name="description" content="تفاصيل البلاغ على منصة مفقود - منصة بلاغات المفقودات والموجودات">
+  
+  <!-- Open Graph / Meta for Social Previews (WhatsApp, Telegram, Twitter) -->
+  <meta property="og:type" content="article">
+  <meta property="og:title" id="ogTitle" content="بلاغ على تطبيق مفقود">
+  <meta property="og:description" id="ogDesc" content="تفاصيل البلاغ على تطبيق مفقود">
+  <meta property="og:site_name" content="مفقود - Mafqud">
+  <meta name="theme-color" content="#0B1512">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-dark: #070D0B;
+      --surface-card: #0F1A16;
+      --surface-elevated: #152620;
+      --surface-hover: #1C332B;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-accent: rgba(226, 150, 90, 0.35);
+      --brand-primary: #E2965A;
+      --brand-glow: rgba(226, 150, 90, 0.25);
+      --brand-dark: #201206;
+      --text-primary: #F0F4F2;
+      --text-secondary: #9EAEA7;
+      --text-muted: #64756E;
+      --status-missing: #E74C3C;
+      --status-missing-bg: rgba(231, 76, 60, 0.15);
+      --status-found: #2ECC71;
+      --status-found-bg: rgba(46, 204, 113, 0.15);
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-xl: 28px;
+      --font-cairo: 'Cairo', system-ui, sans-serif;
+      --font-tajawal: 'Tajawal', system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-primary);
+      font-family: var(--font-tajawal);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      background-image: 
+        radial-gradient(ellipse at 50% -20%, rgba(226, 150, 90, 0.15), transparent 70%),
+        radial-gradient(circle at 10% 30%, rgba(35, 74, 62, 0.2), transparent 40%),
+        radial-gradient(circle at 90% 70%, rgba(46, 204, 113, 0.1), transparent 50%);
+      background-attachment: fixed;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 580px;
+      margin: 0 auto;
+      padding-bottom: 40px;
+    }
+
+    /* Top Navigation / Brand Bar */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: rgba(15, 26, 22, 0.7);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      margin-bottom: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text-primary);
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      background: linear-gradient(135deg, #E2965A, #D37A38);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 20px;
+      color: #201206;
+      box-shadow: 0 2px 10px var(--brand-glow);
+    }
+
+    .brand-text h1 {
+      font-family: var(--font-cairo);
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1.2;
+      background: linear-gradient(135deg, #FFF, #C9DFD5);
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-text p {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .header-download-btn {
+      padding: 8px 16px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--brand-primary);
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .header-download-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--brand-primary);
+      transform: translateY(-1px);
+    }
+
+    /* Main Card */
+    .post-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+      position: relative;
+    }
+
+    /* Post Media / Placeholder */
+    .media-container {
+      width: 100%;
+      height: 280px;
+      position: relative;
+      background: linear-gradient(180deg, #16241E 0%, #0D1612 100%);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .media-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .media-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      color: var(--text-muted);
+    }
+
+    .placeholder-icon-circle {
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: rgba(226, 150, 90, 0.12);
+      border: 1.5px solid rgba(226, 150, 90, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 34px;
+    }
+
+    /* Floating Badges over Media */
+    .status-badge-floating {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    }
+
+    .badge-missing {
+      background: rgba(231, 76, 60, 0.85);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .badge-found {
+      background: rgba(46, 204, 113, 0.85);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .category-badge-floating {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      background: rgba(10, 20, 16, 0.75);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      backdrop-filter: blur(12px);
+    }
+
+    /* Card Content */
+    .card-content {
+      padding: 24px;
+    }
+
+    .post-title {
+      font-family: var(--font-cairo);
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--text-primary);
+      margin-bottom: 12px;
+      line-height: 1.35;
+    }
+
+    .post-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .meta-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .post-body {
+      font-size: 15px;
+      line-height: 1.8;
+      color: #D6E2DC;
+      margin-bottom: 22px;
+      white-space: pre-wrap;
+    }
+
+    /* Info Pill Cards */
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    @media (min-width: 480px) {
+      .info-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .info-card {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .info-card-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: rgba(226, 150, 90, 0.12);
+      color: var(--brand-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .info-card-text {
+      overflow: hidden;
+    }
+
+    .info-card-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .info-card-value {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* CTA Section inside Card */
+    .action-container {
+      background: linear-gradient(180deg, rgba(226, 150, 90, 0.08) 0%, rgba(35, 74, 62, 0.12) 100%);
+      border: 1px solid var(--border-accent);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      margin-top: 10px;
+      text-align: center;
+    }
+
+    .action-title {
+      font-family: var(--font-cairo);
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+
+    .action-subtitle {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 18px;
+      line-height: 1.5;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px 20px;
+      border-radius: var(--radius-md);
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-decoration: none;
+      transition: all 0.25s ease;
+      font-family: var(--font-cairo);
+      border: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #E2965A, #D27937);
+      color: #201206;
+      box-shadow: 0 6px 24px var(--brand-glow);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(226, 150, 90, 0.4);
+    }
+
+    .btn-secondary {
+      background: var(--surface-elevated);
+      color: #2ECC71;
+      border: 1px solid rgba(46, 204, 113, 0.4);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(46, 204, 113, 0.1);
+      border-color: #2ECC71;
+      transform: translateY(-1px);
+    }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .btn-outline:hover {
+      color: var(--text-primary);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    /* Fallback Banner */
+    .app-status-notice {
+      display: none;
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(226, 150, 90, 0.15);
+      border: 1px solid var(--border-accent);
+      color: var(--brand-primary);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    /* Loading Skeleton */
+    .skeleton {
+      background: linear-gradient(90deg, #13221C 25%, #1B3028 50%, #13221C 75%);
+      background-size: 200% 100%;
+      animation: skeleton-loading 1.5s infinite;
+      border-radius: 8px;
+    }
+
+    @keyframes skeleton-loading {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .sk-media { height: 260px; border-radius: 0; }
+    .sk-title { height: 28px; width: 70%; margin-bottom: 16px; }
+    .sk-meta { height: 16px; width: 45%; margin-bottom: 20px; }
+    .sk-line { height: 14px; width: 100%; margin-bottom: 8px; }
+    .sk-line-short { height: 14px; width: 60%; margin-bottom: 24px; }
+
+    /* Footer */
+    footer {
+      margin-top: 30px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    footer a {
+      color: var(--brand-primary);
+      text-decoration: none;
+    }
+
+    /* Toast notification */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: #1B322A;
+      color: #FFF;
+      border: 1px solid var(--border-accent);
+      padding: 12px 24px;
+      border-radius: 30px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      z-index: 999;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- Brand Header -->
+    <header>
+      <a href="/" class="brand-logo">
+        <div class="brand-icon">م</div>
+        <div class="brand-text">
+          <h1>مفقود</h1>
+          <p>منصة بلاغات المفقودات والموجودات</p>
+        </div>
+      </a>
+      <a href="/" class="header-download-btn">
+        <span>تحميل التطبيق</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </a>
+    </header>
+
+    <!-- Post Details Card -->
+    <div class="post-card" id="postCard">
+      <!-- Loading Skeleton initially -->
+      <div id="skeletonView">
+        <div class="skeleton sk-media"></div>
+        <div class="card-content">
+          <div class="skeleton sk-title"></div>
+          <div class="skeleton sk-meta"></div>
+          <div class="skeleton sk-line"></div>
+          <div class="skeleton sk-line"></div>
+          <div class="skeleton sk-line-short"></div>
+        </div>
+      </div>
+
+      <!-- Loaded Content View -->
+      <div id="contentView" style="display: none;">
+        <!-- Media / Header Photo -->
+        <div class="media-container" id="mediaContainer">
+          <div class="status-badge-floating" id="statusBadge">
+            <span id="statusIcon">●</span>
+            <span id="statusText">مفقود</span>
+          </div>
+          <div class="category-badge-floating" id="categoryBadge">
+            <span id="categoryText">تصنيف</span>
+          </div>
+          <div id="mediaPlaceholder" class="media-placeholder">
+            <div class="placeholder-icon-circle" id="categoryIcon">🔍</div>
+            <span id="placeholderLabel">بلاغ مسجل</span>
+          </div>
+          <img id="postImage" class="media-img" src="" alt="صورة البلاغ" style="display: none;" onerror="this.style.display='none'; document.getElementById('mediaPlaceholder').style.display='flex';">
+        </div>
+
+        <!-- Post Information -->
+        <div class="card-content">
+          <h2 class="post-title" id="postTitle">جاري تحميل تفاصيل البلاغ...</h2>
+
+          <div class="post-meta-row">
+            <div class="meta-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span id="postTime">--</span>
+            </div>
+            <div class="meta-item" id="reporterMeta">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <span id="reporterName">معلن البلاغ</span>
+            </div>
+            <div class="meta-item" id="viewsMeta">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <span id="viewsCount">0 مشاهدة</span>
+            </div>
+          </div>
+
+          <div class="post-body" id="postBody"></div>
+
+          <!-- Info Grid (Location, Resolution) -->
+          <div class="info-grid">
+            <div class="info-card" id="locationCard">
+              <div class="info-card-icon">📍</div>
+              <div class="info-card-text">
+                <div class="info-card-label">الموقع الجغرافي</div>
+                <div class="info-card-value" id="postLocation">غير محدد</div>
+              </div>
+            </div>
+
+            <div class="info-card" id="resolutionCard">
+              <div class="info-card-icon">⏱️</div>
+              <div class="info-card-text">
+                <div class="info-card-label">حالة المتابعة</div>
+                <div class="info-card-value" id="postResolution">نشط وقيد المتابعة</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- App Actions CTA Section -->
+          <div class="action-container">
+            <div class="action-title">للتواصل مع صاحب البلاغ أو تقديم معلومات</div>
+            <div class="action-subtitle">افتح البلاغ داخل تطبيق «مفقود» للدردشة الفورية وإرسال الأدلة والإشعارات</div>
+
+            <div class="btn-group">
+              <!-- Primary: Open in Mafqud App -->
+              <button id="openInAppBtn" class="btn btn-primary" onclick="openInApp()">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                <span>فتح في تطبيق مفقود</span>
+              </button>
+
+              <!-- Secondary: Download App APK -->
+              <a id="downloadAppBtn" href="/" class="btn btn-secondary">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>تحميل تطبيق مفقود (إذا لم يكن مثبتًا)</span>
+              </a>
+
+              <!-- Share Link -->
+              <button class="btn btn-outline" onclick="shareReport()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                <span>نسخ ومشاركة رابط البلاغ</span>
+              </button>
+            </div>
+
+            <!-- Fallback Hint if app isn't installed -->
+            <div class="app-status-notice" id="appNotice">
+              💡 إذا لم يفتح التطبيق تلقائيًا، فهذا يعني أنه غير مثبت على جهازك بعد. اضغط على زر <strong>تحميل تطبيق مفقود</strong> لتثبيته خلال ثوانٍ.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Error View -->
+      <div id="errorView" style="display: none; padding: 48px 24px; text-align: center;">
+        <div style="font-size: 48px; margin-bottom: 16px;">⚠️</div>
+        <h3 style="font-family: var(--font-cairo); font-size: 20px; font-weight: 800; margin-bottom: 8px;">تعذر العثور على هذا البلاغ</h3>
+        <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 24px; line-height: 1.6;">قد يكون البلاغ قد تم حذفه من قِبل صاحبه، أو انتهت صلاحية الرابط، أو تم حظر الوصول إليه.</p>
+        <a href="/" class="btn btn-primary" style="display: inline-flex; width: auto; padding: 12px 28px;">العودة للصفحة الرئيسية</a>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+      <p>© 2026 تطبيق مفقود (Mafqud) - جميع الحقوق محفوظة</p>
+      <p style="margin-top: 6px;">منصة آمنة ومجانية بالكامل لإعادة المفقودات لأصحابها</p>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast">تم نسخ الرابط للحافظة بنجاح</div>
+
+  <script>
+    // Extract Post ID from URL pathname or search query
+    // Handles: /post/:id or /post.html?id=:id or ?id=:id
+    function getPostId() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const queryId = urlParams.get('id');
+      if (queryId) return queryId;
+
+      const segments = window.location.pathname.split('/').filter(Boolean);
+      const postIdx = segments.indexOf('post');
+      if (postIdx !== -1 && postIdx + 1 < segments.length) {
+        return segments[postIdx + 1].split('?')[0].split('#')[0];
+      }
+      if (segments.length > 0 && segments[0] !== 'post' && segments[0] !== 'post.html') {
+        return segments[segments.length - 1];
+      }
+      return null;
+    }
+
+    const currentPostId = getPostId();
+
+    const categoryLabelsAr = {
+      'people': { name: 'أشخاص وأطفال', icon: '👤' },
+      'animals': { name: 'حيوانات أليفة', icon: '🐾' },
+      'electronics': { name: 'إلكترونيات وهواتف', icon: '📱' },
+      'documents': { name: 'وثائق ومستندات رسمية', icon: '📄' },
+      'jewelry': { name: 'مجوهرات وساعات', icon: '💍' },
+      'bags': { name: 'حقائب ومحافظ', icon: '🎒' },
+      'keys': { name: 'مفاتيح ومقتنيات', icon: '🔑' },
+      'vehicles': { name: 'مركبات ودراجات', icon: '🚗' },
+      'other': { name: 'أغراض أخرى', icon: '📦' }
+    };
+
+    const resolutionLabelsAr = {
+      'open': 'نشط وقيد المتابعة',
+      'underReview': 'قيد المراجعة والتدقيق',
+      'found': 'تم العثور عليه',
+      'delivered': 'تم التسليم لأصحابه',
+      'resolved': 'تمت التسوية',
+      'closed': 'مغلق ومؤرشف'
+    };
+
+    let postData = null;
+
+    async function fetchPostDetails() {
+      if (!currentPostId) {
+        showError();
+        return;
+      }
+
+      try {
+        const firestoreUrl = `https://firestore.googleapis.com/v1/projects/mafqud-app-2026/databases/(default)/documents/posts/${encodeURIComponent(currentPostId)}`;
+        const response = await fetch(firestoreUrl);
+        
+        if (!response.ok) {
+          showError();
+          return;
+        }
+
+        const data = await response.json();
+        renderPost(data.fields);
+      } catch (err) {
+        console.error('Error fetching post:', err);
+        showError();
+      }
+    }
+
+    function renderPost(fields) {
+      if (!fields) {
+        showError();
+        return;
+      }
+
+      postData = fields;
+
+      const title = fields.title?.stringValue || 'بلاغ بدون عنوان';
+      const body = fields.body?.stringValue || '';
+      const status = fields.status?.stringValue || 'missing';
+      const category = fields.category?.stringValue || 'other';
+      const location = fields.location?.stringValue || '';
+      const reporterName = fields.reporterName?.stringValue || 'فاعل خير';
+      const resolution = fields.resolution?.stringValue || 'open';
+      const viewsCount = fields.viewsCount?.integerValue || '0';
+      const imageUrls = fields.imageUrls?.arrayValue?.values || [];
+      const isMissing = status === 'missing';
+
+      // Update Page Meta
+      document.title = `${isMissing ? 'مفقود' : 'معثور عليه'}: ${title} - تطبيق مفقود`;
+      document.getElementById('ogTitle').content = `${isMissing ? 'مفقود' : 'معثور عليه'}: ${title}`;
+      document.getElementById('ogDesc').content = body ? body.substring(0, 150) : (location ? `الموقع: ${location}` : 'تفاصيل البلاغ على تطبيق مفقود');
+
+      // Update UI elements
+      document.getElementById('postTitle').textContent = title;
+      document.getElementById('postBody').textContent = body || 'لا يوجد وصف إضافي للبلاغ.';
+      document.getElementById('reporterName').textContent = reporterName;
+      document.getElementById('viewsCount').textContent = `${viewsCount} مشاهدة`;
+
+      // Status Badge
+      const statusBadge = document.getElementById('statusBadge');
+      const statusText = document.getElementById('statusText');
+      if (isMissing) {
+        statusBadge.className = 'status-badge-floating badge-missing';
+        statusText.textContent = 'مفقود';
+      } else {
+        statusBadge.className = 'status-badge-floating badge-found';
+        statusText.textContent = 'معثور عليه';
+      }
+
+      // Category Badge & Icon
+      const catInfo = categoryLabelsAr[category] || categoryLabelsAr['other'];
+      document.getElementById('categoryText').textContent = catInfo.name;
+      document.getElementById('categoryIcon').textContent = catInfo.icon;
+      document.getElementById('placeholderLabel').textContent = catInfo.name;
+
+      // Location
+      if (location) {
+        document.getElementById('postLocation').textContent = location;
+      } else {
+        document.getElementById('postLocation').textContent = 'غير محدد بالوصف';
+      }
+
+      // Resolution
+      const resLabel = resolutionLabelsAr[resolution] || resolutionLabelsAr['open'];
+      document.getElementById('postResolution').textContent = resLabel;
+
+      // Image
+      if (imageUrls.length > 0 && imageUrls[0].stringValue) {
+        const img = document.getElementById('postImage');
+        img.src = imageUrls[0].stringValue;
+        img.style.display = 'block';
+        document.getElementById('mediaPlaceholder').style.display = 'none';
+      }
+
+      // Relative Date
+      if (fields.createdAt?.timestampValue) {
+        const date = new Date(fields.createdAt.timestampValue);
+        document.getElementById('postTime').textContent = formatRelativeDate(date);
+      }
+
+      // Hide skeleton, show content
+      document.getElementById('skeletonView').style.display = 'none';
+      document.getElementById('contentView').style.display = 'block';
+    }
+
+    function formatRelativeDate(date) {
+      const now = new Date();
+      const diffMs = now - date;
+      const diffMins = Math.floor(diffMs / (1000 * 60));
+      const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+      if (diffMins < 5) return 'الآن';
+      if (diffMins < 60) return `منذ ${diffMins} دقيقة`;
+      if (diffHours < 24) return `منذ ${diffHours} ساعة`;
+      if (diffDays === 1) return 'أمس';
+      if (diffDays < 7) return `منذ ${diffDays} أيام`;
+      return date.toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' });
+    }
+
+    function showError() {
+      document.getElementById('skeletonView').style.display = 'none';
+      document.getElementById('contentView').style.display = 'none';
+      document.getElementById('errorView').style.display = 'block';
+    }
+
+    // Open report in Mafqud App with Android Intent & Custom Scheme
+    function openInApp() {
+      if (!currentPostId) return;
+
+      const notice = document.getElementById('appNotice');
+      notice.style.display = 'block';
+
+      // 1. Android Intent format (Directly launches package if installed, opens smoothly)
+      const androidIntentUrl = `intent://mafqud-app-2026.web.app/post/${currentPostId}#Intent;scheme=https;package=com.mafqud.app;end`;
+      
+      // 2. Custom App Scheme format
+      const customSchemeUrl = `mafqud://post/${currentPostId}`;
+
+      // Detect User Agent
+      const isAndroid = /Android/i.test(navigator.userAgent);
+
+      if (isAndroid) {
+        // Try Android intent first
+        window.location.href = androidIntentUrl;
+      } else {
+        // iOS or fallback
+        window.location.href = customSchemeUrl;
+      }
+
+      // Fallback timer: If still on page after 1.8 seconds, scroll gently to download button
+      setTimeout(() => {
+        const downloadBtn = document.getElementById('downloadAppBtn');
+        downloadBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 1800);
+    }
+
+    // Share report URL
+    function shareReport() {
+      const url = window.location.href;
+      const title = document.title;
+      
+      if (navigator.share) {
+        navigator.share({
+          title: title,
+          text: document.getElementById('postTitle')?.textContent || title,
+          url: url
+        }).catch(() => {});
+      } else {
+        navigator.clipboard.writeText(url).then(() => {
+          showToast('تم نسخ رابط البلاغ للحافظة بنجاح');
+        }).catch(() => {
+          showToast('رابط البلاغ: ' + url);
+        });
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    // Initialize on page load
+    fetchPostDetails();
+  </script>
+</body>
+</html>

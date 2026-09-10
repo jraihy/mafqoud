@@ -1,0 +1,725 @@
+import 'dart:io';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:mafqud/core/theme/app_color_tokens.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:mafqud/core/models/post_category.dart';
+import 'package:mafqud/core/models/post_status.dart';
+import 'package:mafqud/core/models/report_post.dart';
+import 'package:mafqud/core/providers/locale_controller.dart';
+import 'package:mafqud/core/services/geocoding_service.dart';
+import 'package:mafqud/core/theme/app_dimens.dart';
+import 'package:mafqud/core/theme/theme_extensions.dart';
+import 'package:mafqud/features/communities/application/communities_providers.dart';
+import 'package:mafqud/features/communities/domain/community_member.dart';
+import 'package:mafqud/features/posts/application/posts_providers.dart';
+import 'package:mafqud/features/posts/presentation/widgets/recipient_picker_sheet.dart';
+import 'package:mafqud/shared/widgets/app_button.dart';
+import 'package:mafqud/shared/widgets/app_text_field.dart';
+
+class CreatePostPage extends ConsumerStatefulWidget {
+  const CreatePostPage({
+    required this.postStatus,
+    required this.category,
+    this.existingPost,
+    this.communityId,
+    super.key,
+  });
+
+  final PostStatus postStatus;
+  final PostCategory category;
+  final ReportPost? existingPost;
+  final String? communityId;
+
+  @override
+  ConsumerState<CreatePostPage> createState() => _CreatePostPageState();
+}
+
+class _CreatePostPageState extends ConsumerState<CreatePostPage> {
+  final _titleController = TextEditingController();
+  final _locationController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _descController = TextEditingController();
+  final _picker = ImagePicker();
+
+  final List<File> _newPhotos = [];
+  final List<String> _existingPhotoUrls = [];
+
+  late PostStatus _status;
+  late PostCategory _category;
+  late PostAudience _audience;
+  String? _communityId;
+  final _communityController = TextEditingController();
+  Set<String> _selectedRecipients = {};
+  GeoPoint? _geoPoint;
+  bool _sharePhone = false;
+  bool _commentsOnly = false;
+  bool _isLocating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existingPost;
+    _status = existing?.status ?? widget.postStatus;
+    _category = existing?.category ?? widget.category;
+    _audience = existing?.audience ?? (widget.communityId != null ? PostAudience.community : PostAudience.public);
+    _communityId = existing?.communityId ?? widget.communityId;
+    _communityController.text = _communityId ?? '';
+    _selectedRecipients = {...(existing?.recipientUserIds ?? const [])};
+    _geoPoint = existing?.geoPoint;
+
+    if (existing != null) {
+      _titleController.text = existing.title;
+      _locationController.text = existing.location;
+      _phoneController.text = existing.phone;
+      _sharePhone = existing.phone.isNotEmpty;
+      _commentsOnly = existing.commentsOnly;
+      _descController.text = existing.body;
+      _existingPhotoUrls.addAll(existing.imageUrls);
+    }
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _locationController.dispose();
+    _phoneController.dispose();
+    _descController.dispose();
+    _communityController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _attachCurrentLocation(bool isAr) async {
+    HapticFeedback.selectionClick();
+    setState(() => _isLocating = true);
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(isAr ? 'إذن الموقع مطلوب لإرفاق موقعك الحالي.' : 'Location permission is needed to attach your current spot.')),
+          );
+        }
+        return;
+      }
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(isAr ? 'خدمة الموقع غير مفعّلة على الجهاز.' : 'Location services are turned off on this device.')),
+          );
+        }
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium));
+      if (!mounted) return;
+      setState(() => _geoPoint = GeoPoint(position.latitude, position.longitude));
+
+      // Auto-populate address field if currently empty
+      if (_locationController.text.trim().isEmpty) {
+        final resolved = await GeocodingService.instance.reverseGeocode(
+          latitude: position.latitude,
+          longitude: position.longitude,
+          isArabic: isAr,
+        );
+        if (mounted && _locationController.text.trim().isEmpty) {
+          final fallbackText = isAr ? 'موقع جغرافي محدد' : 'Pinned Location';
+          setState(() {
+            _locationController.text = resolved ?? fallbackText;
+          });
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isAr ? 'تعذر تحديد موقعك الحالي.' : 'Couldn\'t determine your current location.')));
+      }
+    } finally {
+      if (mounted) setState(() => _isLocating = false);
+    }
+  }
+
+  Widget _buildGeoAttachRow(bool isAr, AppColorTokens t) {
+    final attached = _geoPoint != null;
+    return GestureDetector(
+      onTap: _isLocating ? null : () => _attachCurrentLocation(isAr),
+      child: Row(
+        children: [
+          if (_isLocating)
+            SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: t.brandPrimary))
+          else
+            Icon(attached ? Icons.check_circle_rounded : Icons.my_location_rounded, size: 16, color: attached ? t.success : t.brandPrimary),
+          const SizedBox(width: 6),
+          Text(
+            attached
+                ? (isAr ? 'تم إرفاق موقعك الحالي — هيساعد في تنبيه القريبين منك' : 'Current location attached — helps notify nearby users')
+                : (isAr ? 'إرفاق موقعي الحالي (اختياري)' : 'Attach my current location (optional)'),
+            style: GoogleFonts.tajawal(fontSize: 12, fontWeight: FontWeight.w600, color: attached ? t.success : t.brandPrimary),
+          ),
+          if (attached) ...[
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: () => setState(() {
+                _geoPoint = null;
+                if (_locationController.text == 'موقع جغرافي محدد' || _locationController.text == 'Pinned Location') {
+                  _locationController.clear();
+                }
+              }),
+              child: Icon(Icons.close_rounded, size: 15, color: t.textMuted),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickPhotos(bool isAr) async {
+    HapticFeedback.lightImpact();
+    final theme = Theme.of(context);
+
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: theme.colorScheme.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.photo_library_outlined),
+                  title: Text(isAr ? 'اختيار عدة صور من المعرض' : 'Choose photos from Gallery'),
+                  onTap: () => Navigator.pop(context, ImageSource.gallery),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.photo_camera_outlined),
+                  title: Text(isAr ? 'التقاط صورة من الكاميرا' : 'Take a photo'),
+                  onTap: () => Navigator.pop(context, ImageSource.camera),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (source == null || !mounted) return;
+
+    if (source == ImageSource.gallery) {
+      final picked = await _picker.pickMultiImage(maxWidth: 1600, imageQuality: 85);
+      if (picked.isEmpty || !mounted) return;
+      final remaining = 10 - _existingPhotoUrls.length - _newPhotos.length;
+      if (remaining <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isAr ? 'يمكنك إضافة 10 صور كحد أقصى.' : 'You can add up to 10 images.')));
+        return;
+      }
+      final files = picked.take(remaining).map((f) => File(f.path)).toList();
+      setState(() => _newPhotos.addAll(files));
+      if (picked.length > remaining) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isAr ? 'تمت إضافة أول 10 صور فقط.' : 'Only the first 10 images were added.')));
+      }
+    } else {
+      final picked = await _picker.pickImage(source: ImageSource.camera, maxWidth: 1600, imageQuality: 85);
+      if (picked == null || !mounted) return;
+      if (_existingPhotoUrls.length + _newPhotos.length >= 10) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isAr ? 'يمكنك إضافة 10 صور كحد أقصى.' : 'You can add up to 10 images.')));
+        return;
+      }
+      setState(() => _newPhotos.add(File(picked.path)));
+    }
+  }
+
+  void _removeNewPhoto(int index) {
+    HapticFeedback.selectionClick();
+    setState(() => _newPhotos.removeAt(index));
+  }
+
+  void _removeExistingPhoto(int index) {
+    HapticFeedback.selectionClick();
+    setState(() => _existingPhotoUrls.removeAt(index));
+  }
+
+  Future<void> _submit(bool isAr) async {
+    final title = _titleController.text.trim();
+    if (title.isEmpty || title.length > 160) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isAr ? 'اكتب عنوانًا واضحًا بحد أقصى 160 حرفًا.' : 'Enter a clear title up to 160 characters.')));
+      return;
+    }
+    final body = _descController.text.trim();
+    if (body.length > 5000) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isAr ? 'الوصف طويل جدًا (الحد الأقصى 5000 حرف).' : 'Description is too long (max 5000 characters).')));
+      return;
+    }
+    if (_audience == PostAudience.community && _communityController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isAr ? 'اختر مجتمعًا صالحًا أولًا.' : 'Choose a valid community first.')));
+      return;
+    }
+    if (_audience == PostAudience.specific && _selectedRecipients.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(isAr ? 'اختر مستلمًا واحدًا على الأقل.' : 'Select at least one recipient.')));
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(isAr ? 'مراجعة البلاغ' : 'Review report'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: GoogleFonts.cairo(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            Text(
+              body.isEmpty
+                  ? (isAr ? 'بدون وصف' : 'No description')
+                  : body,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: context.tokens.textSecondary, height: 1.45),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              isAr
+                  ? '${_newPhotos.length + _existingPhotoUrls.length} صورة • ${_status.label(true)} • ${_category.label(true)}'
+                  : '${_newPhotos.length + _existingPhotoUrls.length} photos • ${_status.label(false)} • ${_category.label(false)}',
+              style: TextStyle(fontSize: 12, color: context.tokens.textMuted),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(isAr ? 'تعديل' : 'Edit'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(isAr ? 'نشر البلاغ' : 'Publish'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    HapticFeedback.mediumImpact();
+
+    final resolvedLocation = _locationController.text.trim().isNotEmpty
+        ? _locationController.text.trim()
+        : (_geoPoint != null
+            ? (isAr ? 'موقع جغرافي محدد' : 'Pinned Location')
+            : '');
+
+    final draft = PostDraft(
+      title: title,
+      body: _descController.text.trim(),
+      category: _category,
+      status: _status,
+      location: resolvedLocation,
+      phone: _phoneController.text.trim(),
+      sharePhone: _sharePhone,
+      newImageFiles: _newPhotos,
+      existingImageUrls: _existingPhotoUrls,
+      audience: _audience,
+      communityId: _audience == PostAudience.community ? _communityController.text.trim() : null,
+      recipientUserIds: _audience == PostAudience.specific ? _selectedRecipients.toList() : const [],
+      geoPoint: _geoPoint,
+      commentsOnly: _commentsOnly,
+    );
+
+    final success = await ref
+        .read(createPostControllerProvider.notifier)
+        .submit(draft, existingPost: widget.existingPost);
+
+    if (!mounted) return;
+    if (!success) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(isAr ? 'تعذر نشر البلاغ. حاول مرة أخرى.' : 'Couldn\'t publish. Try again.')));
+      return;
+    }
+
+    HapticFeedback.mediumImpact();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(isAr ? 'تم نشر البلاغ بنجاح!' : 'Report published successfully!'),
+        backgroundColor: context.tokens.success,
+      ),
+    );
+    Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isAr = ref.watch(isArabicProvider);
+    final t = context.tokens;
+    final isSubmitting = ref.watch(createPostControllerProvider).isLoading;
+
+    return Directionality(
+      textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(widget.existingPost != null ? (isAr ? 'تعديل البلاغ' : 'Edit Report') : (isAr ? 'إضافة بلاغ جديد' : 'Add New Report')),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 100),
+          children: [
+            _buildAudienceCard(isAr, t),
+            const SizedBox(height: AppSpacing.lg),
+            _buildStatusCategoryCard(isAr, t),
+            const SizedBox(height: AppSpacing.xl),
+            AppTextField(
+              label: _category == PostCategory.people ? (isAr ? 'اسم الشخص' : 'Person name') : (isAr ? 'اسم العنصر' : 'Item name'),
+              controller: _titleController,
+              prefixIcon: Icons.label_outline,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppTextField(
+              label: isAr ? 'الموقع أو الحي (مثال: المعادي - القاهرة)' : 'Area or neighborhood (e.g. Maadi, Cairo)',
+              controller: _locationController,
+              prefixIcon: Icons.location_on_outlined,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            _buildGeoAttachRow(isAr, t),
+            const SizedBox(height: AppSpacing.md),
+            if (!_commentsOnly) ...[
+              AppTextField(
+                label: isAr ? 'رقم الهاتف للتواصل' : 'Contact phone',
+                controller: _phoneController,
+                prefixIcon: Icons.phone_outlined,
+                keyboardType: TextInputType.phone,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                value: _sharePhone,
+                onChanged: (value) => setState(() => _sharePhone = value),
+                title: Text(isAr ? 'إظهار الرقم للآخرين' : 'Show phone number to others', style: GoogleFonts.tajawal(fontSize: 13, fontWeight: FontWeight.w700)),
+                subtitle: Text(
+                  isAr ? 'عند إيقافه، لن يُنشر رقمك داخل البلاغ.' : 'When off, your number is not published with this report.',
+                  style: TextStyle(fontSize: 11.5, color: t.textMuted),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+            ],
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              value: _commentsOnly,
+              onChanged: (value) => setState(() {
+                _commentsOnly = value;
+                if (value) _sharePhone = false;
+              }),
+              title: Text(isAr ? 'السماح بالتواصل عبر التعليقات فقط' : 'Allow contact via comments only', style: GoogleFonts.tajawal(fontSize: 13, fontWeight: FontWeight.w700)),
+              subtitle: Text(
+                isAr ? 'حماية رقم هاتفك واقتصار التواصل على تعليقات التطبيق.' : 'Protect your phone number and restrict contact to in-app comments.',
+                style: TextStyle(fontSize: 11.5, color: t.textMuted),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppTextField(
+              label: isAr ? 'وصف تفصيلي' : 'Detailed description',
+              controller: _descController,
+              prefixIcon: Icons.description_outlined,
+              maxLines: 4,
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            _buildPhotoSection(isAr, t),
+            const SizedBox(height: AppSpacing.xxl),
+            _buildProgressBar(isSubmitting),
+            AppButton(
+              label: widget.existingPost != null ? (isAr ? 'تحديث البلاغ' : 'Update Report') : (isAr ? 'نشر البلاغ' : 'Publish Report'),
+              icon: Icons.send_rounded,
+              isLoading: isSubmitting,
+              onPressed: () => _submit(isAr),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProgressBar(bool isSubmitting) {
+    if (!isSubmitting || _newPhotos.isEmpty) return const SizedBox.shrink();
+    final controller = ref.read(createPostControllerProvider.notifier);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: ValueListenableBuilder<double>(
+        valueListenable: controller.uploadProgress,
+        builder: (context, value, _) => ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: LinearProgressIndicator(value: value, minHeight: 6),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAudienceCard(bool isAr, AppColorTokens t) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: t.surfaceCard,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: t.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(isAr ? 'نطاق نشر البلاغ' : 'Report visibility', style: GoogleFonts.tajawal(fontSize: 15, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          _audienceOption(PostAudience.public, isAr ? 'العام' : 'Public', Icons.public_rounded, isAr, t),
+          const SizedBox(height: 10),
+          _audienceOption(PostAudience.community, isAr ? 'مجتمع معين' : 'Specific community', Icons.groups_rounded, isAr, t),
+          if (_audience == PostAudience.community) ...[
+            const SizedBox(height: 12),
+            AppTextField(
+              label: isAr ? 'اسم المجتمع' : 'Community name',
+              controller: _communityController,
+              prefixIcon: Icons.groups_outlined,
+              enabled: widget.communityId == null,
+            ),
+          ],
+          const SizedBox(height: 10),
+          _audienceOption(PostAudience.specific, isAr ? 'أعضاء محددون' : 'Specific members', Icons.person_pin_rounded, isAr, t),
+          if (_audience == PostAudience.specific) ...[
+            const SizedBox(height: 12),
+            _buildRecipientSelector(isAr, t),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _audienceOption(PostAudience value, String title, IconData icon, bool isAr, AppColorTokens t) {
+    final selected = _audience == value;
+    return InkWell(
+      onTap: () => setState(() => _audience = value),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: selected ? t.brandPrimary.withValues(alpha: 0.1) : t.surfaceElevated,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: selected ? t.brandPrimary.withValues(alpha: 0.4) : t.borderSubtle),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: selected ? t.brandPrimary : t.textMuted),
+            const SizedBox(width: 10),
+            Expanded(child: Text(title, style: GoogleFonts.tajawal(fontWeight: FontWeight.w700, color: t.textPrimary))),
+            if (selected) Icon(Icons.check_circle_rounded, color: t.brandPrimary),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecipientSelector(bool isAr, AppColorTokens t) {
+    final recipientsAsync = ref.watch(reachableRecipientsProvider);
+    final allMembers = recipientsAsync.value ?? const <CommunityMember>[];
+    final selectedMembers = allMembers.where((m) => _selectedRecipients.contains(m.uid)).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onTap: () async {
+            final result = await showRecipientPicker(context, initiallySelected: _selectedRecipients, isArabic: isAr);
+            if (result != null) setState(() => _selectedRecipients = result);
+          },
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: t.inputFill, borderRadius: BorderRadius.circular(AppRadius.md), border: Border.all(color: t.borderStrong)),
+            child: Row(
+              children: [
+                Icon(Icons.person_add_alt_1_rounded, color: t.brandPrimary, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    selectedMembers.isEmpty
+                        ? (isAr ? 'اختر المستلمين (افتراضيًا: كل الأعضاء)' : 'Pick recipients (default: all members)')
+                        : (isAr ? 'تم اختيار ${selectedMembers.length} مستلم' : '${selectedMembers.length} recipient(s) chosen'),
+                    style: GoogleFonts.tajawal(fontSize: 13, fontWeight: FontWeight.w600, color: selectedMembers.isEmpty ? t.textMuted : t.textPrimary),
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: t.textMuted, size: 20),
+              ],
+            ),
+          ),
+        ),
+        if (selectedMembers.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: selectedMembers.map((m) {
+              return Chip(
+                avatar: CircleAvatar(backgroundImage: m.photoUrl != null ? NetworkImage(m.photoUrl!) : null, child: m.photoUrl == null ? Text(m.displayName.isNotEmpty ? m.displayName[0] : '?') : null),
+                label: Text(m.displayName, style: GoogleFonts.tajawal(fontSize: 11, fontWeight: FontWeight.w600)),
+                deleteIcon: const Icon(Icons.close_rounded, size: 14),
+                onDeleted: () => setState(() => _selectedRecipients.remove(m.uid)),
+              );
+            }).toList(),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildStatusCategoryCard(bool isAr, AppColorTokens t) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(color: t.surfaceCard, borderRadius: BorderRadius.circular(AppRadius.lg), border: Border.all(color: t.borderSubtle)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(isAr ? 'حالة البلاغ' : 'Report Status', style: GoogleFonts.tajawal(fontSize: 14, fontWeight: FontWeight.w800, color: t.textPrimary)),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(child: _statusChip(PostStatus.missing, t.statusUrgent, isAr)),
+              const SizedBox(width: 10),
+              Expanded(child: _statusChip(PostStatus.found, t.success, isAr)),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(isAr ? 'نوع العنصر' : 'Category', style: GoogleFonts.tajawal(fontSize: 14, fontWeight: FontWeight.w800, color: t.textPrimary)),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: PostCategory.values.map((cat) {
+              final selected = _category == cat;
+              return GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _category = cat);
+                },
+                child: AnimatedContainer(
+                  duration: AppMotion.fast,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: selected ? t.brandPrimary : t.brandPrimary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Text(
+                    cat.label(isAr),
+                    style: GoogleFonts.tajawal(fontSize: 12, fontWeight: FontWeight.w600, color: selected ? t.brandOnPrimary : t.brandPrimary),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusChip(PostStatus status, Color color, bool isAr) {
+    final selected = _status == status;
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        setState(() => _status = status);
+      },
+      child: AnimatedContainer(
+        duration: AppMotion.fast,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: selected ? color : color.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color, width: selected ? 1.5 : 1),
+        ),
+        child: Center(
+          child: Text(
+            status.label(isAr),
+            style: GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 13, color: selected ? context.tokens.textOnBrand : color),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPhotoSection(bool isAr, AppColorTokens t) {
+    final total = _existingPhotoUrls.length + _newPhotos.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(isAr ? 'صور البلاغ' : 'Report photos', style: GoogleFonts.tajawal(fontSize: 14, fontWeight: FontWeight.w800)),
+            const Spacer(),
+            Text(context.l10n.attachedPhotosCount(total), style: TextStyle(fontSize: 12, color: t.brandPrimary, fontWeight: FontWeight.w700)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 110,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              ..._existingPhotoUrls.asMap().entries.map(
+                (e) => _photoThumb(child: Image.network(e.value, fit: BoxFit.cover), onRemove: () => _removeExistingPhoto(e.key)),
+              ),
+              ..._newPhotos.asMap().entries.map(
+                (e) => _photoThumb(child: Image.file(e.value, fit: BoxFit.cover), onRemove: () => _removeNewPhoto(e.key)),
+              ),
+              GestureDetector(
+                onTap: () => _pickPhotos(isAr),
+                child: Container(
+                  width: 100,
+                  margin: const EdgeInsets.only(right: 10),
+                  decoration: BoxDecoration(
+                    color: t.brandPrimary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: t.brandPrimary.withValues(alpha: 0.3), width: 1.5),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.add_rounded, color: t.brandPrimary, size: 28),
+                      const SizedBox(height: 4),
+                      Text(isAr ? 'إضافة صورة' : 'Add photo', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: t.brandPrimary)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _photoThumb({required Widget child, required VoidCallback onRemove}) {
+    return Container(
+      width: 100,
+      margin: const EdgeInsets.only(right: 10),
+      child: Stack(
+        children: [
+          ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 100, height: 110, child: child)),
+          Positioned(
+            top: 6,
+            left: 6,
+            child: GestureDetector(
+              onTap: onRemove,
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(color: context.tokens.scrim, shape: BoxShape.circle),
+                child: Icon(Icons.close_rounded, size: 14, color: context.tokens.textOnBrand),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
