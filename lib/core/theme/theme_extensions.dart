@@ -9,7 +9,10 @@ export 'package:mafqud/generated/l10n.dart';
 extension AppThemeContextX on BuildContext {
   AppColorTokens get tokens {
     final tokens = Theme.of(this).extension<AppColorTokens>();
-    assert(tokens != null, 'AppColorTokens missing from ThemeData — check app_theme.dart');
+    assert(
+      tokens != null,
+      'AppColorTokens missing from ThemeData — check app_theme.dart',
+    );
     return tokens ?? lightAppColorTokens;
   }
 

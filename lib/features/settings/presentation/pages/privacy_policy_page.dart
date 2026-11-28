@@ -137,7 +137,10 @@ class PrivacyPolicyPage extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [context.tokens.brandPrimaryDark, context.tokens.brandPrimaryLight],
+                  colors: [
+                    context.tokens.brandPrimaryDark,
+                    context.tokens.brandPrimaryLight,
+                  ],
                   begin: Alignment.topRight,
                   end: Alignment.bottomLeft,
                 ),
@@ -173,7 +176,10 @@ class PrivacyPolicyPage extends StatelessWidget {
             const SizedBox(height: 14),
             Text(
               isAr ? 'آخر تحديث: يوليو 2026' : 'Last updated: July 2026',
-              style: GoogleFonts.tajawal(fontSize: 12, color: context.tokens.textMuted),
+              style: GoogleFonts.tajawal(
+                fontSize: 12,
+                color: context.tokens.textMuted,
+              ),
             ),
             const SizedBox(height: 16),
             ...sections.map(

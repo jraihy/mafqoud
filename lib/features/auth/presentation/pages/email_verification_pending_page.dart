@@ -14,10 +14,12 @@ class EmailVerificationPendingPage extends ConsumerStatefulWidget {
   const EmailVerificationPendingPage({super.key});
 
   @override
-  ConsumerState<EmailVerificationPendingPage> createState() => _EmailVerificationPendingPageState();
+  ConsumerState<EmailVerificationPendingPage> createState() =>
+      _EmailVerificationPendingPageState();
 }
 
-class _EmailVerificationPendingPageState extends ConsumerState<EmailVerificationPendingPage> {
+class _EmailVerificationPendingPageState
+    extends ConsumerState<EmailVerificationPendingPage> {
   bool _isChecking = false;
   int _resendCooldown = 0;
 
@@ -29,7 +31,13 @@ class _EmailVerificationPendingPageState extends ConsumerState<EmailVerification
     setState(() => _isChecking = false);
     if (!verified) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(isAr ? 'لسه ماتحققتش من بريدك. افتح الرابط في الإيميل الأول.' : 'Not verified yet — open the link in the email first.')),
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'لسه ماتحققتش من بريدك. افتح الرابط في الإيميل الأول.'
+                : 'Not verified yet — open the link in the email first.',
+          ),
+        ),
       );
     }
     // If verified, AuthSession.notifyListeners() already fired and
@@ -39,10 +47,20 @@ class _EmailVerificationPendingPageState extends ConsumerState<EmailVerification
   Future<void> _resend(bool isAr) async {
     if (_resendCooldown > 0) return;
     HapticFeedback.mediumImpact();
-    final success = await ref.read(emailVerificationControllerProvider.notifier).resend();
+    final success = await ref
+        .read(emailVerificationControllerProvider.notifier)
+        .resend();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(success ? (isAr ? 'تم إرسال رابط جديد.' : 'A new link has been sent.') : (isAr ? 'تعذر الإرسال، حاول لاحقًا.' : 'Couldn\'t send it — try again shortly.'))),
+      SnackBar(
+        content: Text(
+          success
+              ? (isAr ? 'تم إرسال رابط جديد.' : 'A new link has been sent.')
+              : (isAr
+                    ? 'تعذر الإرسال، حاول لاحقًا.'
+                    : 'Couldn\'t send it — try again shortly.'),
+        ),
+      ),
     );
     if (success) {
       setState(() => _resendCooldown = 30);
@@ -97,7 +115,13 @@ class _EmailVerificationPendingPageState extends ConsumerState<EmailVerification
                 } catch (_) {
                   if (ctx.mounted) {
                     ScaffoldMessenger.of(ctx).showSnackBar(
-                      SnackBar(content: Text(isAr ? 'تعذر تعديل البريد. تأكد من صحته.' : 'Failed to update email.')),
+                      SnackBar(
+                        content: Text(
+                          isAr
+                              ? 'تعذر تعديل البريد. تأكد من صحته.'
+                              : 'Failed to update email.',
+                        ),
+                      ),
                     );
                   }
                 }
@@ -112,7 +136,11 @@ class _EmailVerificationPendingPageState extends ConsumerState<EmailVerification
     if (updated == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(isAr ? 'تم تعديل البريد وإرسال رابط التأكيد الجديد.' : 'Email updated and new verification link sent.'),
+          content: Text(
+            isAr
+                ? 'تم تعديل البريد وإرسال رابط التأكيد الجديد.'
+                : 'Email updated and new verification link sent.',
+          ),
           backgroundColor: context.tokens.success,
         ),
       );
@@ -124,7 +152,9 @@ class _EmailVerificationPendingPageState extends ConsumerState<EmailVerification
   Widget build(BuildContext context) {
     final isAr = ref.watch(isArabicProvider);
     final t = context.tokens;
-    final email = AuthSession.instance.currentUid != null ? (ref.watch(currentUserProfileProvider).value?.email ?? '') : '';
+    final email = AuthSession.instance.currentUid != null
+        ? (ref.watch(currentUserProfileProvider).value?.email ?? '')
+        : '';
 
     return Directionality(
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
@@ -141,18 +171,43 @@ class _EmailVerificationPendingPageState extends ConsumerState<EmailVerification
                     Container(
                       width: 96,
                       height: 96,
-                      decoration: BoxDecoration(gradient: t.brandGradient, shape: BoxShape.circle, boxShadow: [BoxShadow(color: t.brandPrimary.withValues(alpha: 0.3), blurRadius: 24, offset: const Offset(0, 10))]),
-                      child: Icon(Icons.mark_email_unread_rounded, color: t.brandOnPrimary, size: 44),
+                      decoration: BoxDecoration(
+                        gradient: t.brandGradient,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: t.brandPrimary.withValues(alpha: 0.3),
+                            blurRadius: 24,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        Icons.mark_email_unread_rounded,
+                        color: t.brandOnPrimary,
+                        size: 44,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.xxl),
-                    Text(isAr ? 'تحقق من بريدك الإلكتروني' : 'Verify your email', style: GoogleFonts.tajawal(fontSize: 24, fontWeight: FontWeight.w900, color: t.textPrimary)),
+                    Text(
+                      isAr ? 'تحقق من بريدك الإلكتروني' : 'Verify your email',
+                      style: GoogleFonts.tajawal(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        color: t.textPrimary,
+                      ),
+                    ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
                       isAr
                           ? 'أرسلنا رابط تأكيد إلى${email.isNotEmpty ? ' $email' : ' بريدك الإلكتروني'}. افتحه ثم ارجع هنا واضغط "تحققت".'
                           : 'We sent a confirmation link to${email.isNotEmpty ? ' $email' : ' your email'}. Open it, then come back and tap "I\'ve verified".',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, height: 1.6, color: t.textSecondary),
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.6,
+                        color: t.textSecondary,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.xxxl),
                     AppButton(
@@ -172,10 +227,14 @@ class _EmailVerificationPendingPageState extends ConsumerState<EmailVerification
                         ),
                         const SizedBox(width: 8),
                         TextButton(
-                          onPressed: _resendCooldown > 0 ? null : () => _resend(isAr),
+                          onPressed: _resendCooldown > 0
+                              ? null
+                              : () => _resend(isAr),
                           child: Text(
                             _resendCooldown > 0
-                                ? (isAr ? 'إعادة الإرسال بعد $_resendCooldown ث' : 'Resend in ${_resendCooldown}s')
+                                ? (isAr
+                                      ? 'إعادة الإرسال بعد $_resendCooldown ث'
+                                      : 'Resend in ${_resendCooldown}s')
                                 : (isAr ? 'إعادة إرسال الرابط' : 'Resend link'),
                           ),
                         ),
@@ -183,7 +242,10 @@ class _EmailVerificationPendingPageState extends ConsumerState<EmailVerification
                     ),
                     TextButton(
                       onPressed: () => AuthSession.instance.logout(),
-                      child: Text(isAr ? 'تسجيل الخروج' : 'Log out', style: TextStyle(color: t.textMuted)),
+                      child: Text(
+                        isAr ? 'تسجيل الخروج' : 'Log out',
+                        style: TextStyle(color: t.textMuted),
+                      ),
                     ),
                   ],
                 ),

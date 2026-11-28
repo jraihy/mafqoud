@@ -1,0 +1,945 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:mafqud/core/providers/locale_controller.dart';
+import 'package:mafqud/core/providers/theme_mode_controller.dart';
+import 'package:mafqud/core/services/app_feedback.dart';
+import 'package:mafqud/core/services/app_settings_store.dart';
+import 'package:mafqud/core/services/auth_session.dart';
+import 'package:mafqud/core/services/push_notifications_service.dart';
+import 'package:mafqud/core/theme/theme_extensions.dart';
+import 'package:mafqud/features/auth/application/auth_controller.dart';
+import 'package:mafqud/features/profile/presentation/pages/account_security_page.dart';
+import 'package:mafqud/features/profile/presentation/widgets/profile_settings_card.dart';
+import 'package:mafqud/features/settings/presentation/pages/help_center_page.dart';
+import 'package:mafqud/features/settings/presentation/pages/privacy_policy_page.dart';
+
+// ─── Shared helpers ────────────────────────────────────────────────────────────
+
+Widget _sectionHeader({
+  required BuildContext context,
+  required IconData icon,
+  required String title,
+}) {
+  final theme = Theme.of(context);
+  final t = context.tokens;
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+    child: Row(
+      children: [
+        Icon(icon, color: t.brandPrimary, size: 20),
+        const SizedBox(width: 8),
+        Text(
+          title,
+          style: GoogleFonts.cairo(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+Widget _iconBox(BuildContext context, IconData icon, {Color? color}) {
+  final t = context.tokens;
+  final c = color ?? t.brandPrimary;
+  return Container(
+    width: 38,
+    height: 38,
+    decoration: BoxDecoration(
+      color: c.withValues(alpha: 0.1),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Icon(icon, color: c, size: 19),
+  );
+}
+
+// ─── Super Admin Section ───────────────────────────────────────────────────────
+
+class ProfileSuperAdminSection extends StatelessWidget {
+  const ProfileSuperAdminSection({super.key, required this.isAr});
+
+  final bool isAr;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final t = context.tokens;
+
+    return ProfileSettingsCard(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+          child: Row(
+            children: [
+              Icon(
+                Icons.admin_panel_settings_rounded,
+                color: t.statusWarning,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                isAr ? 'لوحة تحكم المشرف العام' : 'Super Admin Panel',
+                style: GoogleFonts.cairo(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Divider(height: 1, color: theme.dividerColor),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: t.statusWarning.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: t.statusWarning.withValues(alpha: 0.3)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.shield_rounded, color: t.statusWarning, size: 26),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isAr
+                            ? 'حساب بصلاحيات سوبر يوزر (Super Admin)'
+                            : 'Super Admin Account Active',
+                        style: GoogleFonts.cairo(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        isAr
+                            ? 'يمتلك هذا الحساب الصلاحية الكاملة لاستعراض ومعالجة كافة البلاغات، حظر المخالفين، وحذف أي منشورات مخالفة مباشرة على مستوى السيرفر.'
+                            : 'This account has full privileges to review and resolve reports, ban bad actors, and delete violating posts across the platform.',
+                        style: GoogleFonts.cairo(
+                          fontSize: 11.5,
+                          height: 1.5,
+                          color: t.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── Appearance & Language ─────────────────────────────────────────────────────
+
+class ProfileAppearanceSection extends ConsumerWidget {
+  const ProfileAppearanceSection({
+    super.key,
+    required this.isAr,
+    required this.onShowSnack,
+  });
+
+  final bool isAr;
+  final void Function(String message, {Color? color}) onShowSnack;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final t = context.tokens;
+    final themeMode = ref.watch(themeModeControllerProvider);
+    final locale = ref.watch(localeControllerProvider);
+    final isDark = themeMode == ThemeMode.dark;
+
+    return ProfileSettingsCard(
+      children: [
+        _sectionHeader(
+          context: context,
+          icon: Icons.palette_outlined,
+          title: isAr ? 'المظهر واللغة' : 'Appearance & Language',
+        ),
+        Divider(height: 1, color: theme.dividerColor),
+        SwitchListTile(
+          value: isDark,
+          onChanged: (val) {
+            AppFeedback.selection();
+            ref
+                .read(themeModeControllerProvider.notifier)
+                .setDarkMode(val);
+            onShowSnack(
+              val
+                  ? (isAr ? 'تم تفعيل الوضع الداكن' : 'Dark mode enabled')
+                  : (isAr ? 'تم تفعيل الوضع الفاتح' : 'Light mode enabled'),
+            );
+          },
+          title: Text(
+            isAr ? 'الوضع الداكن' : 'Dark Mode',
+            style: GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          subtitle: Text(
+            isAr
+                ? 'تغيير سمة التطبيق بين الفاتح والداكن'
+                : 'Toggle between light and dark theme',
+            style: TextStyle(fontSize: 11, color: t.textMuted),
+          ),
+          secondary: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: t.brandPrimary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+              color: t.brandPrimary,
+              size: 19,
+            ),
+          ),
+        ),
+        Divider(height: 1, indent: 64, color: theme.dividerColor),
+        ListTile(
+          leading: _iconBox(context, Icons.language_rounded),
+          title: Text(
+            isAr ? 'لغة التطبيق' : 'App Language',
+            style: GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          subtitle: Text(
+            locale.languageCode == 'ar' ? 'العربية' : 'English',
+            style: TextStyle(fontSize: 11, color: t.textMuted),
+          ),
+          trailing: PopupMenuButton<String>(
+            onSelected: (lang) {
+              AppFeedback.selection();
+              ref.read(localeControllerProvider.notifier).setLocale(lang);
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'ar',
+                child: Row(
+                  children: [
+                    Text(context.l10n.flagArabic),
+                    const SizedBox(width: 8),
+                    Text(context.l10n.arabicLang, style: GoogleFonts.cairo()),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'en',
+                child: Row(
+                  children: [
+                    Text(context.l10n.flagEnglish),
+                    const SizedBox(width: 8),
+                    Text(context.l10n.englishLang, style: GoogleFonts.cairo()),
+                  ],
+                ),
+              ),
+            ],
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: t.brandPrimary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: t.brandPrimary.withValues(alpha: 0.2),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    locale.languageCode == 'ar' ? 'العربية' : 'English',
+                    style: GoogleFonts.cairo(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: t.brandPrimary,
+                    ),
+                  ),
+                  Icon(
+                    Icons.arrow_drop_down_rounded,
+                    color: t.brandPrimary,
+                    size: 18,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── Notifications & Sound ─────────────────────────────────────────────────────
+
+class ProfileNotificationsSection extends StatelessWidget {
+  const ProfileNotificationsSection({
+    super.key,
+    required this.isAr,
+    required this.settings,
+  });
+
+  final bool isAr;
+  final AppSettingsStore settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final t = context.tokens;
+
+    return ProfileSettingsCard(
+      children: [
+        _sectionHeader(
+          context: context,
+          icon: Icons.notifications_active_outlined,
+          title: isAr ? 'الإشعارات والأصوات' : 'Notifications & Sound',
+        ),
+        Divider(height: 1, color: theme.dividerColor),
+        SwitchListTile(
+          value: settings.notificationsEnabled,
+          onChanged: (val) async {
+            AppFeedback.selection();
+            final effective =
+                await PushNotificationsService.instance.setEnabled(val);
+            await settings.setNotifications(effective);
+            if (val && !effective && context.mounted) {
+              final ar = settings.isArabic;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    ar
+                        ? 'لم يتم تفعيل الإشعارات. اسمح بها من إعدادات النظام ثم حاول مرة أخرى.'
+                        : 'Notifications were not enabled. Allow them in system settings and try again.',
+                  ),
+                ),
+              );
+            }
+          },
+          title: Text(
+            isAr ? 'إشعارات البلاغات والتحديثات' : 'Report Notifications',
+            style: GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          subtitle: Text(
+            isAr
+                ? 'تنبيهات عند إضافة بلاغات أو تعليقات'
+                : 'Alerts for reports & comments',
+            style: TextStyle(fontSize: 11, color: t.textMuted),
+          ),
+          secondary: _iconBox(context, Icons.notifications_outlined),
+        ),
+        Divider(height: 1, indent: 64, color: theme.dividerColor),
+        SwitchListTile(
+          value: settings.soundVibrationEnabled,
+          onChanged: (val) async {
+            await settings.setSoundVibration(val);
+            if (val) AppFeedback.medium();
+          },
+          title: Text(
+            isAr ? 'الصوت والاهتزاز' : 'Sound & Vibration',
+            style: GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          subtitle: Text(
+            isAr
+                ? 'تأثيرات صوتية واهتزاز تفاعلي'
+                : 'Haptic feedback and sound effects',
+            style: TextStyle(fontSize: 11, color: t.textMuted),
+          ),
+          secondary: _iconBox(context, Icons.volume_up_outlined),
+        ),
+        Divider(height: 1, indent: 64, color: theme.dividerColor),
+        SwitchListTile(
+          value: settings.emailDigestEnabled,
+          onChanged: (val) async {
+            AppFeedback.selection();
+            await settings.setEmailDigest(val);
+          },
+          title: Text(
+            isAr ? 'ملخص البريد الأسبوعي' : 'Weekly Email Digest',
+            style: GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          subtitle: Text(
+            isAr
+                ? 'استلام ملخص بالإحصائيات والبلاغات'
+                : 'Receive weekly digest of reports',
+            style: TextStyle(fontSize: 11, color: t.textMuted),
+          ),
+          secondary: _iconBox(context, Icons.mark_email_unread_outlined),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── Security & Location ───────────────────────────────────────────────────────
+
+class ProfileSecuritySection extends StatelessWidget {
+  const ProfileSecuritySection({
+    super.key,
+    required this.isAr,
+    required this.settings,
+    required this.onToggleLocation,
+  });
+
+  final bool isAr;
+  final AppSettingsStore settings;
+  final Future<void> Function(bool value, bool isAr) onToggleLocation;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final t = context.tokens;
+
+    return ProfileSettingsCard(
+      children: [
+        _sectionHeader(
+          context: context,
+          icon: Icons.security_outlined,
+          title: isAr ? 'الأمان والموقع الجغرافي' : 'Security & Location',
+        ),
+        Divider(height: 1, color: theme.dividerColor),
+        SwitchListTile(
+          value: settings.locationEnabled,
+          onChanged: (val) => onToggleLocation(val, isAr),
+          title: Text(
+            isAr ? 'خدمة تحديد الموقع GPS' : 'GPS Location Access',
+            style: GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          subtitle: Text(
+            isAr
+                ? 'تسهيل تحديد أماكن المفقودات على الخريطة'
+                : 'Help pinpoint missing locations on map',
+            style: TextStyle(fontSize: 11, color: t.textMuted),
+          ),
+          secondary: _iconBox(context, Icons.my_location_rounded),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── Linked Accounts ───────────────────────────────────────────────────────────
+
+class ProfileLinkedAccountsSection extends ConsumerWidget {
+  const ProfileLinkedAccountsSection({
+    super.key,
+    required this.isAr,
+    required this.onShowSnack,
+  });
+
+  final bool isAr;
+  final void Function(String message, {Color? color}) onShowSnack;
+
+  Future<void> _linkGoogle(WidgetRef ref, BuildContext context) async {
+    HapticFeedback.selectionClick();
+    final failure = await ref
+        .read(linkedAccountsControllerProvider.notifier)
+        .linkGoogle();
+    if (!context.mounted) return;
+    if (failure == null) {
+      onShowSnack(
+        isAr
+            ? 'تم ربط حساب Google بنجاح.'
+            : 'Google account linked successfully.',
+      );
+    } else {
+      onShowSnack(failure.message(isAr), color: context.tokens.danger);
+    }
+  }
+
+  Future<void> _unlinkGoogle(WidgetRef ref, BuildContext context) async {
+    HapticFeedback.selectionClick();
+    final failure = await ref
+        .read(linkedAccountsControllerProvider.notifier)
+        .unlinkGoogle();
+    if (!context.mounted) return;
+    if (failure == null) {
+      onShowSnack(
+        isAr ? 'تم إلغاء ربط حساب Google.' : 'Google account unlinked.',
+      );
+    } else {
+      onShowSnack(failure.message(isAr), color: context.tokens.danger);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final t = context.tokens;
+    final authRepo = ref.watch(authRepositoryProvider);
+    final googleLinked = authRepo.hasGoogleLinked;
+    final isBusy = ref.watch(linkedAccountsControllerProvider).isLoading;
+
+    return ProfileSettingsCard(
+      children: [
+        _sectionHeader(
+          context: context,
+          icon: Icons.link_rounded,
+          title: isAr ? 'الحسابات المرتبطة' : 'Linked Accounts',
+        ),
+        Divider(height: 1, color: theme.dividerColor),
+        ListTile(
+          leading: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: t.brandPrimary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(Icons.g_mobiledata_rounded, size: 22),
+          ),
+          title: Text(
+            context.l10n.google,
+            style: GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          subtitle: Text(
+            googleLinked
+                ? (isAr
+                      ? 'يمكنك تسجيل الدخول بحساب Google'
+                      : 'You can sign in with Google')
+                : (isAr ? 'غير مرتبط' : 'Not linked'),
+            style: TextStyle(fontSize: 11, color: t.textMuted),
+          ),
+          trailing: isBusy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : TextButton(
+                  onPressed: () => googleLinked
+                      ? _unlinkGoogle(ref, context)
+                      : _linkGoogle(ref, context),
+                  child: Text(
+                    googleLinked
+                        ? (isAr ? 'إلغاء الربط' : 'Unlink')
+                        : (isAr ? 'ربط' : 'Link'),
+                    style: TextStyle(
+                      color: googleLinked ? t.danger : t.brandPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── Nearby Alerts ─────────────────────────────────────────────────────────────
+
+class ProfileNearbyAlertsSection extends ConsumerWidget {
+  const ProfileNearbyAlertsSection({
+    super.key,
+    required this.isAr,
+    required this.onShowSnack,
+  });
+
+  final bool isAr;
+  final void Function(String message, {Color? color}) onShowSnack;
+
+  Future<void> _updatePrefs(
+    WidgetRef ref, {
+    required bool enabled,
+    required int radius,
+    bool? newEnabled,
+    int? newRadius,
+    GeoPoint? newGeoPoint,
+  }) async {
+    final uid = ref.read(firebaseUserStreamProvider).value?.uid;
+    if (uid == null) return;
+    await ref
+        .read(authRepositoryProvider)
+        .updateNearbyAlertPrefs(
+          uid,
+          enabled: newEnabled ?? enabled,
+          radiusKm: newRadius ?? radius,
+          homeGeoPoint: newGeoPoint,
+        );
+    ref.invalidate(currentUserProfileProvider);
+  }
+
+  Future<void> _captureHomeLocation(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool enabled,
+    required int radius,
+  }) async {
+    AppFeedback.selection();
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        if (!context.mounted) return;
+        onShowSnack(
+          isAr
+              ? 'إذن الموقع مطلوب لتفعيل التنبيهات القريبة.'
+              : 'Location permission is needed for nearby alerts.',
+          color: context.tokens.danger,
+        );
+        return;
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+        ),
+      );
+      await _updatePrefs(
+        ref,
+        enabled: enabled,
+        radius: radius,
+        newGeoPoint: GeoPoint(position.latitude, position.longitude),
+      );
+      if (context.mounted) {
+        onShowSnack(
+          isAr ? 'تم تحديد موقعك بنجاح.' : 'Location set successfully.',
+        );
+      }
+    } catch (_) {
+      if (!context.mounted) return;
+      onShowSnack(
+        isAr
+            ? 'تعذر تحديد موقعك الحالي.'
+            : 'Couldn\'t determine your current location.',
+        color: context.tokens.danger,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final t = context.tokens;
+    final profile = ref.watch(currentUserProfileProvider).value;
+    final enabled = profile?.nearbyAlertsEnabled ?? false;
+    final radius = profile?.notifyRadiusKm ?? 10;
+    final hasLocation = profile?.homeGeoPoint != null;
+
+    return ProfileSettingsCard(
+      children: [
+        _sectionHeader(
+          context: context,
+          icon: Icons.notifications_active_outlined,
+          title: isAr ? 'تنبيهات البلاغات القريبة' : 'Nearby Report Alerts',
+        ),
+        Divider(height: 1, color: theme.dividerColor),
+        SwitchListTile(
+          value: enabled,
+          onChanged: (val) {
+            AppFeedback.selection();
+            _updatePrefs(
+              ref,
+              enabled: enabled,
+              radius: radius,
+              newEnabled: val,
+            );
+          },
+          title: Text(
+            isAr
+                ? 'تنبيهني بالبلاغات القريبة مني'
+                : 'Notify me about nearby reports',
+            style: GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          subtitle: Text(
+            isAr
+                ? 'إشعار فوري عند نشر بلاغ جديد بالقرب من موقعك'
+                : 'A push notification when a new report is published near your location',
+            style: TextStyle(fontSize: 11, color: t.textMuted),
+          ),
+          secondary: _iconBox(context, Icons.location_on_outlined),
+        ),
+        if (enabled) ...[
+          Divider(height: 1, indent: 64, color: theme.dividerColor),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isAr ? 'نطاق التنبيه' : 'Alert radius',
+                  style: GoogleFonts.cairo(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: t.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  children: [5, 10, 25, 50].map((km) {
+                    final selected = radius == km;
+                    return GestureDetector(
+                      onTap: () {
+                        AppFeedback.selection();
+                        _updatePrefs(
+                          ref,
+                          enabled: enabled,
+                          radius: radius,
+                          newRadius: km,
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selected ? t.brandPrimary : t.surfaceElevated,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: selected ? t.brandPrimary : t.borderSubtle,
+                          ),
+                        ),
+                        child: Text(
+                          context.l10n.distanceKm(km),
+                          style: GoogleFonts.cairo(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: selected ? t.brandOnPrimary : t.textPrimary,
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 14),
+                GestureDetector(
+                  onTap: () => _captureHomeLocation(
+                    context,
+                    ref,
+                    enabled: enabled,
+                    radius: radius,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        hasLocation
+                            ? Icons.check_circle_rounded
+                            : Icons.my_location_rounded,
+                        size: 16,
+                        color: hasLocation ? t.success : t.brandPrimary,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        hasLocation
+                            ? (isAr
+                                  ? 'تم تحديد موقعك — اضغط للتحديث'
+                                  : 'Location set — tap to update')
+                            : (isAr
+                                  ? 'حدد موقعك الحالي'
+                                  : 'Set your current location'),
+                        style: GoogleFonts.cairo(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: hasLocation ? t.success : t.brandPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ─── Help & Support ────────────────────────────────────────────────────────────
+
+class ProfileSupportSection extends StatelessWidget {
+  const ProfileSupportSection({
+    super.key,
+    required this.isAr,
+    required this.feedbackEmail,
+    required this.onOpenFeedback,
+  });
+
+  final bool isAr;
+  final String feedbackEmail;
+  final Future<void> Function() onOpenFeedback;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final t = context.tokens;
+
+    return ProfileSettingsCard(
+      children: [
+        _sectionHeader(
+          context: context,
+          icon: Icons.help_outline_rounded,
+          title: isAr ? 'المساعدة والدعم' : 'Help & Support',
+        ),
+        Divider(height: 1, color: theme.dividerColor),
+        ListTile(
+          onTap: () {
+            AppFeedback.selection();
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const HelpCenterPage()),
+            );
+          },
+          leading: _iconBox(context, Icons.support_agent_rounded),
+          title: Text(
+            isAr ? 'مركز المساعدة والأسئلة الشائعة' : 'Help Center & FAQ',
+            style: GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          trailing: Icon(
+            isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+            color: t.textMuted,
+            size: 20,
+          ),
+        ),
+        Divider(height: 1, indent: 64, color: theme.dividerColor),
+        ListTile(
+          onTap: () {
+            AppFeedback.selection();
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const PrivacyPolicyPage()),
+            );
+          },
+          leading: _iconBox(context, Icons.privacy_tip_outlined),
+          title: Text(
+            isAr ? 'سياسة الخصوصية والشروط' : 'Privacy Policy & Terms',
+            style: GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          trailing: Icon(
+            isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+            color: t.textMuted,
+            size: 20,
+          ),
+        ),
+        Divider(height: 1, indent: 64, color: theme.dividerColor),
+        ListTile(
+          onTap: () async {
+            AppFeedback.selection();
+            await onOpenFeedback();
+          },
+          leading: _iconBox(context, Icons.alternate_email_rounded),
+          title: Text(
+            isAr ? 'تواصل مع الدعم الفني' : 'Contact Support Team',
+            style: GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          subtitle: Text(
+            feedbackEmail,
+            style: TextStyle(fontSize: 11, color: t.textMuted),
+          ),
+          trailing: Icon(
+            isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+            color: t.textMuted,
+            size: 20,
+          ),
+        ),
+        Divider(height: 1, indent: 64, color: theme.dividerColor),
+        ListTile(
+          onTap: () {
+            AppFeedback.selection();
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AccountSecurityPage()),
+            );
+          },
+          leading: _iconBox(context, Icons.security_rounded, color: t.danger),
+          title: Text(
+            isAr ? 'الأمان وحذف الحساب' : 'Security & Account Deletion',
+            style: GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          trailing: Icon(
+            isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+            color: t.textMuted,
+            size: 20,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── Logout Button ─────────────────────────────────────────────────────────────
+
+class ProfileLogoutButton extends StatelessWidget {
+  const ProfileLogoutButton({super.key, required this.isAr});
+
+  final bool isAr;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+
+    return ElevatedButton(
+      onPressed: () async {
+        HapticFeedback.mediumImpact();
+        final confirm = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(
+              isAr ? 'تسجيل الخروج' : 'Log Out',
+              style: GoogleFonts.cairo(fontWeight: FontWeight.w800),
+            ),
+            content: Text(
+              isAr
+                  ? 'هل أنت متأكد من أنك تريد تسجيل الخروج؟'
+                  : 'Are you sure you want to log out?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(isAr ? 'إلغاء' : 'Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: ElevatedButton.styleFrom(backgroundColor: t.danger),
+                child: Text(
+                  isAr ? 'تسجيل الخروج' : 'Log Out',
+                  style: TextStyle(color: t.textOnBrand),
+                ),
+              ),
+            ],
+          ),
+        );
+        if (confirm == true) await AuthSession.instance.logout();
+      },
+      style: ElevatedButton.styleFrom(
+        backgroundColor: t.statusUrgentContainer,
+        foregroundColor: t.danger,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: t.danger, width: 1.2),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.logout_rounded, color: t.danger, size: 20),
+          const SizedBox(width: 8),
+          Text(
+            isAr ? 'تسجيل الخروج من الحساب' : 'Log Out of Account',
+            style: GoogleFonts.cairo(
+              fontWeight: FontWeight.w800,
+              fontSize: 15,
+              color: t.danger,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

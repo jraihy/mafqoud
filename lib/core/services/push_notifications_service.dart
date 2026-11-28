@@ -136,7 +136,9 @@ class PushNotificationsService {
     if (_listenersRegistered) return;
 
     OneSignal.Notifications.addClickListener(_onNotificationClicked);
-    OneSignal.Notifications.addForegroundWillDisplayListener(_onForegroundNotification);
+    OneSignal.Notifications.addForegroundWillDisplayListener(
+      _onForegroundNotification,
+    );
     _listenersRegistered = true;
   }
 
@@ -187,9 +189,7 @@ class PushNotificationsService {
     }
 
     navigator.push(
-      MaterialPageRoute(
-        builder: (_) => PostDetailPage(postId: postId),
-      ),
+      MaterialPageRoute(builder: (_) => PostDetailPage(postId: postId)),
     );
   }
 }

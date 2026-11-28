@@ -13,7 +13,8 @@ class AccountSecurityPage extends ConsumerStatefulWidget {
   const AccountSecurityPage({super.key});
 
   @override
-  ConsumerState<AccountSecurityPage> createState() => _AccountSecurityPageState();
+  ConsumerState<AccountSecurityPage> createState() =>
+      _AccountSecurityPageState();
 }
 
 class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
@@ -38,7 +39,9 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
 
     setState(() => _isChangingPassword = true);
     try {
-      await ref.read(authRepositoryProvider).changePassword(
+      await ref
+          .read(authRepositoryProvider)
+          .changePassword(
             currentPassword: _currentPasswordController.text,
             newPassword: _newPasswordController.text,
           );
@@ -48,7 +51,11 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
       _confirmPasswordController.clear();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(isAr ? 'تم تغيير كلمة المرور بنجاح.' : 'Password changed successfully.'),
+          content: Text(
+            isAr
+                ? 'تم تغيير كلمة المرور بنجاح.'
+                : 'Password changed successfully.',
+          ),
           backgroundColor: context.tokens.success,
         ),
       );
@@ -56,7 +63,11 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(isAr ? 'فشل تغيير كلمة المرور. تحقق من كلمة المرور الحالية.' : 'Failed to change password. Check current password.'),
+          content: Text(
+            isAr
+                ? 'فشل تغيير كلمة المرور. تحقق من كلمة المرور الحالية.'
+                : 'Failed to change password. Check current password.',
+          ),
           backgroundColor: context.tokens.danger,
         ),
       );
@@ -73,8 +84,13 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
-          isAr ? 'تأكيد حذف الحساب نهائيًا' : 'Confirm Permanent Account Deletion',
-          style: GoogleFonts.tajawal(fontWeight: FontWeight.w800, color: t.danger),
+          isAr
+              ? 'تأكيد حذف الحساب نهائيًا'
+              : 'Confirm Permanent Account Deletion',
+          style: GoogleFonts.tajawal(
+            fontWeight: FontWeight.w800,
+            color: t.danger,
+          ),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -91,7 +107,9 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
               controller: passwordController,
               obscureText: true,
               decoration: InputDecoration(
-                labelText: isAr ? 'كلمة المرور لتأكيد الحذف' : 'Password to confirm',
+                labelText: isAr
+                    ? 'كلمة المرور لتأكيد الحذف'
+                    : 'Password to confirm',
                 prefixIcon: const Icon(Icons.lock_outline),
               ),
             ),
@@ -105,7 +123,10 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: t.danger),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(isAr ? 'نعم، احذف حسابي' : 'Yes, delete my account', style: TextStyle(color: t.brandOnPrimary)),
+            child: Text(
+              isAr ? 'نعم، احذف حسابي' : 'Yes, delete my account',
+              style: TextStyle(color: t.brandOnPrimary),
+            ),
           ),
         ],
       ),
@@ -115,9 +136,9 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
 
     setState(() => _isDeletingAccount = true);
     try {
-      await ref.read(authRepositoryProvider).deleteAccount(
-            password: passwordController.text.trim(),
-          );
+      await ref
+          .read(authRepositoryProvider)
+          .deleteAccount(password: passwordController.text.trim());
       await AuthSession.instance.logout();
       if (!mounted) return;
       Navigator.of(context).popUntil((route) => route.isFirst);
@@ -125,7 +146,11 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(isAr ? 'تعذر حذف الحساب. تأكد من كلمة المرور.' : 'Failed to delete account. Check your password.'),
+          content: Text(
+            isAr
+                ? 'تعذر حذف الحساب. تأكد من كلمة المرور.'
+                : 'Failed to delete account. Check your password.',
+          ),
           backgroundColor: context.tokens.danger,
         ),
       );
@@ -143,7 +168,9 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(isAr ? 'الأمان وحذف الحساب' : 'Security & Account Deletion'),
+          title: Text(
+            isAr ? 'الأمان وحذف الحساب' : 'Security & Account Deletion',
+          ),
         ),
         body: ListView(
           padding: const EdgeInsets.all(20),
@@ -163,11 +190,19 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.password_rounded, color: t.brandPrimary, size: 20),
+                        Icon(
+                          Icons.password_rounded,
+                          color: t.brandPrimary,
+                          size: 20,
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           isAr ? 'تغيير كلمة المرور' : 'Change Password',
-                          style: GoogleFonts.tajawal(fontSize: 16, fontWeight: FontWeight.w800, color: t.textPrimary),
+                          style: GoogleFonts.tajawal(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: t.textPrimary,
+                          ),
                         ),
                       ],
                     ),
@@ -177,7 +212,11 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
                       controller: _currentPasswordController,
                       prefixIcon: Icons.lock_outline,
                       obscureText: true,
-                      validator: (v) => (v == null || v.isEmpty) ? (isAr ? 'أدخل كلمة المرور الحالية' : 'Enter current password') : null,
+                      validator: (v) => (v == null || v.isEmpty)
+                          ? (isAr
+                                ? 'أدخل كلمة المرور الحالية'
+                                : 'Enter current password')
+                          : null,
                     ),
                     const SizedBox(height: 12),
                     AppTextField(
@@ -187,27 +226,35 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
                       obscureText: true,
                       validator: (v) {
                         if (v == null || v.length < 6) {
-                          return isAr ? 'يجب ألا تقل عن ٦ أحرف' : 'Must be at least 6 characters';
+                          return isAr
+                              ? 'يجب ألا تقل عن ٦ أحرف'
+                              : 'Must be at least 6 characters';
                         }
                         return null;
                       },
                     ),
                     const SizedBox(height: 12),
                     AppTextField(
-                      label: isAr ? 'تأكيد كلمة المرور الجديدة' : 'Confirm New Password',
+                      label: isAr
+                          ? 'تأكيد كلمة المرور الجديدة'
+                          : 'Confirm New Password',
                       controller: _confirmPasswordController,
                       prefixIcon: Icons.lock_person_outlined,
                       obscureText: true,
                       validator: (v) {
                         if (v != _newPasswordController.text) {
-                          return isAr ? 'كلمتا المرور غير متطابقتين' : 'Passwords do not match';
+                          return isAr
+                              ? 'كلمتا المرور غير متطابقتين'
+                              : 'Passwords do not match';
                         }
                         return null;
                       },
                     ),
                     const SizedBox(height: 16),
                     AppButton(
-                      label: isAr ? 'حفظ كلمة المرور الجديدة' : 'Save New Password',
+                      label: isAr
+                          ? 'حفظ كلمة المرور الجديدة'
+                          : 'Save New Password',
                       icon: Icons.check_circle_outline_rounded,
                       isLoading: _isChangingPassword,
                       onPressed: () => _handleChangePassword(isAr),
@@ -230,11 +277,21 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.warning_amber_rounded, color: t.danger, size: 22),
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        color: t.danger,
+                        size: 22,
+                      ),
                       const SizedBox(width: 8),
                       Text(
-                        isAr ? 'منطقة الخطر: حذف الحساب' : 'Danger Zone: Delete Account',
-                        style: GoogleFonts.tajawal(fontSize: 16, fontWeight: FontWeight.w800, color: t.danger),
+                        isAr
+                            ? 'منطقة الخطر: حذف الحساب'
+                            : 'Danger Zone: Delete Account',
+                        style: GoogleFonts.tajawal(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: t.danger,
+                        ),
                       ),
                     ],
                   ),
@@ -243,7 +300,11 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
                     isAr
                         ? 'إذا قمت بحذف حسابك، سيتم مسح ملفك الشخصي وبلاغاتك المسجلة بشكل نهائي دون إمكانية استرجاعها.'
                         : 'Deleting your account permanently erases your profile and submitted reports with no recovery option.',
-                    style: TextStyle(fontSize: 13, color: t.textSecondary, height: 1.5),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: t.textSecondary,
+                      height: 1.5,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton.icon(
@@ -251,12 +312,18 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
                       backgroundColor: t.danger,
                       foregroundColor: t.brandOnPrimary,
                       minimumSize: const Size(double.infinity, 46),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
                     ),
-                    onPressed: _isDeletingAccount ? null : () => _handleDeleteAccount(isAr),
+                    onPressed: _isDeletingAccount
+                        ? null
+                        : () => _handleDeleteAccount(isAr),
                     icon: const Icon(Icons.delete_forever_rounded, size: 20),
                     label: Text(
-                      isAr ? 'حذف حسابي نهائيًا' : 'Permanently Delete My Account',
+                      isAr
+                          ? 'حذف حسابي نهائيًا'
+                          : 'Permanently Delete My Account',
                       style: GoogleFonts.tajawal(fontWeight: FontWeight.w800),
                     ),
                   ),

@@ -37,10 +37,15 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
     HapticFeedback.mediumImpact();
     final failure = await ref
         .read(authFormControllerProvider.notifier)
-        .signIn(email: _emailController.text, password: _passwordController.text);
+        .signIn(
+          email: _emailController.text,
+          password: _passwordController.text,
+        );
 
     if (!mounted || failure == null) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failure.message(isAr))));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(failure.message(isAr))));
   }
 
   Future<void> _openForgotPassword(bool isAr) async {
@@ -79,8 +84,12 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
               onPressed: () async {
                 final email = controller.text.trim();
                 if (email.isEmpty || !email.contains('@')) return;
-                final failure = await ref.read(authFormControllerProvider.notifier).sendPasswordReset(email);
-                if (dialogContext.mounted) Navigator.pop(dialogContext, failure == null);
+                final failure = await ref
+                    .read(authFormControllerProvider.notifier)
+                    .sendPasswordReset(email);
+                if (dialogContext.mounted) {
+                  Navigator.pop(dialogContext, failure == null);
+                }
               },
               child: Text(isAr ? 'إرسال' : 'Send'),
             ),
@@ -94,8 +103,12 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
       SnackBar(
         content: Text(
           sent
-              ? (isAr ? 'تم إرسال رابط إعادة التعيين إلى بريدك.' : 'Password reset link sent to your email.')
-              : (isAr ? 'تعذر إرسال الرابط. تحقق من البريد المدخل.' : 'Couldn\'t send the link. Check the email.'),
+              ? (isAr
+                    ? 'تم إرسال رابط إعادة التعيين إلى بريدك.'
+                    : 'Password reset link sent to your email.')
+              : (isAr
+                    ? 'تعذر إرسال الرابط. تحقق من البريد المدخل.'
+                    : 'Couldn\'t send the link. Check the email.'),
         ),
       ),
     );
@@ -126,16 +139,22 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
                       const SizedBox(height: AppSpacing.xxl),
                       Text(
                         isAr ? 'مرحباً بعودتك 👋' : 'Welcome back 👋',
-                        style: Theme.of(
-                          context,
-                        ).textTheme.headlineMedium?.copyWith(fontSize: 26, fontWeight: FontWeight.w900),
+                        style: Theme.of(context).textTheme.headlineMedium
+                            ?.copyWith(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w900,
+                            ),
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Text(
                         isAr
                             ? 'سجّل الدخول لمتابعة البحث عن المفقودات ومساعدة مجتمعك.'
                             : 'Sign in to keep searching for lost items and helping your community.',
-                        style: TextStyle(fontSize: 14, height: 1.6, color: t.textSecondary),
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.6,
+                          color: t.textSecondary,
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.xxl),
                       AppTextField(
@@ -147,9 +166,17 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
                         autofillHints: const [AutofillHints.email],
                         validator: (value) {
                           final email = value?.trim() ?? '';
-                          if (email.isEmpty) return isAr ? 'أدخل البريد الإلكتروني' : 'Enter your email';
-                          if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-                            return isAr ? 'بريد إلكتروني غير صالح' : 'Invalid email address';
+                          if (email.isEmpty) {
+                            return isAr
+                                ? 'أدخل البريد الإلكتروني'
+                                : 'Enter your email';
+                          }
+                          if (!RegExp(
+                            r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                          ).hasMatch(email)) {
+                            return isAr
+                                ? 'بريد إلكتروني غير صالح'
+                                : 'Invalid email address';
                           }
                           return null;
                         },
@@ -164,15 +191,25 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
                         autofillHints: const [AutofillHints.password],
                         onFieldSubmitted: (_) => _submit(isAr),
                         validator: (value) {
-                          if ((value ?? '').isEmpty) return isAr ? 'أدخل كلمة المرور' : 'Enter your password';
+                          if ((value ?? '').isEmpty) {
+                            return isAr
+                                ? 'أدخل كلمة المرور'
+                                : 'Enter your password';
+                          }
                           return null;
                         },
                       ),
                       Align(
-                        alignment: isAr ? Alignment.centerLeft : Alignment.centerRight,
+                        alignment: isAr
+                            ? Alignment.centerLeft
+                            : Alignment.centerRight,
                         child: TextButton(
-                          onPressed: isLoading ? null : () => _openForgotPassword(isAr),
-                          child: Text(isAr ? 'هل نسيت كلمة المرور؟' : 'Forgot password?'),
+                          onPressed: isLoading
+                              ? null
+                              : () => _openForgotPassword(isAr),
+                          child: Text(
+                            isAr ? 'هل نسيت كلمة المرور؟' : 'Forgot password?',
+                          ),
                         ),
                       ),
                       const SizedBox(height: AppSpacing.sm),
@@ -188,7 +225,13 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
                           Expanded(child: Divider(color: t.borderSubtle)),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text(isAr ? 'أو' : 'OR', style: TextStyle(color: t.textMuted, fontSize: 12)),
+                            child: Text(
+                              isAr ? 'أو' : 'OR',
+                              style: TextStyle(
+                                color: t.textMuted,
+                                fontSize: 12,
+                              ),
+                            ),
                           ),
                           Expanded(child: Divider(color: t.borderSubtle)),
                         ],
@@ -207,7 +250,10 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
                             onPressed: isLoading
                                 ? null
                                 : () => Navigator.of(context).push(
-                                    MaterialPageRoute(builder: (_) => const MafqudRegisterPage()),
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const MafqudRegisterPage(),
+                                    ),
                                   ),
                             child: Text(isAr ? 'إنشاء حساب' : 'Create one'),
                           ),
@@ -234,7 +280,11 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
             gradient: t.brandGradient,
             borderRadius: BorderRadius.circular(AppRadius.xl),
             boxShadow: [
-              BoxShadow(color: t.brandPrimary.withValues(alpha: 0.35), blurRadius: 20, offset: const Offset(0, 10)),
+              BoxShadow(
+                color: t.brandPrimary.withValues(alpha: 0.35),
+                blurRadius: 20,
+                offset: const Offset(0, 10),
+              ),
             ],
           ),
           child: Icon(Icons.search_rounded, color: t.brandOnPrimary, size: 30),
@@ -258,13 +308,24 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (isGoogleLoading)
-              SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: t.textPrimary))
+              SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  color: t.textPrimary,
+                ),
+              )
             else
               const Icon(Icons.g_mobiledata_rounded, size: 24),
             const SizedBox(width: 8),
             Text(
               isAr ? 'المتابعة باستخدام Google' : 'Continue with Google',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: t.textPrimary),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
+                color: t.textPrimary,
+              ),
             ),
           ],
         ),
@@ -274,8 +335,12 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
 
   Future<void> _signInWithGoogle(bool isAr) async {
     HapticFeedback.mediumImpact();
-    final failure = await ref.read(googleSignInControllerProvider.notifier).signIn();
+    final failure = await ref
+        .read(googleSignInControllerProvider.notifier)
+        .signIn();
     if (!mounted || failure == null) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failure.message(isAr))));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(failure.message(isAr))));
   }
 }

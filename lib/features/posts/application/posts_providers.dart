@@ -8,6 +8,7 @@ import 'package:mafqud/core/models/post_status.dart';
 import 'package:mafqud/core/models/report_post.dart';
 import 'package:mafqud/core/utils/search_keywords.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
+import 'package:mafqud/features/communities/application/communities_providers.dart';
 import 'package:mafqud/features/posts/data/posts_repository.dart';
 import 'package:mafqud/features/posts/data/storage_repository.dart';
 
@@ -20,7 +21,11 @@ final storageRepositoryProvider = Provider<StorageRepository>((ref) => StorageRe
 /// hits Firestore directly so it covers the whole collection, not just
 /// whatever's already streamed in here.
 final publicFeedProvider = StreamProvider<List<ReportPost>>((ref) {
-  return ref.watch(postsRepositoryProvider).watchPublicFeed();
+  final joinedCommunityIds =
+      ref.watch(joinedCommunityIdsProvider).value ?? const <String>{};
+  return ref
+      .watch(postsRepositoryProvider)
+      .watchHomeFeed(joinedCommunityIds);
 });
 
 /// Server-side search, keyed by the raw query string so Riverpod

@@ -13,6 +13,7 @@ import 'package:mafqud/features/posts/application/posts_providers.dart';
 import 'package:mafqud/features/posts/presentation/pages/post_detail_page.dart';
 
 enum _SummarySelection { all, missing, found, communities, category }
+
 enum _TimeRange { all, today, thisWeek, thisMonth }
 
 class SummaryPage extends ConsumerStatefulWidget {
@@ -76,13 +77,17 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
       case _SummarySelection.all:
         return timeFiltered;
       case _SummarySelection.missing:
-        return timeFiltered.where((p) => p.status == PostStatus.missing).toList();
+        return timeFiltered
+            .where((p) => p.status == PostStatus.missing)
+            .toList();
       case _SummarySelection.found:
         return timeFiltered.where((p) => p.status == PostStatus.found).toList();
       case _SummarySelection.communities:
         return const [];
       case _SummarySelection.category:
-        return timeFiltered.where((p) => p.category == _selectedCategory).toList();
+        return timeFiltered
+            .where((p) => p.category == _selectedCategory)
+            .toList();
     }
   }
 
@@ -97,7 +102,9 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
       case _SummarySelection.communities:
         return isAr ? 'المجتمعات النشطة' : 'Active Communities';
       case _SummarySelection.category:
-        return isAr ? 'فئة: ${_selectedCategory?.label(isAr) ?? ''}' : 'Category: ${_selectedCategory?.label(isAr) ?? ''}';
+        return isAr
+            ? 'فئة: ${_selectedCategory?.label(isAr) ?? ''}'
+            : 'Category: ${_selectedCategory?.label(isAr) ?? ''}';
     }
   }
 
@@ -110,9 +117,13 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
     final rawPosts = postsAsync.value ?? const <ReportPost>[];
     final allPosts = _applyTimeFilter(rawPosts);
 
-    final missing = allPosts.where((p) => p.status == PostStatus.missing).length;
+    final missing = allPosts
+        .where((p) => p.status == PostStatus.missing)
+        .length;
     final found = allPosts.where((p) => p.status == PostStatus.found).length;
-    final closed = allPosts.where((p) => p.resolution == PostResolution.closed).length;
+    final closed = allPosts
+        .where((p) => p.resolution == PostResolution.closed)
+        .length;
     final communitiesAsync = ref.watch(allCommunitiesStreamProvider);
     final communities = communitiesAsync.value?.length ?? 0;
     final filtered = _filtered(rawPosts);
@@ -121,7 +132,10 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(isAr ? 'ملخص البلاغات والإحصائيات' : 'Reports Summary & Stats', style: GoogleFonts.tajawal(fontWeight: FontWeight.w800)),
+          title: Text(
+            isAr ? 'ملخص البلاغات والإحصائيات' : 'Reports Summary & Stats',
+            style: GoogleFonts.tajawal(fontWeight: FontWeight.w800),
+          ),
           backgroundColor: theme.cardTheme.color ?? theme.colorScheme.surface,
           foregroundColor: theme.colorScheme.onSurface,
           elevation: 0,
@@ -132,18 +146,37 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
             : ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  Text(isAr ? 'ملخص تفاعلي' : 'Interactive Summary', style: GoogleFonts.tajawal(fontSize: 22, fontWeight: FontWeight.w900, color: theme.colorScheme.onSurface)),
+                  Text(
+                    isAr ? 'ملخص تفاعلي' : 'Interactive Summary',
+                    style: GoogleFonts.tajawal(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
                   const SizedBox(height: 6),
                   Text(
-                    isAr ? 'اختر النطاق الزمني واضغط على أي فئة للفلترة.' : 'Choose time range and tap any card to filter.',
-                    style: GoogleFonts.tajawal(fontSize: 13, color: theme.hintColor),
+                    isAr
+                        ? 'اختر النطاق الزمني واضغط على أي فئة للفلترة.'
+                        : 'Choose time range and tap any card to filter.',
+                    style: GoogleFonts.tajawal(
+                      fontSize: 13,
+                      color: theme.hintColor,
+                    ),
                   ),
                   const SizedBox(height: 14),
                   // Time range chips
                   _buildTimeRangeChips(isAr, t),
                   const SizedBox(height: 16),
                   // Visual distribution chart
-                  _buildDistributionChart(allPosts.length, missing, found, closed, isAr, t),
+                  _buildDistributionChart(
+                    allPosts.length,
+                    missing,
+                    found,
+                    closed,
+                    isAr,
+                    t,
+                  ),
                   const SizedBox(height: 16),
                   _buildSummaryCard(
                     label: isAr ? 'بلاغات مفقودة' : 'Missing Reports',
@@ -165,7 +198,9 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                   const SizedBox(height: 12),
                   _buildSummaryCard(
                     label: isAr ? 'مجتمعات نشطة' : 'Active Communities',
-                    value: isAr ? '$communities ${communities == 1 ? "مجتمع" : "مجتمعات"}' : '$communities ${communities == 1 ? "Community" : "Communities"}',
+                    value: isAr
+                        ? '$communities ${communities == 1 ? "مجتمع" : "مجتمعات"}'
+                        : '$communities ${communities == 1 ? "Community" : "Communities"}',
                     color: t.brandPrimary,
                     icon: Icons.groups_outlined,
                     selected: _selection == _SummarySelection.communities,
@@ -173,39 +208,81 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                   ),
                   const SizedBox(height: 12),
                   Align(
-                    alignment: isAr ? Alignment.centerLeft : Alignment.centerRight,
+                    alignment: isAr
+                        ? Alignment.centerLeft
+                        : Alignment.centerRight,
                     child: TextButton(
                       onPressed: () => _select(_SummarySelection.all),
                       child: Text(
-                        isAr ? 'عرض الكل (${allPosts.length})' : 'Show All (${allPosts.length})',
-                        style: GoogleFonts.tajawal(fontWeight: FontWeight.w700, color: t.brandPrimary),
+                        isAr
+                            ? 'عرض الكل (${allPosts.length})'
+                            : 'Show All (${allPosts.length})',
+                        style: GoogleFonts.tajawal(
+                          fontWeight: FontWeight.w700,
+                          color: t.brandPrimary,
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Text(isAr ? 'التفاصيل حسب الفئة' : 'Details by Category', style: GoogleFonts.tajawal(fontSize: 16, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface)),
+                  Text(
+                    isAr ? 'التفاصيل حسب الفئة' : 'Details by Category',
+                    style: GoogleFonts.tajawal(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   ...PostCategory.values.map((category) {
-                    final count = allPosts.where((p) => p.category == category).length;
-                    final selected = _selection == _SummarySelection.category && _selectedCategory == category;
+                    final count = allPosts
+                        .where((p) => p.category == category)
+                        .length;
+                    final selected =
+                        _selection == _SummarySelection.category &&
+                        _selectedCategory == category;
                     return _buildDetailTile(
                       title: category.label(isAr),
                       count: count,
                       isAr: isAr,
                       selected: selected,
-                      onTap: () => _select(_SummarySelection.category, category: category),
+                      onTap: () => _select(
+                        _SummarySelection.category,
+                        category: category,
+                      ),
                     );
                   }),
                   const SizedBox(height: 20),
                   Row(
                     children: [
-                      Expanded(child: Text(_selectionTitle(isAr), style: GoogleFonts.tajawal(fontSize: 16, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface))),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(color: t.brandPrimary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                      Expanded(
                         child: Text(
-                          _selection == _SummarySelection.communities ? '$communities' : '${filtered.length}',
-                          style: GoogleFonts.tajawal(fontSize: 12, fontWeight: FontWeight.w800, color: t.brandPrimary),
+                          _selectionTitle(isAr),
+                          style: GoogleFonts.tajawal(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: t.brandPrimary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          _selection == _SummarySelection.communities
+                              ? '$communities'
+                              : '${filtered.length}',
+                          style: GoogleFonts.tajawal(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: t.brandPrimary,
+                          ),
                         ),
                       ),
                     ],
@@ -260,7 +337,14 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
     );
   }
 
-  Widget _buildDistributionChart(int total, int missing, int found, int closed, bool isAr, AppColorTokens t) {
+  Widget _buildDistributionChart(
+    int total,
+    int missing,
+    int found,
+    int closed,
+    bool isAr,
+    AppColorTokens t,
+  ) {
     if (total == 0) return const SizedBox.shrink();
     final missingRatio = missing / total;
     final foundRatio = found / total;
@@ -278,11 +362,19 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
         children: [
           Row(
             children: [
-              Icon(Icons.pie_chart_outline_rounded, size: 18, color: t.brandPrimary),
+              Icon(
+                Icons.pie_chart_outline_rounded,
+                size: 18,
+                color: t.brandPrimary,
+              ),
               const SizedBox(width: 8),
               Text(
                 isAr ? 'توزيع نسب الحالات' : 'Cases Status Distribution',
-                style: GoogleFonts.tajawal(fontSize: 14, fontWeight: FontWeight.w800, color: t.textPrimary),
+                style: GoogleFonts.tajawal(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: t.textPrimary,
+                ),
               ),
             ],
           ),
@@ -309,10 +401,22 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _chartLegend(t.statusUrgent, isAr ? 'مفقود' : 'Missing', '${(missingRatio * 100).toStringAsFixed(0)}%'),
-              _chartLegend(t.success, isAr ? 'تم العثور' : 'Found', '${(foundRatio * 100).toStringAsFixed(0)}%'),
+              _chartLegend(
+                t.statusUrgent,
+                isAr ? 'مفقود' : 'Missing',
+                '${(missingRatio * 100).toStringAsFixed(0)}%',
+              ),
+              _chartLegend(
+                t.success,
+                isAr ? 'تم العثور' : 'Found',
+                '${(foundRatio * 100).toStringAsFixed(0)}%',
+              ),
               if (closed > 0)
-                _chartLegend(t.textMuted, isAr ? 'مغلق' : 'Closed', '${(closedRatio * 100).toStringAsFixed(0)}%'),
+                _chartLegend(
+                  t.textMuted,
+                  isAr ? 'مغلق' : 'Closed',
+                  '${(closedRatio * 100).toStringAsFixed(0)}%',
+                ),
             ],
           ),
         ],
@@ -325,9 +429,20 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
         const SizedBox(width: 6),
-        Text(legend, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color)),
+        Text(
+          legend,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
       ],
     );
   }
@@ -341,7 +456,14 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
     return count == 1 ? '1 Report' : '$count Reports';
   }
 
-  Widget _buildSummaryCard({required String label, required String value, required Color color, required IconData icon, required bool selected, required VoidCallback onTap}) {
+  Widget _buildSummaryCard({
+    required String label,
+    required String value,
+    required Color color,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
     final theme = Theme.of(context);
     final isAr = _settings.isArabic;
     return Material(
@@ -355,23 +477,51 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
           decoration: BoxDecoration(
             color: color.withValues(alpha: selected ? 0.18 : 0.12),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: color.withValues(alpha: selected ? 0.55 : 0.18), width: selected ? 2 : 1),
+            border: Border.all(
+              color: color.withValues(alpha: selected ? 0.55 : 0.18),
+              width: selected ? 2 : 1,
+            ),
           ),
           child: Row(
             children: [
-              CircleAvatar(radius: 22, backgroundColor: color, child: Icon(icon, color: context.tokens.textOnBrand)),
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: color,
+                child: Icon(icon, color: context.tokens.textOnBrand),
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(label, style: GoogleFonts.tajawal(fontSize: 14, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface)),
+                    Text(
+                      label,
+                      style: GoogleFonts.tajawal(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
                     const SizedBox(height: 4),
-                    Text(value, style: GoogleFonts.tajawal(fontSize: 18, fontWeight: FontWeight.w900, color: color)),
+                    Text(
+                      value,
+                      style: GoogleFonts.tajawal(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        color: color,
+                      ),
+                    ),
                   ],
                 ),
               ),
-              Icon(selected ? Icons.radio_button_checked : (isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded), color: selected ? color : theme.hintColor),
+              Icon(
+                selected
+                    ? Icons.radio_button_checked
+                    : (isAr
+                          ? Icons.chevron_left_rounded
+                          : Icons.chevron_right_rounded),
+                color: selected ? color : theme.hintColor,
+              ),
             ],
           ),
         ),
@@ -379,7 +529,13 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
     );
   }
 
-  Widget _buildDetailTile({required String title, required int count, required bool isAr, required bool selected, required VoidCallback onTap}) {
+  Widget _buildDetailTile({
+    required String title,
+    required int count,
+    required bool isAr,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -392,20 +548,52 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
             duration: const Duration(milliseconds: 180),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: selected ? context.tokens.brandPrimary.withValues(alpha: 0.14) : (theme.cardTheme.color ?? theme.colorScheme.surface),
+              color: selected
+                  ? context.tokens.brandPrimary.withValues(alpha: 0.14)
+                  : (theme.cardTheme.color ?? theme.colorScheme.surface),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: selected ? context.tokens.brandPrimary : theme.dividerColor, width: selected ? 1.5 : 1),
+              border: Border.all(
+                color: selected
+                    ? context.tokens.brandPrimary
+                    : theme.dividerColor,
+                width: selected ? 1.5 : 1,
+              ),
             ),
             child: Row(
               children: [
-                Expanded(child: Text(title, style: GoogleFonts.tajawal(fontSize: 14, fontWeight: FontWeight.w700, color: selected ? context.tokens.brandPrimary : theme.colorScheme.onSurface))),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: GoogleFonts.tajawal(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: selected
+                          ? context.tokens.brandPrimary
+                          : theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
-                    color: selected ? context.tokens.brandPrimary : context.tokens.brandPrimary.withValues(alpha: 0.1),
+                    color: selected
+                        ? context.tokens.brandPrimary
+                        : context.tokens.brandPrimary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Text(count.toString(), style: GoogleFonts.tajawal(fontSize: 12, fontWeight: FontWeight.w800, color: selected ? context.tokens.brandOnPrimary : context.tokens.brandPrimary)),
+                  child: Text(
+                    count.toString(),
+                    style: GoogleFonts.tajawal(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: selected
+                          ? context.tokens.brandOnPrimary
+                          : context.tokens.brandPrimary,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -419,17 +607,38 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
     final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: theme.cardTheme.color ?? theme.colorScheme.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: theme.dividerColor)),
+      decoration: BoxDecoration(
+        color: theme.cardTheme.color ?? theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: theme.dividerColor),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [Icon(Icons.groups_outlined, color: context.tokens.brandPrimary), const SizedBox(width: 8), Text(isAr ? 'المجتمعات المتاحة' : 'Active Communities', style: GoogleFonts.tajawal(fontSize: 15, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface))]),
+          Row(
+            children: [
+              Icon(Icons.groups_outlined, color: context.tokens.brandPrimary),
+              const SizedBox(width: 8),
+              Text(
+                isAr ? 'المجتمعات المتاحة' : 'Active Communities',
+                style: GoogleFonts.tajawal(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 8),
           Text(
             isAr
                 ? 'يوجد حاليًا $count مجتمعات جغرافية وفئوية نشطة للمساعدة في نشر البلاغات محليًا.'
                 : 'There are currently $count active regional and category communities helping report locally.',
-            style: GoogleFonts.tajawal(fontSize: 13, color: theme.hintColor, height: 1.5),
+            style: GoogleFonts.tajawal(
+              fontSize: 13,
+              color: theme.hintColor,
+              height: 1.5,
+            ),
           ),
         ],
       ),
@@ -440,14 +649,32 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
     final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
-      decoration: BoxDecoration(color: theme.cardTheme.color ?? theme.colorScheme.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: theme.dividerColor)),
+      decoration: BoxDecoration(
+        color: theme.cardTheme.color ?? theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: theme.dividerColor),
+      ),
       child: Column(
         children: [
           Icon(Icons.inbox_outlined, size: 36, color: theme.hintColor),
           const SizedBox(height: 10),
-          Text(isAr ? 'لا توجد بلاغات ضمن هذا الاختيار' : 'No reports under this selection', style: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface)),
+          Text(
+            isAr
+                ? 'لا توجد بلاغات ضمن هذا الاختيار'
+                : 'No reports under this selection',
+            style: GoogleFonts.cairo(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
           const SizedBox(height: 4),
-          Text(isAr ? 'جرّب اختيارًا آخر أو أضف بلاغًا جديدًا.' : 'Try another selection or add a new report.', style: GoogleFonts.cairo(fontSize: 12, color: theme.hintColor)),
+          Text(
+            isAr
+                ? 'جرّب اختيارًا آخر أو أضف بلاغًا جديدًا.'
+                : 'Try another selection or add a new report.',
+            style: GoogleFonts.cairo(fontSize: 12, color: theme.hintColor),
+          ),
         ],
       ),
     );
@@ -462,12 +689,20 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
         child: InkWell(
           onTap: () {
             HapticFeedback.selectionClick();
-            Navigator.of(context).push(MaterialPageRoute(builder: (_) => PostDetailPage(postId: post.id)));
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => PostDetailPage(postId: post.id),
+              ),
+            );
           },
           borderRadius: BorderRadius.circular(14),
           child: Container(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: theme.cardTheme.color ?? theme.colorScheme.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: theme.dividerColor)),
+            decoration: BoxDecoration(
+              color: theme.cardTheme.color ?? theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: theme.dividerColor),
+            ),
             child: Row(
               children: [
                 ClipRRect(
@@ -476,8 +711,25 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                     width: 56,
                     height: 56,
                     child: post.imageUrl.isEmpty
-                        ? ColoredBox(color: theme.colorScheme.surface, child: Icon(post.category.icon, color: context.tokens.brandPrimary))
-                        : Image.network(post.imageUrl, fit: BoxFit.cover, cacheWidth: 150, errorBuilder: (_, _, _) => ColoredBox(color: theme.colorScheme.surface, child: Icon(post.category.icon, color: context.tokens.brandPrimary))),
+                        ? ColoredBox(
+                            color: theme.colorScheme.surface,
+                            child: Icon(
+                              post.category.icon,
+                              color: context.tokens.brandPrimary,
+                            ),
+                          )
+                        : Image.network(
+                            post.imageUrl,
+                            fit: BoxFit.cover,
+                            cacheWidth: 150,
+                            errorBuilder: (_, _, _) => ColoredBox(
+                              color: theme.colorScheme.surface,
+                              child: Icon(
+                                post.category.icon,
+                                color: context.tokens.brandPrimary,
+                              ),
+                            ),
+                          ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -485,13 +737,35 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(post.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.cairo(fontSize: 13, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface)),
+                      Text(
+                        post.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.cairo(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
                       const SizedBox(height: 4),
-                      Text(context.l10n.statusWithCategory(post.status.label(isAr), post.category.label(isAr)), style: TextStyle(fontSize: 11, color: theme.hintColor)),
+                      Text(
+                        context.l10n.statusWithCategory(
+                          post.status.label(isAr),
+                          post.category.label(isAr),
+                        ),
+                        style: TextStyle(fontSize: 11, color: theme.hintColor),
+                      ),
                     ],
                   ),
                 ),
-                Icon(isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, color: post.status == PostStatus.missing ? context.tokens.statusUrgent : context.tokens.success),
+                Icon(
+                  isAr
+                      ? Icons.chevron_left_rounded
+                      : Icons.chevron_right_rounded,
+                  color: post.status == PostStatus.missing
+                      ? context.tokens.statusUrgent
+                      : context.tokens.success,
+                ),
               ],
             ),
           ),
@@ -533,17 +807,26 @@ class _StatusBarPainter extends CustomPainter {
 
     if (missingRatio > 0) {
       final w = size.width * missingRatio;
-      canvas.drawRect(Rect.fromLTWH(currentX, 0, w, size.height), Paint()..color = missingColor);
+      canvas.drawRect(
+        Rect.fromLTWH(currentX, 0, w, size.height),
+        Paint()..color = missingColor,
+      );
       currentX += w;
     }
     if (foundRatio > 0) {
       final w = size.width * foundRatio;
-      canvas.drawRect(Rect.fromLTWH(currentX, 0, w, size.height), Paint()..color = foundColor);
+      canvas.drawRect(
+        Rect.fromLTWH(currentX, 0, w, size.height),
+        Paint()..color = foundColor,
+      );
       currentX += w;
     }
     if (closedRatio > 0) {
       final w = size.width * closedRatio;
-      canvas.drawRect(Rect.fromLTWH(currentX, 0, w, size.height), Paint()..color = closedColor);
+      canvas.drawRect(
+        Rect.fromLTWH(currentX, 0, w, size.height),
+        Paint()..color = closedColor,
+      );
     }
   }
 

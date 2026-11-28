@@ -6,14 +6,14 @@ import 'package:mafqud/features/posts/presentation/widgets/post_card_skeleton.da
 
 void main() {
   group('AppShimmer and Skeleton Widget Tests', () {
-    testWidgets('AppShimmer renders child properly in light theme', (tester) async {
+    testWidgets('AppShimmer renders child properly in light theme', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
           home: const Scaffold(
-            body: AppShimmer(
-              child: AppShimmerBox(width: 100, height: 20),
-            ),
+            body: AppShimmer(child: AppShimmerBox(width: 100, height: 20)),
           ),
         ),
       );
@@ -22,7 +22,9 @@ void main() {
       expect(find.byType(AppShimmerBox), findsOneWidget);
     });
 
-    testWidgets('AppShimmer renders child properly in dark theme', (tester) async {
+    testWidgets('AppShimmer renders child properly in dark theme', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.dark,
@@ -44,14 +46,14 @@ void main() {
       expect(find.byType(AppShimmerCircle), findsOneWidget);
     });
 
-    testWidgets('PostCardSkeleton renders full placeholder structure', (tester) async {
+    testWidgets('PostCardSkeleton renders full placeholder structure', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
           home: const Scaffold(
-            body: SingleChildScrollView(
-              child: PostCardSkeleton(),
-            ),
+            body: SingleChildScrollView(child: PostCardSkeleton()),
           ),
         ),
       );

@@ -23,11 +23,7 @@ import 'package:mafqud/features/posts/data/moderation_repository.dart';
 import 'package:mafqud/features/posts/presentation/widgets/post_card_skeleton.dart';
 
 class PostDetailPage extends ConsumerStatefulWidget {
-  const PostDetailPage({
-    required this.postId,
-    this.heroTag,
-    super.key,
-  });
+  const PostDetailPage({required this.postId, this.heroTag, super.key});
 
   final String postId;
   final String? heroTag;
@@ -743,10 +739,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     return Stack(
       children: [
         if (widget.heroTag != null)
-          Hero(
-            tag: widget.heroTag!,
-            child: content,
-          )
+          Hero(tag: widget.heroTag!, child: content)
         else
           content,
         if (isOwner)
@@ -790,7 +783,8 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
             children: [
               _circleIcon(Icons.link_rounded, () {
                 HapticFeedback.lightImpact();
-                final postUrl = 'https://mafqud-app-2026.web.app/post/${post.id}';
+                final postUrl =
+                    'https://mafqud-app-2026.web.app/post/${post.id}';
                 Clipboard.setData(ClipboardData(text: postUrl));
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -807,7 +801,8 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
               _circleIcon(Icons.share_outlined, () {
                 HapticFeedback.lightImpact();
                 final box = context.findRenderObject() as RenderBox?;
-                final postUrl = 'https://mafqud-app-2026.web.app/post/${post.id}';
+                final postUrl =
+                    'https://mafqud-app-2026.web.app/post/${post.id}';
                 final locationLine = post.location.isNotEmpty
                     ? (isAr
                           ? '📍 الموقع: ${post.location}\n'

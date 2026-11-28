@@ -16,7 +16,8 @@ class ThemeModeController extends Notifier<ThemeMode> {
 
   @override
   ThemeMode build() {
-    void sync() => state = _settings.darkModeEnabled ? ThemeMode.dark : ThemeMode.light;
+    void sync() =>
+        state = _settings.darkModeEnabled ? ThemeMode.dark : ThemeMode.light;
     _settings.addListener(sync);
     ref.onDispose(() => _settings.removeListener(sync));
     return _settings.darkModeEnabled ? ThemeMode.dark : ThemeMode.light;
@@ -27,6 +28,5 @@ class ThemeModeController extends Notifier<ThemeMode> {
   Future<void> toggleDark() => setDarkMode(!_settings.darkModeEnabled);
 }
 
-final themeModeControllerProvider = NotifierProvider<ThemeModeController, ThemeMode>(
-  ThemeModeController.new,
-);
+final themeModeControllerProvider =
+    NotifierProvider<ThemeModeController, ThemeMode>(ThemeModeController.new);

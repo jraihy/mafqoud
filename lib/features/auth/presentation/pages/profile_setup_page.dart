@@ -12,22 +12,33 @@ import 'package:mafqud/features/profile/application/profile_providers.dart';
 import 'package:mafqud/shared/widgets/app_button.dart';
 
 class MafqudProfileSetupPage extends ConsumerStatefulWidget {
-  const MafqudProfileSetupPage({required this.onCompleted, this.fullName = '', super.key});
+  const MafqudProfileSetupPage({
+    required this.onCompleted,
+    this.fullName = '',
+    super.key,
+  });
 
   final VoidCallback onCompleted;
   final String fullName;
 
   @override
-  ConsumerState<MafqudProfileSetupPage> createState() => _MafqudProfileSetupPageState();
+  ConsumerState<MafqudProfileSetupPage> createState() =>
+      _MafqudProfileSetupPageState();
 }
 
-class _MafqudProfileSetupPageState extends ConsumerState<MafqudProfileSetupPage> {
+class _MafqudProfileSetupPageState
+    extends ConsumerState<MafqudProfileSetupPage> {
   File? _pickedImage;
   bool _isUploading = false;
   final _picker = ImagePicker();
 
   Future<void> _pickImage(ImageSource source) async {
-    final picked = await _picker.pickImage(source: source, maxWidth: 1024, maxHeight: 1024, imageQuality: 85);
+    final picked = await _picker.pickImage(
+      source: source,
+      maxWidth: 1024,
+      maxHeight: 1024,
+      imageQuality: 85,
+    );
     if (picked == null || !mounted) return;
     setState(() => _pickedImage = File(picked.path));
   }
@@ -38,7 +49,9 @@ class _MafqudProfileSetupPageState extends ConsumerState<MafqudProfileSetupPage>
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       backgroundColor: theme.colorScheme.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
       builder: (context) {
         return SafeArea(
           child: Padding(
@@ -46,23 +59,54 @@ class _MafqudProfileSetupPageState extends ConsumerState<MafqudProfileSetupPage>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 20), decoration: BoxDecoration(color: theme.dividerColor, borderRadius: BorderRadius.circular(2))),
-                Text(isAr ? 'صورة الملف الشخصي' : 'Profile Picture', style: GoogleFonts.tajawal(fontSize: 17, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface)),
+                Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 20),
+                  decoration: BoxDecoration(
+                    color: theme.dividerColor,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                Text(
+                  isAr ? 'صورة الملف الشخصي' : 'Profile Picture',
+                  style: GoogleFonts.tajawal(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
                 const SizedBox(height: 16),
                 ListTile(
                   onTap: () => Navigator.pop(context, ImageSource.gallery),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   tileColor: context.tokens.brandPrimary.withValues(alpha: 0.1),
-                  leading: Icon(Icons.photo_library_outlined, color: context.tokens.brandPrimary),
-                  title: Text(isAr ? 'اختيار من المعرض' : 'Choose from Gallery', style: GoogleFonts.tajawal(fontWeight: FontWeight.w700)),
+                  leading: Icon(
+                    Icons.photo_library_outlined,
+                    color: context.tokens.brandPrimary,
+                  ),
+                  title: Text(
+                    isAr ? 'اختيار من المعرض' : 'Choose from Gallery',
+                    style: GoogleFonts.tajawal(fontWeight: FontWeight.w700),
+                  ),
                 ),
                 const SizedBox(height: 10),
                 ListTile(
                   onTap: () => Navigator.pop(context, ImageSource.camera),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   tileColor: context.tokens.brandPrimary.withValues(alpha: 0.1),
-                  leading: Icon(Icons.photo_camera_outlined, color: context.tokens.brandPrimary),
-                  title: Text(isAr ? 'التقاط صورة' : 'Take a Photo', style: GoogleFonts.tajawal(fontWeight: FontWeight.w700)),
+                  leading: Icon(
+                    Icons.photo_camera_outlined,
+                    color: context.tokens.brandPrimary,
+                  ),
+                  title: Text(
+                    isAr ? 'التقاط صورة' : 'Take a Photo',
+                    style: GoogleFonts.tajawal(fontWeight: FontWeight.w700),
+                  ),
                 ),
               ],
             ),
@@ -80,14 +124,22 @@ class _MafqudProfileSetupPageState extends ConsumerState<MafqudProfileSetupPage>
 
     final success = skipPhoto
         ? true
-        : await ref.read(updateProfileControllerProvider.notifier).submit(newAvatar: _pickedImage);
+        : await ref
+              .read(updateProfileControllerProvider.notifier)
+              .submit(newAvatar: _pickedImage);
 
     if (!mounted) return;
     setState(() => _isUploading = false);
 
     if (!success) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(isAr ? 'تعذر رفع الصورة، لكن يمكنك المتابعة وإضافتها لاحقًا.' : 'Couldn\'t upload the photo — you can add it later from Profile.')),
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'تعذر رفع الصورة، لكن يمكنك المتابعة وإضافتها لاحقًا.'
+                : 'Couldn\'t upload the photo — you can add it later from Profile.',
+          ),
+        ),
       );
     }
 
@@ -111,16 +163,38 @@ class _MafqudProfileSetupPageState extends ConsumerState<MafqudProfileSetupPage>
             child: Column(
               children: [
                 const Spacer(flex: 1),
-                Text(isAr ? 'صورة الملف الشخصي' : 'Profile Picture', style: GoogleFonts.tajawal(fontSize: 26, fontWeight: FontWeight.w900, color: t.textPrimary)),
+                Text(
+                  isAr ? 'صورة الملف الشخصي' : 'Profile Picture',
+                  style: GoogleFonts.tajawal(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w900,
+                    color: t.textPrimary,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 if (widget.fullName.isNotEmpty) ...[
-                  Text(isAr ? 'مرحباً ${widget.fullName}' : 'Hello ${widget.fullName}', style: GoogleFonts.tajawal(fontSize: 15, fontWeight: FontWeight.w700, color: t.brandPrimary)),
+                  Text(
+                    isAr
+                        ? 'مرحباً ${widget.fullName}'
+                        : 'Hello ${widget.fullName}',
+                    style: GoogleFonts.tajawal(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: t.brandPrimary,
+                    ),
+                  ),
                   const SizedBox(height: 6),
                 ],
                 Text(
-                  isAr ? 'أضف صورة شخصية ليتعرّف عليك الآخرون بسهولة.' : 'Add a profile photo so others can recognize you easily.',
+                  isAr
+                      ? 'أضف صورة شخصية ليتعرّف عليك الآخرون بسهولة.'
+                      : 'Add a profile photo so others can recognize you easily.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, height: 1.6, color: t.textMuted),
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.6,
+                    color: t.textMuted,
+                  ),
                 ),
                 const SizedBox(height: 36),
                 GestureDetector(
@@ -135,18 +209,47 @@ class _MafqudProfileSetupPageState extends ConsumerState<MafqudProfileSetupPage>
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: t.brandPrimary.withValues(alpha: 0.12),
-                          border: Border.all(color: hasImage ? t.success : t.brandPrimary.withValues(alpha: 0.35), width: 3),
-                          image: hasImage ? DecorationImage(image: FileImage(_pickedImage!), fit: BoxFit.cover) : null,
-                          boxShadow: [BoxShadow(color: t.brandPrimary.withValues(alpha: 0.18), blurRadius: 24, offset: const Offset(0, 10))],
+                          border: Border.all(
+                            color: hasImage
+                                ? t.success
+                                : t.brandPrimary.withValues(alpha: 0.35),
+                            width: 3,
+                          ),
+                          image: hasImage
+                              ? DecorationImage(
+                                  image: FileImage(_pickedImage!),
+                                  fit: BoxFit.cover,
+                                )
+                              : null,
+                          boxShadow: [
+                            BoxShadow(
+                              color: t.brandPrimary.withValues(alpha: 0.18),
+                              blurRadius: 24,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
                         ),
-                        child: hasImage ? null : Icon(Icons.person_rounded, size: 72, color: t.brandPrimary),
+                        child: hasImage
+                            ? null
+                            : Icon(
+                                Icons.person_rounded,
+                                size: 72,
+                                color: t.brandPrimary,
+                              ),
                       ),
                       if (_isUploading)
                         Container(
                           width: 160,
                           height: 160,
-                          decoration: BoxDecoration(color: t.scrim, shape: BoxShape.circle),
-                          child: Center(child: CircularProgressIndicator(color: t.brandOnPrimary)),
+                          decoration: BoxDecoration(
+                            color: t.scrim,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: t.brandOnPrimary,
+                            ),
+                          ),
                         ),
                       Positioned(
                         bottom: 6,
@@ -154,8 +257,16 @@ class _MafqudProfileSetupPageState extends ConsumerState<MafqudProfileSetupPage>
                         child: Container(
                           width: 42,
                           height: 42,
-                          decoration: BoxDecoration(color: t.brandPrimary, shape: BoxShape.circle, border: Border.all(color: t.surfaceCard, width: 3)),
-                          child: Icon(Icons.camera_alt_rounded, color: t.brandOnPrimary, size: 20),
+                          decoration: BoxDecoration(
+                            color: t.brandPrimary,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: t.surfaceCard, width: 3),
+                          ),
+                          child: Icon(
+                            Icons.camera_alt_rounded,
+                            color: t.brandOnPrimary,
+                            size: 20,
+                          ),
                         ),
                       ),
                     ],
@@ -164,8 +275,15 @@ class _MafqudProfileSetupPageState extends ConsumerState<MafqudProfileSetupPage>
                 const SizedBox(height: 28),
                 OutlinedButton.icon(
                   onPressed: _isUploading ? null : () => _showPickOptions(isAr),
-                  icon: Icon(hasImage ? Icons.refresh_rounded : Icons.upload_rounded),
-                  label: Text(hasImage ? (isAr ? 'تغيير الصورة' : 'Change Photo') : (isAr ? 'رفع صورة' : 'Upload Photo'), style: GoogleFonts.tajawal(fontWeight: FontWeight.w700)),
+                  icon: Icon(
+                    hasImage ? Icons.refresh_rounded : Icons.upload_rounded,
+                  ),
+                  label: Text(
+                    hasImage
+                        ? (isAr ? 'تغيير الصورة' : 'Change Photo')
+                        : (isAr ? 'رفع صورة' : 'Upload Photo'),
+                    style: GoogleFonts.tajawal(fontWeight: FontWeight.w700),
+                  ),
                 ),
                 const Spacer(flex: 2),
                 AnimatedSlide(
@@ -176,13 +294,19 @@ class _MafqudProfileSetupPageState extends ConsumerState<MafqudProfileSetupPage>
                     duration: AppMotion.base,
                     opacity: hasImage ? 1 : 0,
                     child: hasImage
-                        ? AppButton(label: isAr ? 'الصفحة الرئيسية' : 'Go to Home', isLoading: _isUploading, onPressed: () => _finish(isAr))
+                        ? AppButton(
+                            label: isAr ? 'الصفحة الرئيسية' : 'Go to Home',
+                            isLoading: _isUploading,
+                            onPressed: () => _finish(isAr),
+                          )
                         : const SizedBox(height: 52),
                   ),
                 ),
                 if (!hasImage)
                   TextButton(
-                    onPressed: _isUploading ? null : () => _finish(isAr, skipPhoto: true),
+                    onPressed: _isUploading
+                        ? null
+                        : () => _finish(isAr, skipPhoto: true),
                     child: Text(isAr ? 'تخطي الآن' : 'Skip for now'),
                   ),
               ],

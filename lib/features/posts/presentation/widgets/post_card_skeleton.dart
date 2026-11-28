@@ -60,9 +60,17 @@ class PostCardSkeleton extends StatelessWidget {
                   // Action bar placeholders
                   Row(
                     children: [
-                      AppShimmerBox(width: 60, height: 32, borderRadius: AppRadius.pill),
+                      AppShimmerBox(
+                        width: 60,
+                        height: 32,
+                        borderRadius: AppRadius.pill,
+                      ),
                       const SizedBox(width: 10),
-                      AppShimmerBox(width: 60, height: 32, borderRadius: AppRadius.pill),
+                      AppShimmerBox(
+                        width: 60,
+                        height: 32,
+                        borderRadius: AppRadius.pill,
+                      ),
                       const Spacer(),
                       const AppShimmerCircle(size: 32),
                     ],

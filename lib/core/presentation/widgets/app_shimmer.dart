@@ -59,11 +59,7 @@ class AppShimmerBox extends StatelessWidget {
 
 /// A circular skeleton block for avatars and action button placeholders.
 class AppShimmerCircle extends StatelessWidget {
-  const AppShimmerCircle({
-    super.key,
-    this.size = 40,
-    this.color,
-  });
+  const AppShimmerCircle({super.key, this.size = 40, this.color});
 
   final double size;
   final Color? color;

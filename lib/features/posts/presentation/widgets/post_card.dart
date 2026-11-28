@@ -2,6 +2,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:mafqud/core/presentation/widgets/app_shimmer.dart';
 import 'package:mafqud/core/theme/app_color_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -14,13 +15,11 @@ import 'package:mafqud/features/posts/application/posts_providers.dart';
 import 'package:mafqud/features/posts/presentation/pages/post_detail_page.dart';
 import 'package:mafqud/features/posts/presentation/post_visuals.dart';
 import 'package:mafqud/core/models/report_post.dart';
+import 'package:mafqud/core/models/report_issue.dart';
+import 'package:mafqud/features/posts/data/moderation_repository.dart';
 
 class PostCard extends ConsumerWidget {
-  const PostCard({
-    required this.post,
-    this.heroTagPrefix,
-    super.key,
-  });
+  const PostCard({required this.post, this.heroTagPrefix, super.key});
 
   final ReportPost post;
   final String? heroTagPrefix;
@@ -40,7 +39,10 @@ class PostCard extends ConsumerWidget {
     final isSaved = savedIds.contains(post.id);
     final accent = post.accent(t);
 
-    return Container(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _openDetail(context),
+      child: Container(
           margin: const EdgeInsets.only(bottom: AppSpacing.sm),
           decoration: BoxDecoration(
             color: t.surfaceCard,
@@ -68,7 +70,8 @@ class PostCard extends ConsumerWidget {
         )
         .animate()
         .fadeIn(duration: 250.ms)
-        .slideY(begin: 0.03, end: 0, curve: Curves.easeOut);
+        .slideY(begin: 0.03, end: 0, curve: Curves.easeOut),
+    );
   }
 
   Widget _buildImageBanner(
@@ -94,9 +97,9 @@ class PostCard extends ConsumerWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _pill(post.status.label(isAr), accent, Colors.white),
+              _pill(post.status.label(isAr), accent, t.textOnBrand),
               const SizedBox(width: 6),
-              _pill(post.category.label(isAr), t.scrim, Colors.white),
+              _pill(post.category.label(isAr), t.scrim, t.textOnBrand),
             ],
           ),
         ),
@@ -109,21 +112,21 @@ class PostCard extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: t.scrim.withValues(alpha: 0.85),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+                border: Border.all(color: t.textOnBrand.withValues(alpha: 0.2)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
-                    Icons.photo_library_outlined,
+                  Icon(
+                    CupertinoIcons.photo,
                     size: 12,
-                    color: Colors.white,
+                    color: t.textOnBrand,
                   ),
                   const SizedBox(width: 4),
                   Text(
                     context.l10n.photoCount(post.imageUrls.length),
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: t.textOnBrand,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
@@ -139,7 +142,7 @@ class PostCard extends ConsumerWidget {
             child: _pill(
               post.resolution.label(isAr),
               post.resolution == PostResolution.resolved ? t.success : t.scrim,
-              Colors.white,
+              t.textOnBrand,
             ),
           ),
       ],
@@ -152,7 +155,10 @@ class PostCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: bg.withValues(alpha: 0.9),
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.18), width: 0.8),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.18),
+          width: 0.8,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.2),
@@ -178,10 +184,7 @@ class PostCard extends ConsumerWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            post.accentContainer(t),
-            t.surfaceCard,
-          ],
+          colors: [post.accentContainer(t), t.surfaceCard],
         ),
       ),
       child: Center(
@@ -191,7 +194,10 @@ class PostCard extends ConsumerWidget {
           decoration: BoxDecoration(
             color: accent.withValues(alpha: 0.12),
             shape: BoxShape.circle,
-            border: Border.all(color: accent.withValues(alpha: 0.28), width: 1.2),
+            border: Border.all(
+              color: accent.withValues(alpha: 0.28),
+              width: 1.2,
+            ),
           ),
           child: Icon(post.category.icon, size: 26, color: accent),
         ),
@@ -255,8 +261,8 @@ class PostCard extends ConsumerWidget {
               children: [
                 Icon(
                       liked
-                          ? Icons.favorite_rounded
-                          : Icons.favorite_border_rounded,
+                          ? CupertinoIcons.heart_fill
+                          : CupertinoIcons.heart,
                       size: 17,
                       color: liked ? t.statusUrgent : t.textMuted,
                     )
@@ -322,40 +328,35 @@ class PostCard extends ConsumerWidget {
               },
               icon: Icon(
                 isSaved
-                    ? Icons.bookmark_rounded
-                    : Icons.bookmark_border_rounded,
+                    ? CupertinoIcons.bookmark_fill
+                    : CupertinoIcons.bookmark,
                 color: isSaved ? t.brandPrimary : t.textMuted,
               ),
             ),
           ),
           Semantics(
             button: true,
-            label: isAr ? 'فتح تفاصيل البلاغ' : 'Open report details',
+            label: isAr ? 'الإبلاغ عن البلاغ' : 'Report this post',
             child: InkWell(
               borderRadius: BorderRadius.circular(AppRadius.md),
-              onTap: () {
-                HapticFeedback.selectionClick();
-                _openDetail(context);
-              },
+              onTap: () => _showReportReason(context, ref, isAr),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                 child: Row(
                   children: [
                     Text(
-                      isAr ? 'التفاصيل' : 'Details',
+                      isAr ? 'إبلاغ' : 'Report',
                       style: GoogleFonts.tajawal(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: t.textPrimary,
+                        color: t.statusUrgent,
                       ),
                     ),
                     const SizedBox(width: 3),
                     Icon(
-                      isAr
-                          ? Icons.arrow_back_rounded
-                          : Icons.arrow_forward_rounded,
+                      CupertinoIcons.flag,
                       size: 14,
-                      color: t.textPrimary,
+                      color: t.statusUrgent,
                     ),
                   ],
                 ),
@@ -399,12 +400,7 @@ class PostCard extends ConsumerWidget {
 
   Widget _buildContent(BuildContext context, AppColorTokens t, bool isAr) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        12,
-        AppSpacing.lg,
-        12,
-      ),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 12, AppSpacing.lg, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -471,7 +467,7 @@ class PostCard extends ConsumerWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              Icon(Icons.location_on_outlined, size: 14, color: t.brandPrimary),
+              Icon(CupertinoIcons.location, size: 14, color: t.brandPrimary),
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
@@ -482,14 +478,22 @@ class PostCard extends ConsumerWidget {
                             : (isAr ? 'غير محدد' : 'Not specified')),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.tajawal(fontSize: 12, color: t.textMuted, fontWeight: FontWeight.w500),
+                  style: GoogleFonts.tajawal(
+                    fontSize: 12,
+                    color: t.textMuted,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
               Icon(Icons.access_time_rounded, size: 13, color: t.textMuted),
               const SizedBox(width: 4),
               Text(
                 timeAgoLabel(post.createdAt, isArabic: isAr),
-                style: GoogleFonts.tajawal(fontSize: 11, color: t.textMuted, fontWeight: FontWeight.w500),
+                style: GoogleFonts.tajawal(
+                  fontSize: 11,
+                  color: t.textMuted,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ],
           ),
@@ -499,8 +503,135 @@ class PostCard extends ConsumerWidget {
   }
 
   void _openDetail(BuildContext context) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => PostDetailPage(postId: post.id, heroTag: heroTag)));
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PostDetailPage(postId: post.id, heroTag: heroTag),
+      ),
+    );
+  }
+
+  void _showReportReason(
+    BuildContext context,
+    WidgetRef ref,
+    bool isAr,
+  ) {
+    HapticFeedback.mediumImpact();
+    final myUid = ref.read(firebaseUserStreamProvider).value?.uid;
+    if (myUid == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'يرجى تسجيل الدخول أولاً للإبلاغ.'
+                : 'Please sign in to submit a report.',
+          ),
+        ),
+      );
+      return;
+    }
+    if (myUid == post.ownerUid) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'لا يمكنك الإبلاغ عن بلاغك.'
+                : 'You cannot report your own post.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final reasons = isAr
+        ? const [
+            'معلومات كاذبة أو احتيال',
+            'محتوى غير لائق أو مسيء',
+            'انتهاك خصوصية أو صور مسروقة',
+            'بلاغ مكرر أو سبام',
+            'سبب آخر',
+          ]
+        : const [
+            'False information or scam',
+            'Inappropriate content',
+            'Privacy violation',
+            'Duplicate or spam',
+            'Other',
+          ];
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        final t = context.tokens;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isAr ? 'سبب الإبلاغ' : 'Reason for report',
+                  style: GoogleFonts.tajawal(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: t.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ...reasons.map(
+                  (reason) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(CupertinoIcons.flag, color: t.statusUrgent),
+                    title: Text(
+                      reason,
+                      style: GoogleFonts.tajawal(fontWeight: FontWeight.w600),
+                    ),
+                    onTap: () async {
+                      Navigator.pop(sheetContext);
+                      try {
+                        await ref
+                            .read(moderationRepositoryProvider)
+                            .submitReport(
+                              reporterUid: myUid,
+                              targetType: ReportTargetType.post,
+                              targetId: post.id,
+                              reason: reason,
+                            );
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              isAr
+                                  ? 'شكرًا لك، تم إرسال البلاغ وسيتم مراجعته.'
+                                  : 'Thanks, the report was submitted for review.',
+                            ),
+                            backgroundColor: context.tokens.success,
+                          ),
+                        );
+                      } catch (_) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              isAr
+                                  ? 'تعذر إرسال البلاغ. حاول مرة أخرى.'
+                                  : 'Could not submit the report. Try again.',
+                            ),
+                            backgroundColor: context.tokens.statusUrgent,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }

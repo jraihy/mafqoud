@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mafqud/core/models/post_category.dart';
 import 'package:mafqud/core/models/post_status.dart';
@@ -26,6 +28,62 @@ class PostsRepository {
     if (status != null) query = query.where('status', isEqualTo: status.storageValue);
     if (category != null) query = query.where('category', isEqualTo: category.storageValue);
     return query.snapshots().map((snap) => snap.docs.map(ReportPost.fromFirestore).toList());
+  }
+
+  /// Merges the public feed with community reports from communities the
+  /// signed-in user belongs to. Community reports remain private to members
+  /// while also appearing in the user's main feed.
+  Stream<List<ReportPost>> watchHomeFeed(Set<String> joinedCommunityIds) {
+    final controller = StreamController<List<ReportPost>>.broadcast();
+    final publicPosts = <String, ReportPost>{};
+    final communityPosts = <String, ReportPost>{};
+    final subscriptions = <StreamSubscription<Object?>>[];
+
+    void emit() {
+      final merged = <String, ReportPost>{
+        ...publicPosts,
+        ...communityPosts,
+      }.values.toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      controller.add(merged);
+    }
+
+    subscriptions.add(
+      watchPublicFeed().listen((posts) {
+        publicPosts
+          ..clear()
+          ..addEntries(posts.map((post) => MapEntry(post.id, post)));
+        emit();
+      }, onError: controller.addError),
+    );
+
+    final ids = joinedCommunityIds.toList();
+    for (var i = 0; i < ids.length; i += 10) {
+      final chunk = ids.skip(i).take(10).toList();
+      final query = _posts
+          .where('communityId', whereIn: chunk)
+          .orderBy('createdAt', descending: true);
+      subscriptions.add(
+        query.snapshots().listen((snapshot) {
+          communityPosts.removeWhere((_, post) => chunk.contains(post.communityId));
+          for (final post in snapshot.docs.map(ReportPost.fromFirestore)) {
+            if (post.audience == PostAudience.community) {
+              communityPosts[post.id] = post;
+            } else {
+              communityPosts.remove(post.id);
+            }
+          }
+          emit();
+        }, onError: controller.addError),
+      );
+    }
+
+    controller.onCancel = () async {
+      await Future.wait(subscriptions.map((subscription) => subscription.cancel()));
+      await controller.close();
+    };
+
+    return controller.stream;
   }
 
   Stream<List<ReportPost>> watchForCommunity(String communityId) {

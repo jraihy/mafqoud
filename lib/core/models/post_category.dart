@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 enum PostCategory {
   people,
@@ -29,12 +29,12 @@ enum PostCategory {
   };
 
   IconData get icon => switch (this) {
-    PostCategory.people => Icons.person_search_rounded,
-    PostCategory.animals => Icons.pets_rounded,
-    PostCategory.documents => Icons.folder_shared_rounded,
-    PostCategory.electronics => Icons.devices_other_rounded,
-    PostCategory.keysWallets => Icons.vpn_key_rounded,
-    PostCategory.vehicles => Icons.directions_car_filled_rounded,
-    PostCategory.others => Icons.category_rounded,
+    PostCategory.people => CupertinoIcons.person_crop_circle,
+    PostCategory.animals => CupertinoIcons.paw,
+    PostCategory.documents => CupertinoIcons.doc_text,
+    PostCategory.electronics => CupertinoIcons.device_laptop,
+    PostCategory.keysWallets => CupertinoIcons.bag,
+    PostCategory.vehicles => CupertinoIcons.car_detailed,
+    PostCategory.others => CupertinoIcons.ellipsis_circle,
   };
 }

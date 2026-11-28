@@ -20,4 +20,6 @@ final localeControllerProvider = NotifierProvider<LocaleController, Locale>(
   LocaleController.new,
 );
 
-final isArabicProvider = Provider<bool>((ref) => ref.watch(localeControllerProvider).languageCode == 'ar');
+final isArabicProvider = Provider<bool>(
+  (ref) => ref.watch(localeControllerProvider).languageCode == 'ar',
+);

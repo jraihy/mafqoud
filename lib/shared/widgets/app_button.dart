@@ -75,7 +75,10 @@ class _AppButtonState extends State<AppButton> {
           SizedBox(
             width: 18,
             height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2.2, color: foreground),
+            child: CircularProgressIndicator(
+              strokeWidth: 2.2,
+              color: foreground,
+            ),
           ),
           const SizedBox(width: AppSpacing.sm),
         ] else if (widget.icon != null) ...[
@@ -86,7 +89,11 @@ class _AppButtonState extends State<AppButton> {
           child: Text(
             widget.label,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: foreground),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 15,
+              color: foreground,
+            ),
           ),
         ),
       ],
@@ -106,7 +113,10 @@ class _AppButtonState extends State<AppButton> {
           opacity: _enabled || widget.isLoading ? 1.0 : 0.5,
           child: Container(
             width: widget.expand ? double.infinity : null,
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg, horizontal: AppSpacing.xl),
+            padding: const EdgeInsets.symmetric(
+              vertical: AppSpacing.lg,
+              horizontal: AppSpacing.xl,
+            ),
             decoration: BoxDecoration(
               color: background,
               borderRadius: BorderRadius.circular(AppRadius.lg),

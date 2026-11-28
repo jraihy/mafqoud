@@ -60,7 +60,12 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
     final hasUpper = value.contains(RegExp(r'[A-Z]'));
     final hasDigit = value.contains(RegExp(r'[0-9]'));
     final hasSymbol = value.contains(RegExp(r'[^A-Za-z0-9]'));
-    final score = [value.length >= 8, hasUpper, hasDigit, hasSymbol].where((e) => e).length;
+    final score = [
+      value.length >= 8,
+      hasUpper,
+      hasDigit,
+      hasSymbol,
+    ].where((e) => e).length;
     if (score >= 3) return _PasswordStrength.strong;
     if (score >= 1) return _PasswordStrength.medium;
     return _PasswordStrength.weak;
@@ -71,13 +76,21 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
     if (!(_step1Key.currentState?.validate() ?? false)) return;
     HapticFeedback.selectionClick();
     setState(() => _step = 1);
-    _pageController.animateToPage(1, duration: AppMotion.slow, curve: Curves.easeOutCubic);
+    _pageController.animateToPage(
+      1,
+      duration: AppMotion.slow,
+      curve: Curves.easeOutCubic,
+    );
   }
 
   void _backToStep1() {
     HapticFeedback.selectionClick();
     setState(() => _step = 0);
-    _pageController.animateToPage(0, duration: AppMotion.slow, curve: Curves.easeOutCubic);
+    _pageController.animateToPage(
+      0,
+      duration: AppMotion.slow,
+      curve: Curves.easeOutCubic,
+    );
   }
 
   Future<void> _submit(bool isAr) async {
@@ -85,13 +98,21 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
     if (!(_step2Key.currentState?.validate() ?? false)) return;
     if (!_acceptedTerms) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(isAr ? 'يجب الموافقة على الشروط للمتابعة.' : 'You must accept the terms to continue.')),
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'يجب الموافقة على الشروط للمتابعة.'
+                : 'You must accept the terms to continue.',
+          ),
+        ),
       );
       return;
     }
 
     HapticFeedback.mediumImpact();
-    final fullName = '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}'.trim();
+    final fullName =
+        '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}'
+            .trim();
 
     final failure = await ref
         .read(authFormControllerProvider.notifier)
@@ -104,13 +125,16 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
 
     if (!mounted) return;
     if (failure != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failure.message(isAr))));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(failure.message(isAr))));
       return;
     }
 
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => MafqudProfileSetupPage(fullName: fullName, onCompleted: () {}),
+        builder: (_) =>
+            MafqudProfileSetupPage(fullName: fullName, onCompleted: () {}),
       ),
     );
   }
@@ -167,12 +191,18 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
                     Navigator.of(context).maybePop();
                   }
                 },
-                icon: Icon(isAr ? Icons.arrow_forward_rounded : Icons.arrow_back_rounded),
+                icon: Icon(
+                  isAr ? Icons.arrow_forward_rounded : Icons.arrow_back_rounded,
+                ),
               ),
               const SizedBox(width: 4),
               Text(
                 isAr ? 'إنشاء حساب جديد' : 'Create your account',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: t.textPrimary),
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: t.textPrimary,
+                ),
               ),
             ],
           ),
@@ -181,7 +211,9 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
             children: [
               Expanded(child: _stepBar(active: true, t: t)),
               const SizedBox(width: 8),
-              Expanded(child: _stepBar(active: _step >= 1, t: t)),
+              Expanded(
+                child: _stepBar(active: _step >= 1, t: t),
+              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -189,7 +221,12 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
             _step == 0
                 ? (isAr ? 'الخطوة ١ من ٢ — بياناتك' : 'STEP 1 OF 2 — YOUR INFO')
                 : (isAr ? 'الخطوة ٢ من ٢ — الأمان' : 'STEP 2 OF 2 — SECURITY'),
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: t.textMuted, letterSpacing: 0.4),
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: t.textMuted,
+              letterSpacing: 0.4,
+            ),
           ),
         ],
       ),
@@ -252,9 +289,13 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
               autofillHints: const [AutofillHints.email],
               validator: (value) {
                 final email = value?.trim() ?? '';
-                if (email.isEmpty) return isAr ? 'أدخل البريد الإلكتروني' : 'Enter your email';
+                if (email.isEmpty) {
+                  return isAr ? 'أدخل البريد الإلكتروني' : 'Enter your email';
+                }
                 if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-                  return isAr ? 'بريد إلكتروني غير صالح' : 'Invalid email address';
+                  return isAr
+                      ? 'بريد إلكتروني غير صالح'
+                      : 'Invalid email address';
                 }
                 return null;
               },
@@ -268,15 +309,21 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
               textInputAction: TextInputAction.done,
               validator: (value) {
                 final phone = value?.trim() ?? '';
-                if (phone.isEmpty) return isAr ? 'أدخل رقم الهاتف' : 'Enter phone number';
-                if (phone.length < 8) return isAr ? 'رقم هاتف غير صالح' : 'Invalid phone number';
+                if (phone.isEmpty) {
+                  return isAr ? 'أدخل رقم الهاتف' : 'Enter phone number';
+                }
+                if (phone.length < 8) {
+                  return isAr ? 'رقم هاتف غير صالح' : 'Invalid phone number';
+                }
                 return null;
               },
             ),
             const SizedBox(height: AppSpacing.xxl),
             AppButton(
               label: isAr ? 'متابعة' : 'Continue',
-              icon: isAr ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
+              icon: isAr
+                  ? Icons.arrow_back_rounded
+                  : Icons.arrow_forward_rounded,
               onPressed: () => _goToStep2(isAr),
             ),
           ],
@@ -303,9 +350,13 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
               autofillHints: const [AutofillHints.newPassword],
               validator: (value) {
                 final password = value ?? '';
-                if (password.isEmpty) return isAr ? 'أدخل كلمة المرور' : 'Enter a password';
+                if (password.isEmpty) {
+                  return isAr ? 'أدخل كلمة المرور' : 'Enter a password';
+                }
                 if (password.length < 6) {
-                  return isAr ? 'يجب أن تكون ٦ أحرف على الأقل' : 'Must be at least 6 characters';
+                  return isAr
+                      ? 'يجب أن تكون ٦ أحرف على الأقل'
+                      : 'Must be at least 6 characters';
                 }
                 return null;
               },
@@ -322,7 +373,9 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
               onFieldSubmitted: (_) => _submit(isAr),
               validator: (value) {
                 if (value != _passwordController.text) {
-                  return isAr ? 'كلمتا المرور غير متطابقتين' : 'Passwords do not match';
+                  return isAr
+                      ? 'كلمتا المرور غير متطابقتين'
+                      : 'Passwords do not match';
                 }
                 return null;
               },
@@ -335,7 +388,8 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
                 children: [
                   Checkbox(
                     value: _acceptedTerms,
-                    onChanged: (v) => setState(() => _acceptedTerms = v ?? false),
+                    onChanged: (v) =>
+                        setState(() => _acceptedTerms = v ?? false),
                   ),
                   const SizedBox(width: 4),
                   Expanded(
@@ -344,11 +398,16 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
                       children: [
                         Text(
                           isAr ? 'أوافق على ' : 'I agree to the ',
-                          style: TextStyle(fontSize: 12.5, color: t.textSecondary),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: t.textSecondary,
+                          ),
                         ),
                         GestureDetector(
                           onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const PrivacyPolicyPage()),
+                            MaterialPageRoute(
+                              builder: (_) => const PrivacyPolicyPage(),
+                            ),
                           ),
                           child: Text(
                             isAr ? 'الشروط' : 'Terms',
@@ -362,11 +421,16 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
                         ),
                         Text(
                           isAr ? ' و ' : ' and ',
-                          style: TextStyle(fontSize: 12.5, color: t.textSecondary),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: t.textSecondary,
+                          ),
                         ),
                         GestureDetector(
                           onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const PrivacyPolicyPage()),
+                            MaterialPageRoute(
+                              builder: (_) => const PrivacyPolicyPage(),
+                            ),
                           ),
                           child: Text(
                             isAr ? 'سياسة الخصوصية' : 'Privacy Policy',
@@ -397,7 +461,11 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
     );
   }
 
-  Widget _buildStrengthMeter(_PasswordStrength strength, bool isAr, AppColorTokens t) {
+  Widget _buildStrengthMeter(
+    _PasswordStrength strength,
+    bool isAr,
+    AppColorTokens t,
+  ) {
     if (_passwordController.text.isEmpty) return const SizedBox(height: 4);
 
     final activeSegments = switch (strength) {
@@ -435,7 +503,14 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
           }),
         ),
         const SizedBox(height: 4),
-        Text(label, style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w700)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            color: color,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ],
     );
   }

@@ -25,7 +25,9 @@ Future<void> main() async {
   await AppNotificationsStore.instance.load();
 
   try {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
 
     // "Are you human?" without a visible CAPTCHA — Play Integrity
     // (Android) / App Attest (iOS) silently attest that requests come
@@ -35,8 +37,12 @@ Future<void> main() async {
     // default until you flip it (turning it on before every client
     // has the SDK integrated would lock out real users).
     await FirebaseAppCheck.instance.activate(
-      providerAndroid: kDebugMode ? const AndroidDebugProvider() : const AndroidPlayIntegrityProvider(),
-      providerApple: kDebugMode ? const AppleDebugProvider() : const AppleAppAttestProvider(),
+      providerAndroid: kDebugMode
+          ? const AndroidDebugProvider()
+          : const AndroidPlayIntegrityProvider(),
+      providerApple: kDebugMode
+          ? const AppleDebugProvider()
+          : const AppleAppAttestProvider(),
     );
 
     // OneSignal is initialized after Firebase so Firebase Auth remains the
@@ -95,7 +101,9 @@ class _MafqudAppState extends State<MafqudApp> with WidgetsBindingObserver {
   }
 
   @override
-  Future<bool> didPushRouteInformation(RouteInformation routeInformation) async {
+  Future<bool> didPushRouteInformation(
+    RouteInformation routeInformation,
+  ) async {
     final location = routeInformation.uri.toString();
     _handleIncomingRoute(location);
     return true;
@@ -170,7 +178,9 @@ class _MafqudAppState extends State<MafqudApp> with WidgetsBindingObserver {
       ],
       builder: (context, child) {
         return Directionality(
-          textDirection: _settings.isArabic ? TextDirection.rtl : TextDirection.ltr,
+          textDirection: _settings.isArabic
+              ? TextDirection.rtl
+              : TextDirection.ltr,
           child: child ?? const SizedBox.shrink(),
         );
       },
@@ -188,7 +198,9 @@ class _MafqudAppState extends State<MafqudApp> with WidgetsBindingObserver {
           ? const _SplashScreen()
           : (!_auth.isLoggedIn
                 ? const MafqudLoginPage()
-                : (_auth.emailVerified ? const MafqudHomePage() : const EmailVerificationPendingPage())),
+                : (_auth.emailVerified
+                      ? const MafqudHomePage()
+                      : const EmailVerificationPendingPage())),
     );
   }
 }

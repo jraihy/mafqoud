@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mafqud/core/theme/app_color_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -67,7 +68,11 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
     final existing = widget.existingPost;
     _status = existing?.status ?? widget.postStatus;
     _category = existing?.category ?? widget.category;
-    _audience = existing?.audience ?? (widget.communityId != null ? PostAudience.community : PostAudience.public);
+    _audience =
+        existing?.audience ??
+        (widget.communityId != null
+            ? PostAudience.community
+            : PostAudience.public);
     _communityId = existing?.communityId ?? widget.communityId;
     _communityController.text = _communityId ?? '';
     _selectedRecipients = {...(existing?.recipientUserIds ?? const [])};
@@ -102,10 +107,17 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
-      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isAr ? 'إذن الموقع مطلوب لإرفاق موقعك الحالي.' : 'Location permission is needed to attach your current spot.')),
+            SnackBar(
+              content: Text(
+                isAr
+                    ? 'إذن الموقع مطلوب لإرفاق موقعك الحالي.'
+                    : 'Location permission is needed to attach your current spot.',
+              ),
+            ),
           );
         }
         return;
@@ -113,15 +125,27 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       if (!await Geolocator.isLocationServiceEnabled()) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isAr ? 'خدمة الموقع غير مفعّلة على الجهاز.' : 'Location services are turned off on this device.')),
+            SnackBar(
+              content: Text(
+                isAr
+                    ? 'خدمة الموقع غير مفعّلة على الجهاز.'
+                    : 'Location services are turned off on this device.',
+              ),
+            ),
           );
         }
         return;
       }
 
-      final position = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium));
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+        ),
+      );
       if (!mounted) return;
-      setState(() => _geoPoint = GeoPoint(position.latitude, position.longitude));
+      setState(
+        () => _geoPoint = GeoPoint(position.latitude, position.longitude),
+      );
 
       // Auto-populate address field if currently empty
       if (_locationController.text.trim().isEmpty) {
@@ -139,7 +163,15 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isAr ? 'تعذر تحديد موقعك الحالي.' : 'Couldn\'t determine your current location.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isAr
+                  ? 'تعذر تحديد موقعك الحالي.'
+                  : 'Couldn\'t determine your current location.',
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _isLocating = false);
@@ -153,26 +185,46 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       child: Row(
         children: [
           if (_isLocating)
-            SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: t.brandPrimary))
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: t.brandPrimary,
+              ),
+            )
           else
-            Icon(attached ? Icons.check_circle_rounded : Icons.my_location_rounded, size: 16, color: attached ? t.success : t.brandPrimary),
+            Icon(
+              attached ? CupertinoIcons.check_mark_circled_solid : CupertinoIcons.location,
+              size: 16,
+              color: attached ? t.success : t.brandPrimary,
+            ),
           const SizedBox(width: 6),
           Text(
             attached
-                ? (isAr ? 'تم إرفاق موقعك الحالي — هيساعد في تنبيه القريبين منك' : 'Current location attached — helps notify nearby users')
-                : (isAr ? 'إرفاق موقعي الحالي (اختياري)' : 'Attach my current location (optional)'),
-            style: GoogleFonts.tajawal(fontSize: 12, fontWeight: FontWeight.w600, color: attached ? t.success : t.brandPrimary),
+                ? (isAr
+                      ? 'تم إرفاق موقعك الحالي — هيساعد في تنبيه القريبين منك'
+                      : 'Current location attached — helps notify nearby users')
+                : (isAr
+                      ? 'إرفاق موقعي الحالي (اختياري)'
+                      : 'Attach my current location (optional)'),
+            style: GoogleFonts.tajawal(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: attached ? t.success : t.brandPrimary,
+            ),
           ),
           if (attached) ...[
             const SizedBox(width: 8),
             GestureDetector(
               onTap: () => setState(() {
                 _geoPoint = null;
-                if (_locationController.text == 'موقع جغرافي محدد' || _locationController.text == 'Pinned Location') {
+                if (_locationController.text == 'موقع جغرافي محدد' ||
+                    _locationController.text == 'Pinned Location') {
                   _locationController.clear();
                 }
               }),
-              child: Icon(Icons.close_rounded, size: 15, color: t.textMuted),
+              child: Icon(CupertinoIcons.xmark, size: 15, color: t.textMuted),
             ),
           ],
         ],
@@ -187,7 +239,9 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       backgroundColor: theme.colorScheme.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (context) {
         return SafeArea(
           child: Padding(
@@ -196,13 +250,19 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ListTile(
-                  leading: const Icon(Icons.photo_library_outlined),
-                  title: Text(isAr ? 'اختيار عدة صور من المعرض' : 'Choose photos from Gallery'),
+                  leading: const Icon(CupertinoIcons.photo),
+                  title: Text(
+                    isAr
+                        ? 'اختيار عدة صور من المعرض'
+                        : 'Choose photos from Gallery',
+                  ),
                   onTap: () => Navigator.pop(context, ImageSource.gallery),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.photo_camera_outlined),
-                  title: Text(isAr ? 'التقاط صورة من الكاميرا' : 'Take a photo'),
+                  leading: const Icon(CupertinoIcons.camera),
+                  title: Text(
+                    isAr ? 'التقاط صورة من الكاميرا' : 'Take a photo',
+                  ),
                   onTap: () => Navigator.pop(context, ImageSource.camera),
                 ),
               ],
@@ -214,23 +274,54 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
     if (source == null || !mounted) return;
 
     if (source == ImageSource.gallery) {
-      final picked = await _picker.pickMultiImage(maxWidth: 1600, imageQuality: 85);
+      final picked = await _picker.pickMultiImage(
+        maxWidth: 1600,
+        imageQuality: 85,
+      );
       if (picked.isEmpty || !mounted) return;
       final remaining = 10 - _existingPhotoUrls.length - _newPhotos.length;
       if (remaining <= 0) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isAr ? 'يمكنك إضافة 10 صور كحد أقصى.' : 'You can add up to 10 images.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isAr
+                  ? 'يمكنك إضافة 10 صور كحد أقصى.'
+                  : 'You can add up to 10 images.',
+            ),
+          ),
+        );
         return;
       }
       final files = picked.take(remaining).map((f) => File(f.path)).toList();
       setState(() => _newPhotos.addAll(files));
       if (picked.length > remaining) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isAr ? 'تمت إضافة أول 10 صور فقط.' : 'Only the first 10 images were added.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isAr
+                  ? 'تمت إضافة أول 10 صور فقط.'
+                  : 'Only the first 10 images were added.',
+            ),
+          ),
+        );
       }
     } else {
-      final picked = await _picker.pickImage(source: ImageSource.camera, maxWidth: 1600, imageQuality: 85);
+      final picked = await _picker.pickImage(
+        source: ImageSource.camera,
+        maxWidth: 1600,
+        imageQuality: 85,
+      );
       if (picked == null || !mounted) return;
       if (_existingPhotoUrls.length + _newPhotos.length >= 10) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isAr ? 'يمكنك إضافة 10 صور كحد أقصى.' : 'You can add up to 10 images.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isAr
+                  ? 'يمكنك إضافة 10 صور كحد أقصى.'
+                  : 'You can add up to 10 images.',
+            ),
+          ),
+        );
         return;
       }
       setState(() => _newPhotos.add(File(picked.path)));
@@ -250,22 +341,53 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
   Future<void> _submit(bool isAr) async {
     final title = _titleController.text.trim();
     if (title.isEmpty || title.length > 160) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isAr ? 'اكتب عنوانًا واضحًا بحد أقصى 160 حرفًا.' : 'Enter a clear title up to 160 characters.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'اكتب عنوانًا واضحًا بحد أقصى 160 حرفًا.'
+                : 'Enter a clear title up to 160 characters.',
+          ),
+        ),
+      );
       return;
     }
     final body = _descController.text.trim();
     if (body.length > 5000) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isAr ? 'الوصف طويل جدًا (الحد الأقصى 5000 حرف).' : 'Description is too long (max 5000 characters).')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'الوصف طويل جدًا (الحد الأقصى 5000 حرف).'
+                : 'Description is too long (max 5000 characters).',
+          ),
+        ),
+      );
       return;
     }
-    if (_audience == PostAudience.community && _communityController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(isAr ? 'اختر مجتمعًا صالحًا أولًا.' : 'Choose a valid community first.')));
+    if (_audience == PostAudience.community &&
+        _communityController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'اختر مجتمعًا صالحًا أولًا.'
+                : 'Choose a valid community first.',
+          ),
+        ),
+      );
       return;
     }
     if (_audience == PostAudience.specific && _selectedRecipients.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(isAr ? 'اختر مستلمًا واحدًا على الأقل.' : 'Select at least one recipient.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'اختر مستلمًا واحدًا على الأقل.'
+                : 'Select at least one recipient.',
+          ),
+        ),
+      );
       return;
     }
 
@@ -280,12 +402,13 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
             Text(title, style: GoogleFonts.cairo(fontWeight: FontWeight.w800)),
             const SizedBox(height: 10),
             Text(
-              body.isEmpty
-                  ? (isAr ? 'بدون وصف' : 'No description')
-                  : body,
+              body.isEmpty ? (isAr ? 'بدون وصف' : 'No description') : body,
               maxLines: 4,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: context.tokens.textSecondary, height: 1.45),
+              style: TextStyle(
+                color: context.tokens.textSecondary,
+                height: 1.45,
+              ),
             ),
             const SizedBox(height: 10),
             Text(
@@ -315,8 +438,8 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
     final resolvedLocation = _locationController.text.trim().isNotEmpty
         ? _locationController.text.trim()
         : (_geoPoint != null
-            ? (isAr ? 'موقع جغرافي محدد' : 'Pinned Location')
-            : '');
+              ? (isAr ? 'موقع جغرافي محدد' : 'Pinned Location')
+              : '');
 
     final draft = PostDraft(
       title: title,
@@ -329,8 +452,12 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       newImageFiles: _newPhotos,
       existingImageUrls: _existingPhotoUrls,
       audience: _audience,
-      communityId: _audience == PostAudience.community ? _communityController.text.trim() : null,
-      recipientUserIds: _audience == PostAudience.specific ? _selectedRecipients.toList() : const [],
+      communityId: _audience == PostAudience.community
+          ? _communityController.text.trim()
+          : null,
+      recipientUserIds: _audience == PostAudience.specific
+          ? _selectedRecipients.toList()
+          : const [],
       geoPoint: _geoPoint,
       commentsOnly: _commentsOnly,
     );
@@ -341,16 +468,24 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
 
     if (!mounted) return;
     if (!success) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(isAr ? 'تعذر نشر البلاغ. حاول مرة أخرى.' : 'Couldn\'t publish. Try again.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'تعذر نشر البلاغ. حاول مرة أخرى.'
+                : 'Couldn\'t publish. Try again.',
+          ),
+        ),
+      );
       return;
     }
 
     HapticFeedback.mediumImpact();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(isAr ? 'تم نشر البلاغ بنجاح!' : 'Report published successfully!'),
+        content: Text(
+          isAr ? 'تم نشر البلاغ بنجاح!' : 'Report published successfully!',
+        ),
         backgroundColor: context.tokens.success,
       ),
     );
@@ -367,7 +502,11 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.existingPost != null ? (isAr ? 'تعديل البلاغ' : 'Edit Report') : (isAr ? 'إضافة بلاغ جديد' : 'Add New Report')),
+          title: Text(
+            widget.existingPost != null
+                ? (isAr ? 'تعديل البلاغ' : 'Edit Report')
+                : (isAr ? 'إضافة بلاغ جديد' : 'Add New Report'),
+          ),
         ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 100),
@@ -377,15 +516,19 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
             _buildStatusCategoryCard(isAr, t),
             const SizedBox(height: AppSpacing.xl),
             AppTextField(
-              label: _category == PostCategory.people ? (isAr ? 'اسم الشخص' : 'Person name') : (isAr ? 'اسم العنصر' : 'Item name'),
+              label: _category == PostCategory.people
+                  ? (isAr ? 'اسم الشخص' : 'Person name')
+                  : (isAr ? 'اسم العنصر' : 'Item name'),
               controller: _titleController,
               prefixIcon: Icons.label_outline,
             ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
-              label: isAr ? 'الموقع أو الحي (مثال: المعادي - القاهرة)' : 'Area or neighborhood (e.g. Maadi, Cairo)',
+              label: isAr
+                  ? 'الموقع أو الحي (مثال: المعادي - القاهرة)'
+                  : 'Area or neighborhood (e.g. Maadi, Cairo)',
               controller: _locationController,
-              prefixIcon: Icons.location_on_outlined,
+              prefixIcon: CupertinoIcons.location,
             ),
             const SizedBox(height: AppSpacing.sm),
             _buildGeoAttachRow(isAr, t),
@@ -394,7 +537,7 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
               AppTextField(
                 label: isAr ? 'رقم الهاتف للتواصل' : 'Contact phone',
                 controller: _phoneController,
-                prefixIcon: Icons.phone_outlined,
+                prefixIcon: CupertinoIcons.phone,
                 keyboardType: TextInputType.phone,
               ),
               const SizedBox(height: AppSpacing.xs),
@@ -402,9 +545,17 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                 contentPadding: EdgeInsets.zero,
                 value: _sharePhone,
                 onChanged: (value) => setState(() => _sharePhone = value),
-                title: Text(isAr ? 'إظهار الرقم للآخرين' : 'Show phone number to others', style: GoogleFonts.tajawal(fontSize: 13, fontWeight: FontWeight.w700)),
+                title: Text(
+                  isAr ? 'إظهار الرقم للآخرين' : 'Show phone number to others',
+                  style: GoogleFonts.tajawal(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 subtitle: Text(
-                  isAr ? 'عند إيقافه، لن يُنشر رقمك داخل البلاغ.' : 'When off, your number is not published with this report.',
+                  isAr
+                      ? 'عند إيقافه، لن يُنشر رقمك داخل البلاغ.'
+                      : 'When off, your number is not published with this report.',
                   style: TextStyle(fontSize: 11.5, color: t.textMuted),
                 ),
               ),
@@ -417,9 +568,19 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                 _commentsOnly = value;
                 if (value) _sharePhone = false;
               }),
-              title: Text(isAr ? 'السماح بالتواصل عبر التعليقات فقط' : 'Allow contact via comments only', style: GoogleFonts.tajawal(fontSize: 13, fontWeight: FontWeight.w700)),
+              title: Text(
+                isAr
+                    ? 'السماح بالتواصل عبر التعليقات فقط'
+                    : 'Allow contact via comments only',
+                style: GoogleFonts.tajawal(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               subtitle: Text(
-                isAr ? 'حماية رقم هاتفك واقتصار التواصل على تعليقات التطبيق.' : 'Protect your phone number and restrict contact to in-app comments.',
+                isAr
+                    ? 'حماية رقم هاتفك واقتصار التواصل على تعليقات التطبيق.'
+                    : 'Protect your phone number and restrict contact to in-app comments.',
                 style: TextStyle(fontSize: 11.5, color: t.textMuted),
               ),
             ),
@@ -435,7 +596,9 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
             const SizedBox(height: AppSpacing.xxl),
             _buildProgressBar(isSubmitting),
             AppButton(
-              label: widget.existingPost != null ? (isAr ? 'تحديث البلاغ' : 'Update Report') : (isAr ? 'نشر البلاغ' : 'Publish Report'),
+              label: widget.existingPost != null
+                  ? (isAr ? 'تحديث البلاغ' : 'Update Report')
+                  : (isAr ? 'نشر البلاغ' : 'Publish Report'),
               icon: Icons.send_rounded,
               isLoading: isSubmitting,
               onPressed: () => _submit(isAr),
@@ -472,22 +635,46 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(isAr ? 'نطاق نشر البلاغ' : 'Report visibility', style: GoogleFonts.tajawal(fontSize: 15, fontWeight: FontWeight.w800)),
+          Text(
+            isAr ? 'نطاق نشر البلاغ' : 'Report visibility',
+            style: GoogleFonts.tajawal(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
           const SizedBox(height: 12),
-          _audienceOption(PostAudience.public, isAr ? 'العام' : 'Public', Icons.public_rounded, isAr, t),
+          _audienceOption(
+            PostAudience.public,
+            isAr ? 'العام' : 'Public',
+            Icons.public_rounded,
+            isAr,
+            t,
+          ),
           const SizedBox(height: 10),
-          _audienceOption(PostAudience.community, isAr ? 'مجتمع معين' : 'Specific community', Icons.groups_rounded, isAr, t),
+          _audienceOption(
+            PostAudience.community,
+            isAr ? 'مجتمع معين' : 'Specific community',
+            CupertinoIcons.person_2,
+            isAr,
+            t,
+          ),
           if (_audience == PostAudience.community) ...[
             const SizedBox(height: 12),
             AppTextField(
               label: isAr ? 'اسم المجتمع' : 'Community name',
               controller: _communityController,
-              prefixIcon: Icons.groups_outlined,
+              prefixIcon: CupertinoIcons.person_2,
               enabled: widget.communityId == null,
             ),
           ],
           const SizedBox(height: 10),
-          _audienceOption(PostAudience.specific, isAr ? 'أعضاء محددون' : 'Specific members', Icons.person_pin_rounded, isAr, t),
+          _audienceOption(
+            PostAudience.specific,
+            isAr ? 'أعضاء محددون' : 'Specific members',
+            CupertinoIcons.person_crop_circle,
+            isAr,
+            t,
+          ),
           if (_audience == PostAudience.specific) ...[
             const SizedBox(height: 12),
             _buildRecipientSelector(isAr, t),
@@ -497,7 +684,13 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
     );
   }
 
-  Widget _audienceOption(PostAudience value, String title, IconData icon, bool isAr, AppColorTokens t) {
+  Widget _audienceOption(
+    PostAudience value,
+    String title,
+    IconData icon,
+    bool isAr,
+    AppColorTokens t,
+  ) {
     final selected = _audience == value;
     return InkWell(
       onTap: () => setState(() => _audience = value),
@@ -505,16 +698,31 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: selected ? t.brandPrimary.withValues(alpha: 0.1) : t.surfaceElevated,
+          color: selected
+              ? t.brandPrimary.withValues(alpha: 0.1)
+              : t.surfaceElevated,
           borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: selected ? t.brandPrimary.withValues(alpha: 0.4) : t.borderSubtle),
+          border: Border.all(
+            color: selected
+                ? t.brandPrimary.withValues(alpha: 0.4)
+                : t.borderSubtle,
+          ),
         ),
         child: Row(
           children: [
             Icon(icon, color: selected ? t.brandPrimary : t.textMuted),
             const SizedBox(width: 10),
-            Expanded(child: Text(title, style: GoogleFonts.tajawal(fontWeight: FontWeight.w700, color: t.textPrimary))),
-            if (selected) Icon(Icons.check_circle_rounded, color: t.brandPrimary),
+            Expanded(
+              child: Text(
+                title,
+                style: GoogleFonts.tajawal(
+                  fontWeight: FontWeight.w700,
+                  color: t.textPrimary,
+                ),
+              ),
+            ),
+            if (selected)
+              Icon(CupertinoIcons.check_mark_circled_solid, color: t.brandPrimary),
           ],
         ),
       ),
@@ -524,7 +732,9 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
   Widget _buildRecipientSelector(bool isAr, AppColorTokens t) {
     final recipientsAsync = ref.watch(reachableRecipientsProvider);
     final allMembers = recipientsAsync.value ?? const <CommunityMember>[];
-    final selectedMembers = allMembers.where((m) => _selectedRecipients.contains(m.uid)).toList();
+    final selectedMembers = allMembers
+        .where((m) => _selectedRecipients.contains(m.uid))
+        .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -532,22 +742,44 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
         InkWell(
           borderRadius: BorderRadius.circular(AppRadius.md),
           onTap: () async {
-            final result = await showRecipientPicker(context, initiallySelected: _selectedRecipients, isArabic: isAr);
+            final result = await showRecipientPicker(
+              context,
+              initiallySelected: _selectedRecipients,
+              isArabic: isAr,
+            );
             if (result != null) setState(() => _selectedRecipients = result);
           },
           child: Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: t.inputFill, borderRadius: BorderRadius.circular(AppRadius.md), border: Border.all(color: t.borderStrong)),
+            decoration: BoxDecoration(
+              color: t.inputFill,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: t.borderStrong),
+            ),
             child: Row(
               children: [
-                Icon(Icons.person_add_alt_1_rounded, color: t.brandPrimary, size: 20),
+                Icon(
+                  Icons.person_add_alt_1_rounded,
+                  color: t.brandPrimary,
+                  size: 20,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     selectedMembers.isEmpty
-                        ? (isAr ? 'اختر المستلمين (افتراضيًا: كل الأعضاء)' : 'Pick recipients (default: all members)')
-                        : (isAr ? 'تم اختيار ${selectedMembers.length} مستلم' : '${selectedMembers.length} recipient(s) chosen'),
-                    style: GoogleFonts.tajawal(fontSize: 13, fontWeight: FontWeight.w600, color: selectedMembers.isEmpty ? t.textMuted : t.textPrimary),
+                        ? (isAr
+                              ? 'اختر المستلمين (افتراضيًا: كل الأعضاء)'
+                              : 'Pick recipients (default: all members)')
+                        : (isAr
+                              ? 'تم اختيار ${selectedMembers.length} مستلم'
+                              : '${selectedMembers.length} recipient(s) chosen'),
+                    style: GoogleFonts.tajawal(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: selectedMembers.isEmpty
+                          ? t.textMuted
+                          : t.textPrimary,
+                    ),
                   ),
                 ),
                 Icon(Icons.chevron_right_rounded, color: t.textMuted, size: 20),
@@ -562,10 +794,24 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
             runSpacing: 6,
             children: selectedMembers.map((m) {
               return Chip(
-                avatar: CircleAvatar(backgroundImage: m.photoUrl != null ? NetworkImage(m.photoUrl!) : null, child: m.photoUrl == null ? Text(m.displayName.isNotEmpty ? m.displayName[0] : '?') : null),
-                label: Text(m.displayName, style: GoogleFonts.tajawal(fontSize: 11, fontWeight: FontWeight.w600)),
+                avatar: CircleAvatar(
+                  backgroundImage: m.photoUrl != null
+                      ? NetworkImage(m.photoUrl!)
+                      : null,
+                  child: m.photoUrl == null
+                      ? Text(m.displayName.isNotEmpty ? m.displayName[0] : '?')
+                      : null,
+                ),
+                label: Text(
+                  m.displayName,
+                  style: GoogleFonts.tajawal(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 deleteIcon: const Icon(Icons.close_rounded, size: 14),
-                onDeleted: () => setState(() => _selectedRecipients.remove(m.uid)),
+                onDeleted: () =>
+                    setState(() => _selectedRecipients.remove(m.uid)),
               );
             }).toList(),
           ),
@@ -577,21 +823,41 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
   Widget _buildStatusCategoryCard(bool isAr, AppColorTokens t) {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(color: t.surfaceCard, borderRadius: BorderRadius.circular(AppRadius.lg), border: Border.all(color: t.borderSubtle)),
+      decoration: BoxDecoration(
+        color: t.surfaceCard,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: t.borderSubtle),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(isAr ? 'حالة البلاغ' : 'Report Status', style: GoogleFonts.tajawal(fontSize: 14, fontWeight: FontWeight.w800, color: t.textPrimary)),
+          Text(
+            isAr ? 'حالة البلاغ' : 'Report Status',
+            style: GoogleFonts.tajawal(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: t.textPrimary,
+            ),
+          ),
           const SizedBox(height: 10),
           Row(
             children: [
-              Expanded(child: _statusChip(PostStatus.missing, t.statusUrgent, isAr)),
+              Expanded(
+                child: _statusChip(PostStatus.missing, t.statusUrgent, isAr),
+              ),
               const SizedBox(width: 10),
               Expanded(child: _statusChip(PostStatus.found, t.success, isAr)),
             ],
           ),
           const SizedBox(height: AppSpacing.lg),
-          Text(isAr ? 'نوع العنصر' : 'Category', style: GoogleFonts.tajawal(fontSize: 14, fontWeight: FontWeight.w800, color: t.textPrimary)),
+          Text(
+            isAr ? 'نوع العنصر' : 'Category',
+            style: GoogleFonts.tajawal(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: t.textPrimary,
+            ),
+          ),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
@@ -605,14 +871,23 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                 },
                 child: AnimatedContainer(
                   duration: AppMotion.fast,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
                   decoration: BoxDecoration(
-                    color: selected ? t.brandPrimary : t.brandPrimary.withValues(alpha: 0.1),
+                    color: selected
+                        ? t.brandPrimary
+                        : t.brandPrimary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                   child: Text(
                     cat.label(isAr),
-                    style: GoogleFonts.tajawal(fontSize: 12, fontWeight: FontWeight.w600, color: selected ? t.brandOnPrimary : t.brandPrimary),
+                    style: GoogleFonts.tajawal(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? t.brandOnPrimary : t.brandPrimary,
+                    ),
                   ),
                 ),
               );
@@ -641,7 +916,11 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
         child: Center(
           child: Text(
             status.label(isAr),
-            style: GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 13, color: selected ? context.tokens.textOnBrand : color),
+            style: GoogleFonts.cairo(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+              color: selected ? context.tokens.textOnBrand : color,
+            ),
           ),
         ),
       ),
@@ -655,9 +934,22 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       children: [
         Row(
           children: [
-            Text(isAr ? 'صور البلاغ' : 'Report photos', style: GoogleFonts.tajawal(fontSize: 14, fontWeight: FontWeight.w800)),
+            Text(
+              isAr ? 'صور البلاغ' : 'Report photos',
+              style: GoogleFonts.tajawal(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
             const Spacer(),
-            Text(context.l10n.attachedPhotosCount(total), style: TextStyle(fontSize: 12, color: t.brandPrimary, fontWeight: FontWeight.w700)),
+            Text(
+              context.l10n.attachedPhotosCount(total),
+              style: TextStyle(
+                fontSize: 12,
+                color: t.brandPrimary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 10),
@@ -667,10 +959,16 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
             scrollDirection: Axis.horizontal,
             children: [
               ..._existingPhotoUrls.asMap().entries.map(
-                (e) => _photoThumb(child: Image.network(e.value, fit: BoxFit.cover), onRemove: () => _removeExistingPhoto(e.key)),
+                (e) => _photoThumb(
+                  child: Image.network(e.value, fit: BoxFit.cover),
+                  onRemove: () => _removeExistingPhoto(e.key),
+                ),
               ),
               ..._newPhotos.asMap().entries.map(
-                (e) => _photoThumb(child: Image.file(e.value, fit: BoxFit.cover), onRemove: () => _removeNewPhoto(e.key)),
+                (e) => _photoThumb(
+                  child: Image.file(e.value, fit: BoxFit.cover),
+                  onRemove: () => _removeNewPhoto(e.key),
+                ),
               ),
               GestureDetector(
                 onTap: () => _pickPhotos(isAr),
@@ -680,14 +978,24 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                   decoration: BoxDecoration(
                     color: t.brandPrimary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: t.brandPrimary.withValues(alpha: 0.3), width: 1.5),
+                    border: Border.all(
+                      color: t.brandPrimary.withValues(alpha: 0.3),
+                      width: 1.5,
+                    ),
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.add_rounded, color: t.brandPrimary, size: 28),
+                      Icon(CupertinoIcons.plus, color: t.brandPrimary, size: 28),
                       const SizedBox(height: 4),
-                      Text(isAr ? 'إضافة صورة' : 'Add photo', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: t.brandPrimary)),
+                      Text(
+                        isAr ? 'إضافة صورة' : 'Add photo',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: t.brandPrimary,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -705,7 +1013,10 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       margin: const EdgeInsets.only(right: 10),
       child: Stack(
         children: [
-          ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 100, height: 110, child: child)),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: SizedBox(width: 100, height: 110, child: child),
+          ),
           Positioned(
             top: 6,
             left: 6,
@@ -713,8 +1024,15 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
               onTap: onRemove,
               child: Container(
                 padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(color: context.tokens.scrim, shape: BoxShape.circle),
-                child: Icon(Icons.close_rounded, size: 14, color: context.tokens.textOnBrand),
+                decoration: BoxDecoration(
+                  color: context.tokens.scrim,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  CupertinoIcons.xmark,
+                  size: 14,
+                  color: context.tokens.textOnBrand,
+                ),
               ),
             ),
           ),

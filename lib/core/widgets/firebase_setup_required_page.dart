@@ -33,25 +33,40 @@ class FirebaseSetupRequiredPage extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.cloud_off_rounded, color: t.brandPrimary, size: 56),
+                  Icon(
+                    Icons.cloud_off_rounded,
+                    color: t.brandPrimary,
+                    size: 56,
+                  ),
                   const SizedBox(height: 20),
                   Text(
                     'Firebase isn\'t configured yet',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: t.textPrimary, fontSize: 22, fontWeight: FontWeight.w800),
+                    style: TextStyle(
+                      color: t.textPrimary,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 10),
                   Text(
                     'lib/firebase_options.dart still has placeholder values. '
                     'Run the FlutterFire CLI once to connect this app to your own Firebase project:',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: t.textMuted, fontSize: 14, height: 1.6),
+                    style: TextStyle(
+                      color: t.textMuted,
+                      fontSize: 14,
+                      height: 1.6,
+                    ),
                   ),
                   const SizedBox(height: 20),
                   ..._steps.map(
                     (step) => Container(
                       margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                       decoration: BoxDecoration(
                         color: t.surfaceCard,
                         borderRadius: BorderRadius.circular(12),
@@ -70,8 +85,13 @@ class FirebaseSetupRequiredPage extends StatelessWidget {
                             ),
                           ),
                           IconButton(
-                            icon: Icon(Icons.copy_rounded, size: 16, color: t.textMuted),
-                            onPressed: () => Clipboard.setData(ClipboardData(text: step)),
+                            icon: Icon(
+                              Icons.copy_rounded,
+                              size: 16,
+                              color: t.textMuted,
+                            ),
+                            onPressed: () =>
+                                Clipboard.setData(ClipboardData(text: step)),
                           ),
                         ],
                       ),
