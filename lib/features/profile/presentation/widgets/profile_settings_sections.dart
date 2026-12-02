@@ -607,7 +607,7 @@ class ProfileLinkedAccountsSection extends ConsumerWidget {
 
 // ─── Nearby Alerts ─────────────────────────────────────────────────────────────
 
-class ProfileNearbyAlertsSection extends ConsumerWidget {
+class ProfileNearbyAlertsSection extends ConsumerStatefulWidget {
   const ProfileNearbyAlertsSection({
     super.key,
     required this.isAr,
@@ -617,8 +617,16 @@ class ProfileNearbyAlertsSection extends ConsumerWidget {
   final bool isAr;
   final void Function(String message, {Color? color}) onShowSnack;
 
-  Future<void> _updatePrefs(
-    WidgetRef ref, {
+  @override
+  ConsumerState<ProfileNearbyAlertsSection> createState() =>
+      _ProfileNearbyAlertsSectionState();
+}
+
+class _ProfileNearbyAlertsSectionState
+    extends ConsumerState<ProfileNearbyAlertsSection> {
+  bool _isCapturingLocation = false;
+
+  Future<bool> _updatePrefs({
     required bool enabled,
     required int radius,
     bool? newEnabled,
@@ -626,34 +634,67 @@ class ProfileNearbyAlertsSection extends ConsumerWidget {
     GeoPoint? newGeoPoint,
   }) async {
     final uid = ref.read(supabaseUserStreamProvider).value?.id;
-    if (uid == null) return;
-    await ref
-        .read(authRepositoryProvider)
-        .updateNearbyAlertPrefs(
-          uid,
-          enabled: newEnabled ?? enabled,
-          radiusKm: newRadius ?? radius,
-          homeGeoPoint: newGeoPoint,
-        );
-    ref.invalidate(currentUserProfileProvider);
+    if (uid == null) return false;
+    try {
+      await ref
+          .read(authRepositoryProvider)
+          .updateNearbyAlertPrefs(
+            uid,
+            enabled: newEnabled ?? enabled,
+            radiusKm: newRadius ?? radius,
+            homeGeoPoint: newGeoPoint,
+          );
+      if (!mounted) return true;
+      ref.invalidate(currentUserProfileProvider);
+      return true;
+    } catch (_) {
+      if (!mounted) return false;
+      widget.onShowSnack(
+        widget.isAr
+            ? 'تعذر حفظ إعدادات التنبيهات القريبة.'
+            : 'Couldn\'t update nearby alert preferences.',
+        color: context.tokens.danger,
+      );
+      return false;
+    }
   }
 
-  Future<void> _captureHomeLocation(
-    BuildContext context,
-    WidgetRef ref, {
+  Future<void> _captureHomeLocation({
     required bool enabled,
     required int radius,
   }) async {
+    if (_isCapturingLocation) return;
+    final isAr = widget.isAr;
     AppFeedback.selection();
+    setState(() => _isCapturingLocation = true);
     try {
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        if (!context.mounted) return;
-        onShowSnack(
+      if (!mounted) return;
+      if (permission == LocationPermission.deniedForever) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                isAr
+                    ? 'إذن الموقع مرفوض بشكل دائم. فعّله من الإعدادات.'
+                    : 'Location permission is permanently denied. Enable it in Settings.',
+              ),
+              backgroundColor: context.tokens.danger,
+              action: SnackBarAction(
+                label: isAr ? 'فتح الإعدادات' : 'Open Settings',
+                textColor: Colors.white,
+                onPressed: openAppSettings,
+              ),
+            ),
+          );
+        return;
+      }
+      if (permission == LocationPermission.denied) {
+        widget.onShowSnack(
           isAr
               ? 'إذن الموقع مطلوب لتفعيل التنبيهات القريبة.'
               : 'Location permission is needed for nearby alerts.',
@@ -666,30 +707,33 @@ class ProfileNearbyAlertsSection extends ConsumerWidget {
           accuracy: LocationAccuracy.medium,
         ),
       );
-      await _updatePrefs(
-        ref,
+      if (!mounted) return;
+      final saved = await _updatePrefs(
         enabled: enabled,
         radius: radius,
         newGeoPoint: GeoPoint(position.latitude, position.longitude),
       );
-      if (context.mounted) {
-        onShowSnack(
+      if (saved && mounted) {
+        widget.onShowSnack(
           isAr ? 'تم تحديد موقعك بنجاح.' : 'Location set successfully.',
         );
       }
     } catch (_) {
-      if (!context.mounted) return;
-      onShowSnack(
+      if (!mounted) return;
+      widget.onShowSnack(
         isAr
             ? 'تعذر تحديد موقعك الحالي.'
             : 'Couldn\'t determine your current location.',
         color: context.tokens.danger,
       );
+    } finally {
+      if (mounted) setState(() => _isCapturingLocation = false);
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final isAr = widget.isAr;
     final theme = Theme.of(context);
     final t = context.tokens;
     final profile = ref.watch(currentUserProfileProvider).value;
@@ -710,7 +754,6 @@ class ProfileNearbyAlertsSection extends ConsumerWidget {
           onChanged: (val) {
             AppFeedback.selection();
             _updatePrefs(
-              ref,
               enabled: enabled,
               radius: radius,
               newEnabled: val,
@@ -754,7 +797,6 @@ class ProfileNearbyAlertsSection extends ConsumerWidget {
                       onTap: () {
                         AppFeedback.selection();
                         _updatePrefs(
-                          ref,
                           enabled: enabled,
                           radius: radius,
                           newRadius: km,
@@ -786,24 +828,38 @@ class ProfileNearbyAlertsSection extends ConsumerWidget {
                 ),
                 const SizedBox(height: 14),
                 GestureDetector(
-                  onTap: () => _captureHomeLocation(
-                    context,
-                    ref,
-                    enabled: enabled,
-                    radius: radius,
-                  ),
+                  onTap: _isCapturingLocation
+                      ? null
+                      : () => _captureHomeLocation(
+                          enabled: enabled,
+                          radius: radius,
+                        ),
                   child: Row(
                     children: [
-                      Icon(
-                        hasLocation
-                            ? Icons.check_circle_rounded
-                            : Icons.my_location_rounded,
-                        size: 16,
-                        color: hasLocation ? t.success : t.brandPrimary,
-                      ),
+                      if (_isCapturingLocation)
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: t.brandPrimary,
+                          ),
+                        )
+                      else
+                        Icon(
+                          hasLocation
+                              ? Icons.check_circle_rounded
+                              : Icons.my_location_rounded,
+                          size: 16,
+                          color: hasLocation ? t.success : t.brandPrimary,
+                        ),
                       const SizedBox(width: 6),
                       Text(
-                        hasLocation
+                        _isCapturingLocation
+                            ? (isAr
+                                  ? 'جارٍ تحديد موقعك...'
+                                  : 'Getting your location...')
+                            : hasLocation
                             ? (isAr
                                   ? 'تم تحديد موقعك — اضغط للتحديث'
                                   : 'Location set — tap to update')
