@@ -32,9 +32,14 @@ class PushNotificationsService {
   Future<void> initialize() async {
     if (_initialized || !isConfigured) return;
 
-    await OneSignal.initialize(_appId);
-    _registerListeners();
-    _initialized = true;
+    try {
+      await OneSignal.initialize(_appId);
+      _registerListeners();
+      _initialized = true;
+    } catch (error, stackTrace) {
+      debugPrint('OneSignal initialization failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
   }
 
   /// Associates the currently authenticated Supabase user with OneSignal.

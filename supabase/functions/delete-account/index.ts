@@ -34,6 +34,52 @@ Deno.serve(async (request) => {
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+
+  // Best-effort purge of user-owned storage objects before deleting the auth user
+  try {
+    const bucket = adminClient.storage.from('mafqud-media');
+    const pathsToRemove: string[] = [`user_avatars/${user.id}.jpg`];
+
+    const { data: postEntries, error: listError } = await bucket.list(
+      `post_images/${user.id}`,
+      { limit: 1000 },
+    );
+    if (listError) {
+      console.warn('Could not list user post images during deletion:', listError.message);
+    } else if (postEntries && postEntries.length > 0) {
+      for (const entry of postEntries) {
+        if (!entry.name) continue;
+        if (entry.id === null) {
+          const { data: nested, error: nestedError } = await bucket.list(
+            `post_images/${user.id}/${entry.name}`,
+            { limit: 1000 },
+          );
+          if (nestedError) {
+            console.warn('Could not list nested post images:', nestedError.message);
+            continue;
+          }
+          for (const child of nested ?? []) {
+            if (child.name) {
+              pathsToRemove.push(`post_images/${user.id}/${entry.name}/${child.name}`);
+            }
+          }
+        } else {
+          pathsToRemove.push(`post_images/${user.id}/${entry.name}`);
+        }
+      }
+    }
+
+    for (let i = 0; i < pathsToRemove.length; i += 100) {
+      const chunk = pathsToRemove.slice(i, i + 100);
+      const { error: removeError } = await bucket.remove(chunk);
+      if (removeError) {
+        console.warn('Could not remove user media chunk:', removeError.message);
+      }
+    }
+  } catch (storageError) {
+    console.warn('Best-effort media cleanup failed:', storageError);
+  }
+
   const { error } = await adminClient.auth.admin.deleteUser(user.id);
   if (error) {
     console.error('Supabase account deletion failed:', error.message);
