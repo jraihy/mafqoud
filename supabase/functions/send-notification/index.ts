@@ -48,7 +48,7 @@ Deno.serve(async (request) => {
   let body: {
     type?: string;
     table?: string;
-    record?: { id?: unknown };
+    record?: { id?: unknown; data?: Record<string, unknown> | null };
   } | null;
   try {
     body = await request.json();
@@ -63,6 +63,9 @@ Deno.serve(async (request) => {
     !notificationId
   ) {
     return jsonResponse({ error: "invalid_webhook_payload" }, 400);
+  }
+  if (body?.record?.data?.source === "notify-new-post") {
+    return jsonResponse({ skipped: true, reason: "post_push_sent_in_batch" });
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");

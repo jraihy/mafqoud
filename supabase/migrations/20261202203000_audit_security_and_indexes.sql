@@ -233,3 +233,224 @@ create index if not exists notifications_report_id_idx
   on public.notifications (report_id);
 create index if not exists reports_reporter_status_idx
   on public.reports (reporter_uid, status);
+
+-- 8. Prevent send-notification webhook from stealing notify-new-post batch rows
+create or replace function public.claim_notification(p_id text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  affected_rows integer;
+begin
+  update public.notifications
+  set sending = true, sending_at = now()
+  where id = p_id
+    and sent = false
+    and coalesce(data ->> 'source', '') <> 'notify-new-post'
+    and (sending = false or sending_at < now() - interval '5 minutes');
+  get diagnostics affected_rows = row_count;
+  return affected_rows = 1;
+end;
+$$;
+revoke all on function public.claim_notification(text) from public, anon, authenticated;
+grant execute on function public.claim_notification(text) to service_role;
+
+-- 9. Enforce blocked_users, fix Arabic fallback typo, and restrict resolution notifications to closed states
+create or replace function public.notify_new_comment()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  post_owner uuid;
+begin
+  select owner_uid into post_owner from public.posts where id = new.post_id;
+  if post_owner is null or post_owner = new.author_uid then return new; end if;
+  if exists (
+    select 1 from public.blocked_users b
+    where (b.uid = post_owner and b.blocked_uid = new.author_uid)
+       or (b.uid = new.author_uid and b.blocked_uid = post_owner)
+  ) then
+    return new;
+  end if;
+  insert into public.notifications (id, user_id, type, title, body, report_id, data, dedupe_key)
+  values (
+    'comment_' || new.id::text,
+    post_owner,
+    'comment',
+    'تعليق جديد',
+    coalesce(nullif(new.author_name, ''), 'أحد المستخدمين') || ' علّق على بلاغك',
+    new.post_id,
+    jsonb_build_object('type', 'post', 'postId', new.post_id, 'commentId', new.id),
+    'comment_' || new.id::text
+  )
+  on conflict (dedupe_key) do nothing;
+  return new;
+end;
+$$;
+revoke all on function public.notify_new_comment() from public, anon, authenticated;
+
+create or replace function public.notify_new_likes()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  actor_uid uuid;
+  notification_key text;
+begin
+  if new.owner_uid is null or new.owner_uid <> old.owner_uid then return new; end if;
+  foreach actor_uid in array new.liked_by loop
+    if actor_uid = any(old.liked_by) or actor_uid = new.owner_uid then continue; end if;
+    if exists (
+      select 1 from public.blocked_users b
+      where (b.uid = new.owner_uid and b.blocked_uid = actor_uid)
+         or (b.uid = actor_uid and b.blocked_uid = new.owner_uid)
+    ) then
+      continue;
+    end if;
+    notification_key := 'like_' || new.id || '_' || actor_uid::text;
+    insert into public.notifications (id, user_id, type, title, body, report_id, data, dedupe_key)
+    values (
+      notification_key,
+      new.owner_uid,
+      'like',
+      'إعجاب جديد',
+      'أحد المستخدمين أعجب ببلاغك',
+      new.id,
+      jsonb_build_object('type', 'post', 'postId', new.id),
+      notification_key
+    )
+    on conflict (dedupe_key) do nothing;
+  end loop;
+  return new;
+end;
+$$;
+revoke all on function public.notify_new_likes() from public, anon, authenticated;
+
+create or replace function public.notify_post_resolution()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  recipient_uid uuid;
+  is_resolved boolean;
+begin
+  if new.owner_uid is null
+    or old.resolution is not distinct from new.resolution
+    or new.resolution not in ('resolved', 'delivered', 'closed') then
+    return new;
+  end if;
+
+  is_resolved := new.resolution in ('resolved', 'delivered');
+  for recipient_uid in
+    select distinct uid from (
+      select unnest(new.liked_by) as uid
+      union
+      select c.author_uid from public.comments c where c.post_id = new.id
+    ) recipients
+    where uid is not null
+      and uid <> new.owner_uid
+      and not exists (
+        select 1 from public.blocked_users b
+        where (b.uid = recipients.uid and b.blocked_uid = new.owner_uid)
+           or (b.uid = new.owner_uid and b.blocked_uid = recipients.uid)
+      )
+  loop
+    insert into public.notifications (id, user_id, type, title, body, report_id, data, dedupe_key)
+    values (
+      'resolution_' || new.id || '_' || new.resolution || '_' || recipient_uid::text,
+      recipient_uid,
+      'post_update',
+      case when is_resolved then 'تمت استعادة البلاغ' else 'تم إغلاق البلاغ' end,
+      coalesce(nullif(new.title, ''), 'تم تحديث حالة بلاغ تفاعلت معه'),
+      new.id,
+      jsonb_build_object('type', 'post', 'postId', new.id, 'resolution', new.resolution),
+      'resolution_' || new.id || '_' || new.resolution || '_' || recipient_uid::text
+    )
+    on conflict (dedupe_key) do nothing;
+  end loop;
+  return new;
+end;
+$$;
+revoke all on function public.notify_post_resolution() from public, anon, authenticated;
+
+create or replace function public.notify_new_post()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  recipient_uid uuid;
+  notification_type text;
+begin
+  if new.owner_uid is null or new.audience = 'public' then return new; end if;
+  notification_type := case when new.audience = 'community' then 'community_post' else 'post' end;
+
+  if new.audience = 'specific' then
+    for recipient_uid in select unnest(new.recipient_user_ids) loop
+      if recipient_uid = new.owner_uid then continue; end if;
+      if exists (
+        select 1 from public.blocked_users b
+        where (b.uid = recipient_uid and b.blocked_uid = new.owner_uid)
+           or (b.uid = new.owner_uid and b.blocked_uid = recipient_uid)
+      ) then
+        continue;
+      end if;
+      insert into public.notifications (id, user_id, type, title, body, report_id, data, dedupe_key)
+      values (
+        'post_' || new.id || '_' || recipient_uid::text,
+        recipient_uid,
+        notification_type,
+        'بلاغ جديد',
+        coalesce(nullif(new.title, ''), 'تم نشر بلاغ جديد'),
+        new.id,
+        jsonb_build_object(
+          'type', 'post',
+          'post_id', new.id,
+          'source', 'notify-new-post'
+        ),
+        'post_' || new.id || '_' || recipient_uid::text
+      )
+      on conflict (dedupe_key) do nothing;
+    end loop;
+  elsif new.audience = 'community' and new.community_id is not null then
+    for recipient_uid in
+      select m.uid from public.community_members m
+      where m.community_id = new.community_id
+        and m.uid <> new.owner_uid
+        and not exists (
+          select 1 from public.blocked_users b
+          where (b.uid = m.uid and b.blocked_uid = new.owner_uid)
+             or (b.uid = new.owner_uid and b.blocked_uid = m.uid)
+        )
+    loop
+      insert into public.notifications (id, user_id, type, title, body, report_id, data, dedupe_key)
+      values (
+        'post_' || new.id || '_' || recipient_uid::text,
+        recipient_uid,
+        notification_type,
+        'بلاغ جديد',
+        coalesce(nullif(new.title, ''), 'تم نشر بلاغ جديد'),
+        new.id,
+        jsonb_build_object(
+          'type', 'post',
+          'post_id', new.id,
+          'source', 'notify-new-post'
+        ),
+        'post_' || new.id || '_' || recipient_uid::text
+      )
+      on conflict (dedupe_key) do nothing;
+    end loop;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.notify_new_post() from public, anon, authenticated;

@@ -287,7 +287,8 @@ Deno.serve(async (request) => {
     ? "community_post"
     : "post";
   const oneSignalAppId = Deno.env.get("ONESIGNAL_APP_ID");
-  const oneSignalApiKey = Deno.env.get("ONESIGNAL_REST_API_KEY");
+  const oneSignalApiKey = Deno.env.get("ONESIGNAL_REST_API_KEY") ??
+    Deno.env.get("ONESIGNAL_API_KEY");
   let sentCount = 0;
   let failedCount = 0;
 
