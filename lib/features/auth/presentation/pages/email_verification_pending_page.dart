@@ -191,11 +191,11 @@ class _EmailVerificationPendingPageState
   Widget build(BuildContext context) {
     final isAr = ref.watch(isArabicProvider);
     final t = context.tokens;
-    final email =
-        widget.email ??
-        (AuthSession.instance.currentUid != null
-            ? (ref.watch(currentUserProfileProvider).value?.email ?? '')
-            : '');
+    final email = _currentEmail.isNotEmpty
+        ? _currentEmail
+        : (AuthSession.instance.currentUid != null
+              ? (ref.watch(currentUserProfileProvider).value?.email ?? '')
+              : '');
 
     return Directionality(
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,

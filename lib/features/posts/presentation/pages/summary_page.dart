@@ -463,7 +463,7 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
     required VoidCallback onTap,
   }) {
     final theme = Theme.of(context);
-    final isAr = _settings.isArabic;
+    final isAr = ref.watch(isArabicProvider);
     return Material(
       type: MaterialType.transparency,
       child: InkWell(
