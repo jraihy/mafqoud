@@ -1,6 +1,6 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:mafqud/core/models/geo_point.dart';
 import 'package:mafqud/core/models/post_category.dart';
 import 'package:mafqud/core/models/post_status.dart';
 import 'package:mafqud/core/models/report_post.dart';
@@ -92,18 +92,21 @@ void main() {
       );
     });
 
-    test('activeFirst sort mode prioritizes open reports before closed reports', () {
-      final list = [postOldClosed, postNewOpen, postInteractive];
-      list.sort((a, b) {
-        if (a.resolution.isClosed != b.resolution.isClosed) {
-          return a.resolution.isClosed ? 1 : -1;
-        }
-        return b.createdAt.compareTo(a.createdAt);
-      });
+    test(
+      'activeFirst sort mode prioritizes open reports before closed reports',
+      () {
+        final list = [postOldClosed, postNewOpen, postInteractive];
+        list.sort((a, b) {
+          if (a.resolution.isClosed != b.resolution.isClosed) {
+            return a.resolution.isClosed ? 1 : -1;
+          }
+          return b.createdAt.compareTo(a.createdAt);
+        });
 
-      expect(list.first.resolution.isClosed, isFalse);
-      expect(list.last.id, postOldClosed.id);
-    });
+        expect(list.first.resolution.isClosed, isFalse);
+        expect(list.last.id, postOldClosed.id);
+      },
+    );
 
     test('newest sort mode orders strictly by createdAt descending', () {
       final list = [postOldClosed, postInteractive, postNewOpen];

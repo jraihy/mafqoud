@@ -8,11 +8,10 @@ import 'package:mafqud/core/models/post_category.dart';
 import 'package:mafqud/core/models/post_status.dart';
 import 'package:mafqud/core/models/report_post.dart';
 import 'package:mafqud/core/services/app_settings_store.dart';
-import 'package:mafqud/features/communities/application/communities_providers.dart';
 import 'package:mafqud/features/posts/application/posts_providers.dart';
 import 'package:mafqud/features/posts/presentation/pages/post_detail_page.dart';
 
-enum _SummarySelection { all, missing, found, communities, category }
+enum _SummarySelection { all, missing, found, category }
 
 enum _TimeRange { all, today, thisWeek, thisMonth }
 
@@ -82,8 +81,6 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
             .toList();
       case _SummarySelection.found:
         return timeFiltered.where((p) => p.status == PostStatus.found).toList();
-      case _SummarySelection.communities:
-        return const [];
       case _SummarySelection.category:
         return timeFiltered
             .where((p) => p.category == _selectedCategory)
@@ -99,8 +96,6 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
         return isAr ? 'بلاغات مفقودة' : 'Missing Reports';
       case _SummarySelection.found:
         return isAr ? 'بلاغات موجودة' : 'Found Reports';
-      case _SummarySelection.communities:
-        return isAr ? 'المجتمعات النشطة' : 'Active Communities';
       case _SummarySelection.category:
         return isAr
             ? 'فئة: ${_selectedCategory?.label(isAr) ?? ''}'
@@ -124,8 +119,6 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
     final closed = allPosts
         .where((p) => p.resolution == PostResolution.closed)
         .length;
-    final communitiesAsync = ref.watch(allCommunitiesStreamProvider);
-    final communities = communitiesAsync.value?.length ?? 0;
     final filtered = _filtered(rawPosts);
 
     return Directionality(
@@ -196,17 +189,6 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                     onTap: () => _select(_SummarySelection.found),
                   ),
                   const SizedBox(height: 12),
-                  _buildSummaryCard(
-                    label: isAr ? 'مجتمعات نشطة' : 'Active Communities',
-                    value: isAr
-                        ? '$communities ${communities == 1 ? "مجتمع" : "مجتمعات"}'
-                        : '$communities ${communities == 1 ? "Community" : "Communities"}',
-                    color: t.brandPrimary,
-                    icon: Icons.groups_outlined,
-                    selected: _selection == _SummarySelection.communities,
-                    onTap: () => _select(_SummarySelection.communities),
-                  ),
-                  const SizedBox(height: 12),
                   Align(
                     alignment: isAr
                         ? Alignment.centerLeft
@@ -275,9 +257,7 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          _selection == _SummarySelection.communities
-                              ? '$communities'
-                              : '${filtered.length}',
+                          '${filtered.length}',
                           style: GoogleFonts.tajawal(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
@@ -288,9 +268,7 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  if (_selection == _SummarySelection.communities)
-                    _buildCommunitiesInfo(communities, isAr)
-                  else if (filtered.isEmpty)
+                  if (filtered.isEmpty)
                     _buildEmptyFilterState(isAr)
                   else
                     ...filtered.map((post) => _buildPostTile(post, isAr)),
@@ -603,48 +581,6 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
     );
   }
 
-  Widget _buildCommunitiesInfo(int count, bool isAr) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: theme.cardTheme.color ?? theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.dividerColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.groups_outlined, color: context.tokens.brandPrimary),
-              const SizedBox(width: 8),
-              Text(
-                isAr ? 'المجتمعات المتاحة' : 'Active Communities',
-                style: GoogleFonts.tajawal(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            isAr
-                ? 'يوجد حاليًا $count مجتمعات جغرافية وفئوية نشطة للمساعدة في نشر البلاغات محليًا.'
-                : 'There are currently $count active regional and category communities helping report locally.',
-            style: GoogleFonts.tajawal(
-              fontSize: 13,
-              color: theme.hintColor,
-              height: 1.5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildEmptyFilterState(bool isAr) {
     final theme = Theme.of(context);
     return Container(
@@ -662,7 +598,7 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
             isAr
                 ? 'لا توجد بلاغات ضمن هذا الاختيار'
                 : 'No reports under this selection',
-            style: GoogleFonts.cairo(
+            style: GoogleFonts.notoNaskhArabic(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: theme.colorScheme.onSurface,
@@ -673,7 +609,7 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
             isAr
                 ? 'جرّب اختيارًا آخر أو أضف بلاغًا جديدًا.'
                 : 'Try another selection or add a new report.',
-            style: GoogleFonts.cairo(fontSize: 12, color: theme.hintColor),
+            style: GoogleFonts.notoNaskhArabic(fontSize: 12, color: theme.hintColor),
           ),
         ],
       ),
@@ -741,7 +677,7 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                         post.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.cairo(
+                        style: GoogleFonts.notoNaskhArabic(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
                           color: theme.colorScheme.onSurface,

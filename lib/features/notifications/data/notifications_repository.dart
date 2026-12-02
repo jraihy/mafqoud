@@ -1,29 +1,33 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mafqud/features/notifications/domain/app_notification.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class NotificationsRepository {
-  NotificationsRepository({FirebaseFirestore? firestore}) : _firestore = firestore ?? FirebaseFirestore.instance;
-  final FirebaseFirestore _firestore;
+  NotificationsRepository({SupabaseClient? client})
+    : _client = client ?? Supabase.instance.client;
+
+  final SupabaseClient _client;
 
   Stream<List<AppNotification>> watchForUser(String uid) {
-    return _firestore
-        .collection('notifications')
-        .where('recipientId', isEqualTo: uid)
-        .orderBy('createdAt', descending: true)
-        .limit(100)
-        .snapshots()
-        .map((snap) => snap.docs.map(AppNotification.fromFirestore).toList());
+    return _client
+        .from('notifications')
+        .stream(primaryKey: ['id'])
+        .eq('user_id', uid)
+        .order('created_at', ascending: false)
+        .map((rows) => rows.map(AppNotification.fromRow).toList());
   }
 
-  Future<void> markRead(String id) => _firestore.collection('notifications').doc(id).update({'readAt': FieldValue.serverTimestamp()});
+  Future<void> markRead(String id) async {
+    await _client.from('notifications').update({'is_read': true}).eq('id', id);
+  }
 
   Future<void> markAllRead(String uid) async {
-    final snap = await _firestore.collection('notifications').where('recipientId', isEqualTo: uid).where('readAt', isNull: true).limit(400).get();
-    if (snap.docs.isEmpty) return;
-    final batch = _firestore.batch();
-    for (final doc in snap.docs) {
-      batch.update(doc.reference, {'readAt': FieldValue.serverTimestamp()});
+    if (_client.auth.currentUser?.id != uid) {
+      throw StateError('Cannot mark another user’s notifications as read.');
     }
-    await batch.commit();
+    await _client
+        .from('notifications')
+        .update({'is_read': true})
+        .eq('user_id', uid)
+        .eq('is_read', false);
   }
 }

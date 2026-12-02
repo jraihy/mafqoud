@@ -3,49 +3,65 @@ import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/posts/data/comments_repository.dart';
 import 'package:mafqud/features/posts/domain/post_comment.dart';
 
-final commentsRepositoryProvider = Provider<CommentsRepository>((ref) => CommentsRepository());
+final commentsRepositoryProvider = Provider<CommentsRepository>(
+  (ref) => CommentsRepository(),
+);
 
-final commentsStreamProvider = StreamProvider.autoDispose.family<List<PostComment>, String>((ref, postId) {
-  return ref.watch(commentsRepositoryProvider).watchComments(postId);
-});
+final commentsStreamProvider = StreamProvider.autoDispose
+    .family<List<PostComment>, String>((ref, postId) {
+      return ref.watch(commentsRepositoryProvider).watchComments(postId);
+    });
 
 class AddCommentController extends AsyncNotifier<void> {
   @override
   Future<void> build() async {}
 
-  Future<bool> submit({required String postId, required String text, bool isClue = false}) async {
-    final firebaseUser = ref.read(firebaseUserStreamProvider).value;
+  Future<bool> submit({
+    required String postId,
+    required String text,
+    bool isClue = false,
+  }) async {
+    final authUser = ref.read(supabaseUserStreamProvider).value;
     final cleanText = text.trim();
-    if (firebaseUser == null || cleanText.isEmpty || cleanText.length > 2000) return false;
+    if (authUser == null || cleanText.isEmpty || cleanText.length > 2000) {
+      return false;
+    }
 
     state = const AsyncLoading();
     final result = await AsyncValue.guard(() {
-      return ref.read(commentsRepositoryProvider).addComment(
-        postId,
-        PostComment(
-          id: '',
-          authorUid: firebaseUser.uid,
-          authorName: firebaseUser.displayName?.isNotEmpty == true ? firebaseUser.displayName! : 'User',
-          text: cleanText,
-          createdAt: DateTime.now(),
-          isClue: isClue,
-        ),
-      );
+      return ref
+          .read(commentsRepositoryProvider)
+          .addComment(
+            postId,
+            PostComment(
+              id: '',
+              authorUid: authUser.id,
+              authorName: authUser.fullName.isNotEmpty
+                  ? authUser.fullName
+                  : 'User',
+              text: cleanText,
+              createdAt: DateTime.now(),
+              isClue: isClue,
+            ),
+          );
     });
     state = result.hasError ? result : const AsyncData(null);
     return !result.hasError;
   }
 
-  Future<bool> togglePin({required String postId, required String commentId, required bool isPinned}) async {
+  Future<bool> togglePin({
+    required String postId,
+    required String commentId,
+    required bool isPinned,
+  }) async {
     final result = await AsyncValue.guard(() {
-      return ref.read(commentsRepositoryProvider).togglePin(
-        postId: postId,
-        commentId: commentId,
-        isPinned: isPinned,
-      );
+      return ref
+          .read(commentsRepositoryProvider)
+          .togglePin(postId: postId, commentId: commentId, isPinned: isPinned);
     });
     return !result.hasError;
   }
 }
 
-final addCommentControllerProvider = AsyncNotifierProvider<AddCommentController, void>(AddCommentController.new);
+final addCommentControllerProvider =
+    AsyncNotifierProvider<AddCommentController, void>(AddCommentController.new);

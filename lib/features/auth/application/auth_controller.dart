@@ -1,25 +1,28 @@
-import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mafqud/features/auth/data/auth_repository.dart';
 import 'package:mafqud/features/auth/data/email_eligibility_repository.dart';
 import 'package:mafqud/features/auth/domain/app_user.dart';
 import 'package:mafqud/features/auth/domain/auth_failure.dart';
+import 'package:mafqud/features/auth/domain/auth_user.dart';
 
-final authRepositoryProvider = Provider<AuthRepository>((ref) => AuthRepository());
-final emailEligibilityRepositoryProvider = Provider<EmailEligibilityRepository>((ref) => EmailEligibilityRepository());
+final authRepositoryProvider = Provider<AuthRepository>(
+  (ref) => AuthRepository(),
+);
+final emailEligibilityRepositoryProvider = Provider<EmailEligibilityRepository>(
+  (ref) => EmailEligibilityRepository(),
+);
 
-/// Fires whenever Firebase's own auth state changes (sign-in, sign-out,
+/// Fires whenever Supabase Auth changes (sign-in, sign-out,
 /// token refresh). This is what routing (`main.dart`) should watch.
-final firebaseUserStreamProvider = StreamProvider<User?>((ref) {
+final supabaseUserStreamProvider = StreamProvider<AuthUser?>((ref) {
   return ref.watch(authRepositoryProvider).authStateChanges;
 });
 
-/// The signed-in user's Firestore profile document, kept in sync with
-/// [firebaseUserStreamProvider].
+/// The signed-in user's Supabase profile row.
 final currentUserProfileProvider = FutureProvider<AppUser?>((ref) async {
-  final firebaseUser = await ref.watch(firebaseUserStreamProvider.future);
-  if (firebaseUser == null) return null;
-  return ref.watch(authRepositoryProvider).fetchProfile(firebaseUser.uid);
+  final user = await ref.watch(supabaseUserStreamProvider.future);
+  if (user == null) return null;
+  return ref.watch(authRepositoryProvider).fetchProfile(user.id);
 });
 
 /// Drives the login/register forms. Kept separate from the profile
@@ -29,10 +32,15 @@ class AuthFormController extends AsyncNotifier<void> {
   @override
   Future<void> build() async {}
 
-  Future<AuthFailure?> signIn({required String email, required String password}) async {
+  Future<AuthFailure?> signIn({
+    required String email,
+    required String password,
+  }) async {
     state = const AsyncLoading();
     try {
-      await ref.read(authRepositoryProvider).signIn(email: email, password: password);
+      await ref
+          .read(authRepositoryProvider)
+          .signIn(email: email, password: password);
       state = const AsyncData(null);
       return null;
     } on AuthFailure catch (failure) {
@@ -49,20 +57,27 @@ class AuthFormController extends AsyncNotifier<void> {
   }) async {
     state = const AsyncLoading();
     try {
-      await ref.read(emailEligibilityRepositoryProvider).checkEligibility(email);
+      await ref
+          .read(emailEligibilityRepositoryProvider)
+          .checkEligibility(email);
     } on EmailNotEligibleException catch (e) {
       final failure = AuthFailure(e.reason);
+      state = AsyncError(failure, StackTrace.current);
+      return failure;
+    } on AuthFailure catch (failure) {
       state = AsyncError(failure, StackTrace.current);
       return failure;
     }
 
     try {
-      await ref.read(authRepositoryProvider).register(
-        fullName: fullName,
-        email: email,
-        phone: phone,
-        password: password,
-      );
+      await ref
+          .read(authRepositoryProvider)
+          .register(
+            fullName: fullName,
+            email: email,
+            phone: phone,
+            password: password,
+          );
       state = const AsyncData(null);
       return null;
     } on AuthFailure catch (failure) {
@@ -86,9 +101,8 @@ class AuthFormController extends AsyncNotifier<void> {
   Future<void> signOut() => ref.read(authRepositoryProvider).signOut();
 }
 
-final authFormControllerProvider = AsyncNotifierProvider<AuthFormController, void>(
-  AuthFormController.new,
-);
+final authFormControllerProvider =
+    AsyncNotifierProvider<AuthFormController, void>(AuthFormController.new);
 
 /// Drives the "Continue with Google" button on the login/register
 /// screens.
@@ -110,9 +124,10 @@ class GoogleSignInController extends AsyncNotifier<void> {
   }
 }
 
-final googleSignInControllerProvider = AsyncNotifierProvider<GoogleSignInController, void>(
-  GoogleSignInController.new,
-);
+final googleSignInControllerProvider =
+    AsyncNotifierProvider<GoogleSignInController, void>(
+      GoogleSignInController.new,
+    );
 
 /// Drives linking/unlinking Google on the ALREADY signed-in user, from
 /// the Profile screen's "Linked Accounts" section.
@@ -145,9 +160,10 @@ class LinkedAccountsController extends AsyncNotifier<void> {
   }
 }
 
-final linkedAccountsControllerProvider = AsyncNotifierProvider<LinkedAccountsController, void>(
-  LinkedAccountsController.new,
-);
+final linkedAccountsControllerProvider =
+    AsyncNotifierProvider<LinkedAccountsController, void>(
+      LinkedAccountsController.new,
+    );
 
 /// Drives the "please verify your email" pending screen: resending the
 /// link, and re-checking whether the user has clicked it yet.
@@ -155,9 +171,13 @@ class EmailVerificationController extends AsyncNotifier<void> {
   @override
   Future<void> build() async {}
 
-  Future<bool> resend() async {
+  Future<bool> resend({String? email}) async {
     state = const AsyncLoading();
-    final result = await AsyncValue.guard(() => ref.read(authRepositoryProvider).resendVerificationEmail());
+    final result = await AsyncValue.guard(
+      () => ref
+          .read(authRepositoryProvider)
+          .resendVerificationEmail(email: email),
+    );
     state = result.hasError ? result : const AsyncData(null);
     return !result.hasError;
   }
@@ -167,6 +187,7 @@ class EmailVerificationController extends AsyncNotifier<void> {
   }
 }
 
-final emailVerificationControllerProvider = AsyncNotifierProvider<EmailVerificationController, void>(
-  EmailVerificationController.new,
-);
+final emailVerificationControllerProvider =
+    AsyncNotifierProvider<EmailVerificationController, void>(
+      EmailVerificationController.new,
+    );

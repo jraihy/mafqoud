@@ -7,17 +7,21 @@ class ProfileInfoSection extends StatelessWidget {
   const ProfileInfoSection({
     super.key,
     required this.isAr,
-    required this.name,
     required this.email,
     required this.phone,
+    required this.profession,
+    required this.address,
+    required this.education,
     required this.settings,
     required this.onEditTap,
   });
 
   final bool isAr;
-  final String name;
   final String email;
   final String phone;
+  final String profession;
+  final String address;
+  final String education;
   final AppSettingsStore settings;
   final VoidCallback onEditTap;
 
@@ -27,72 +31,67 @@ class ProfileInfoSection extends StatelessWidget {
     final t = context.tokens;
 
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: theme.cardTheme.color ?? theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
-                Icon(
-                  Icons.person_outline_rounded,
-                  color: t.brandPrimary,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  isAr ? 'البيانات الشخصية' : 'Personal Details',
-                  style: GoogleFonts.cairo(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: theme.colorScheme.onSurface,
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: t.brandPrimary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.person_outline_rounded,
+                    color: t.brandPrimary,
+                    size: 21,
                   ),
                 ),
-                const Spacer(),
-                GestureDetector(
-                  onTap: onEditTap,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: t.brandPrimary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      isAr ? 'تعديل' : 'Edit',
-                      style: GoogleFonts.cairo(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: t.brandPrimary,
-                      ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    isAr ? 'البيانات الشخصية' : 'Personal Details',
+                    style: GoogleFonts.notoNaskhArabic(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: theme.colorScheme.onSurface,
                     ),
                   ),
+                ),
+                TextButton.icon(
+                  onPressed: onEditTap,
+                  icon: const Icon(Icons.edit_outlined, size: 17),
+                  label: Text(isAr ? 'تعديل' : 'Edit'),
                 ),
               ],
             ),
           ),
           Divider(height: 1, color: theme.dividerColor),
           _InfoTile(
-            label: isAr ? 'الاسم الكامل' : 'Full Name',
-            value:
-                name.isEmpty ? (isAr ? 'لم يُضف بعد' : 'Not added yet') : name,
-            icon: Icons.badge_outlined,
+            label: isAr ? 'رقم الهاتف' : 'Phone Number',
+            value: settings.hidePhone && phone.isNotEmpty
+                ? (isAr ? 'مخفي عن الآخرين' : 'Hidden from public')
+                : _valueOrPlaceholder(phone),
+            icon: Icons.phone_outlined,
             isLast: false,
+            showToggle: phone.isNotEmpty,
+            hidden: settings.hidePhone,
+            onToggle: () => settings.setHidePhone(!settings.hidePhone),
           ),
           _InfoTile(
             label: isAr ? 'البريد الإلكتروني' : 'Email',
-            value: settings.hideEmail
+            value: settings.hideEmail && email.isNotEmpty
                 ? (isAr ? 'مخفي عن الآخرين' : 'Hidden from public')
-                : (email.isEmpty
-                      ? (isAr ? 'لم يُضف بعد' : 'Not added yet')
-                      : email),
+                : _valueOrPlaceholder(email),
             icon: Icons.email_outlined,
             isLast: false,
             showToggle: email.isNotEmpty,
@@ -100,22 +99,30 @@ class ProfileInfoSection extends StatelessWidget {
             onToggle: () => settings.setHideEmail(!settings.hideEmail),
           ),
           _InfoTile(
-            label: isAr ? 'رقم الهاتف' : 'Phone Number',
-            value: settings.hidePhone
-                ? (isAr ? 'مخفي عن الآخرين' : 'Hidden from public')
-                : (phone.isEmpty
-                      ? (isAr ? 'لم يُضف بعد' : 'Not added yet')
-                      : phone),
-            icon: Icons.phone_outlined,
+            label: isAr ? 'المهنة أو الوظيفة' : 'Profession or occupation',
+            value: _valueOrPlaceholder(profession),
+            icon: Icons.work_outline_rounded,
+            isLast: false,
+          ),
+          _InfoTile(
+            label: isAr ? 'العنوان' : 'Address',
+            value: _valueOrPlaceholder(address),
+            icon: Icons.location_on_outlined,
+            isLast: false,
+          ),
+          _InfoTile(
+            label: isAr ? 'المؤهل الدراسي' : 'Education',
+            value: _valueOrPlaceholder(education),
+            icon: Icons.school_outlined,
             isLast: true,
-            showToggle: phone.isNotEmpty,
-            hidden: settings.hidePhone,
-            onToggle: () => settings.setHidePhone(!settings.hidePhone),
           ),
         ],
       ),
     );
   }
+
+  String _valueOrPlaceholder(String value) =>
+      value.isEmpty ? (isAr ? 'لم يُضف بعد' : 'Not added yet') : value;
 }
 
 class _InfoTile extends StatelessWidget {
@@ -172,7 +179,7 @@ class _InfoTile extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       value,
-                      style: GoogleFonts.cairo(
+                      style: GoogleFonts.notoNaskhArabic(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: theme.colorScheme.onSurface,

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
-import 'package:shimmer/shimmer.dart';
 
 /// A theme-aware shimmer effect wrapper that automatically uses
 /// `context.tokens.shimmerBase` and `context.tokens.shimmerHighlight`
@@ -20,9 +20,15 @@ class AppShimmer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Shimmer.fromColors(
-      baseColor: baseColor ?? t.shimmerBase,
-      highlightColor: highlightColor ?? t.shimmerHighlight,
+    return Skeletonizer(
+      enabled: true,
+      effect: ShimmerEffect(
+        baseColor: baseColor ?? t.shimmerBase,
+        highlightColor: highlightColor ?? t.shimmerHighlight,
+        duration: const Duration(milliseconds: 1600),
+      ),
+      containersColor: baseColor ?? t.shimmerBase,
+      enableSwitchAnimation: true,
       child: child,
     );
   }

@@ -13,6 +13,7 @@ import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/communities/application/communities_providers.dart';
 import 'package:mafqud/features/communities/domain/community.dart';
 import 'package:mafqud/features/communities/domain/community_member.dart';
+import 'package:mafqud/features/communities/presentation/pages/community_statistics_page.dart';
 import 'package:mafqud/features/posts/application/posts_providers.dart';
 import 'package:mafqud/features/posts/presentation/pages/create_post_page.dart';
 import 'package:mafqud/features/posts/presentation/widgets/post_card.dart';
@@ -28,7 +29,7 @@ class CommunityDetailPage extends ConsumerWidget {
     final theme = Theme.of(context);
     final communityAsync = ref.watch(communityByIdProvider(communityId));
     final community = communityAsync.value;
-    final myUid = ref.watch(firebaseUserStreamProvider).value?.uid;
+    final myUid = ref.watch(supabaseUserStreamProvider).value?.id;
     final isSuper = ref.watch(currentUserProfileProvider).value?.isSuperUser ?? false;
     final canDelete = community != null && myUid != null && (community.creatorUid == myUid || isSuper);
 
@@ -36,12 +37,22 @@ class CommunityDetailPage extends ConsumerWidget {
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(community?.name ?? '', style: GoogleFonts.cairo(fontWeight: FontWeight.w800)),
+          title: Text(community?.name ?? '', style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w800)),
           backgroundColor: theme.cardTheme.color ?? theme.colorScheme.surface,
           foregroundColor: theme.colorScheme.onSurface,
           elevation: 0,
           surfaceTintColor: theme.cardTheme.color ?? theme.colorScheme.surface,
           actions: [
+            IconButton(
+              tooltip: isAr ? 'إحصائيات المجتمع' : 'Community statistics',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      CommunityStatisticsPage(communityId: communityId),
+                ),
+              ),
+              icon: const Icon(Icons.bar_chart_rounded),
+            ),
             if (canDelete)
               PopupMenuButton<String>(
                 icon: Icon(Icons.more_vert_rounded, color: theme.colorScheme.onSurface),
@@ -61,7 +72,7 @@ class CommunityDetailPage extends ConsumerWidget {
                           const SizedBox(width: 8),
                           Text(
                             isAr ? 'حذف المجتمع' : 'Delete Community',
-                            style: GoogleFonts.cairo(color: t.danger, fontWeight: FontWeight.w700),
+                            style: GoogleFonts.notoNaskhArabic(color: t.danger, fontWeight: FontWeight.w700),
                           ),
                         ],
                       ),
@@ -103,7 +114,7 @@ class CommunityDetailPage extends ConsumerWidget {
             const SizedBox(width: 8),
             Text(
               isAr ? 'حذف المجتمع' : 'Delete Community',
-              style: GoogleFonts.cairo(fontWeight: FontWeight.w800, fontSize: 17, color: t.textPrimary),
+              style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w800, fontSize: 17, color: t.textPrimary),
             ),
           ],
         ),
@@ -111,12 +122,12 @@ class CommunityDetailPage extends ConsumerWidget {
           isAr
               ? 'هل أنت متأكد من حذف مجتمع "${community.name}" نهائياً؟ سيتم إلغاء المجتمع ولن يتمكن الأعضاء من الوصول إليه.'
               : 'Are you sure you want to permanently delete "${community.name}"? This action cannot be undone.',
-          style: GoogleFonts.cairo(fontSize: 13.5, color: t.textSecondary, height: 1.5),
+          style: GoogleFonts.notoNaskhArabic(fontSize: 13.5, color: t.textSecondary, height: 1.5),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(isAr ? 'إلغاء' : 'Cancel', style: GoogleFonts.cairo(color: t.textMuted, fontWeight: FontWeight.bold)),
+            child: Text(isAr ? 'إلغاء' : 'Cancel', style: GoogleFonts.notoNaskhArabic(color: t.textMuted, fontWeight: FontWeight.bold)),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -151,7 +162,7 @@ class CommunityDetailPage extends ConsumerWidget {
                 );
               }
             },
-            child: Text(isAr ? 'تأكيد الحذف' : 'Delete', style: GoogleFonts.cairo(fontWeight: FontWeight.w800)),
+            child: Text(isAr ? 'تأكيد الحذف' : 'Delete', style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w800)),
           ),
         ],
       ),
@@ -189,7 +200,7 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
     final t = context.tokens;
     final isAr = widget.isAr;
     final community = widget.community;
-    final myUid = ref.watch(firebaseUserStreamProvider).value?.uid;
+    final myUid = ref.watch(supabaseUserStreamProvider).value?.id;
     final isSuper = ref.watch(currentUserProfileProvider).value?.isSuperUser ?? false;
     final canDelete = myUid != null && (community.creatorUid == myUid || isSuper);
     final joinedIds = ref.watch(joinedCommunityIdsProvider).value ?? const <String>{};
@@ -243,7 +254,7 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
-                    label: Text(isAr ? 'انشر داخل المجتمع' : 'Post in Community', style: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.w700)),
+                    label: Text(isAr ? 'انشر داخل المجتمع' : 'Post in Community', style: GoogleFonts.notoNaskhArabic(fontSize: 14, fontWeight: FontWeight.w700)),
                   ),
                 ],
                 const SizedBox(height: AppSpacing.md),
@@ -304,10 +315,10 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(community.name, style: GoogleFonts.cairo(fontSize: 19, fontWeight: FontWeight.w900, color: t.textPrimary)),
+          Text(community.name, style: GoogleFonts.notoNaskhArabic(fontSize: 19, fontWeight: FontWeight.w900, color: t.textPrimary)),
           if (community.description.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(community.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: GoogleFonts.cairo(fontSize: 13, color: t.textSecondary, height: 1.5)),
+            Text(community.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: GoogleFonts.notoNaskhArabic(fontSize: 13, color: t.textSecondary, height: 1.5)),
           ],
           const SizedBox(height: 12),
           Row(
@@ -336,8 +347,8 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: GoogleFonts.cairo(fontSize: 10, color: t.textMuted)),
-              Text(value, style: GoogleFonts.cairo(fontSize: 13, fontWeight: FontWeight.w800, color: t.textPrimary)),
+              Text(label, style: GoogleFonts.notoNaskhArabic(fontSize: 10, color: t.textMuted)),
+              Text(value, style: GoogleFonts.notoNaskhArabic(fontSize: 13, fontWeight: FontWeight.w800, color: t.textPrimary)),
             ],
           ),
         ],
@@ -517,13 +528,13 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
                 children: [
                   Icon(Icons.info_outline_rounded, color: t.brandPrimary, size: 20),
                   const SizedBox(width: 8),
-                  Text(isAr ? 'عن هذا المجتمع' : 'About this community', style: GoogleFonts.cairo(fontSize: 15, fontWeight: FontWeight.w800, color: t.textPrimary)),
+                  Text(isAr ? 'عن هذا المجتمع' : 'About this community', style: GoogleFonts.notoNaskhArabic(fontSize: 15, fontWeight: FontWeight.w800, color: t.textPrimary)),
                 ],
               ),
               const SizedBox(height: 10),
               Text(
                 community.description.isEmpty ? (isAr ? 'لا يوجد وصف مضاف لهذا المجتمع.' : 'No description provided for this community.') : community.description,
-                style: GoogleFonts.cairo(fontSize: 13.5, color: t.textSecondary, height: 1.6),
+                style: GoogleFonts.notoNaskhArabic(fontSize: 13.5, color: t.textSecondary, height: 1.6),
               ),
             ],
           ),
@@ -542,7 +553,7 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
                   Expanded(
                     child: Text(
                       isAr ? 'قواعد المجتمع وإرشاداته' : 'Community Rules & Guidelines',
-                      style: GoogleFonts.cairo(fontSize: 15, fontWeight: FontWeight.w800, color: t.textPrimary),
+                      style: GoogleFonts.notoNaskhArabic(fontSize: 15, fontWeight: FontWeight.w800, color: t.textPrimary),
                     ),
                   ),
                   if (isAdmin)
@@ -551,7 +562,7 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
                       icon: Icon(Icons.edit_note_rounded, size: 18, color: t.brandPrimary),
                       label: Text(
                         isAr ? 'تعديل' : 'Edit',
-                        style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.bold, color: t.brandPrimary),
+                        style: GoogleFonts.notoNaskhArabic(fontSize: 12, fontWeight: FontWeight.bold, color: t.brandPrimary),
                       ),
                       style: TextButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -630,7 +641,7 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
         children: [
           Icon(Icons.group_outlined, size: 34, color: t.brandPrimary),
           const SizedBox(height: 10),
-          Text(isAr ? 'لا توجد بلاغات داخل هذا المجتمع بعد' : 'No reports yet in this community', style: GoogleFonts.cairo(fontSize: 15, fontWeight: FontWeight.w800, color: t.textPrimary)),
+          Text(isAr ? 'لا توجد بلاغات داخل هذا المجتمع بعد' : 'No reports yet in this community', style: GoogleFonts.notoNaskhArabic(fontSize: 15, fontWeight: FontWeight.w800, color: t.textPrimary)),
           const SizedBox(height: 6),
           Text(
             isAr ? 'أضف أول بلاغ وسيظهر هنا للجميع داخل المجتمع.' : 'Add the first report and it will appear here for everyone.',
@@ -845,7 +856,7 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                   Expanded(
                     child: Text(
                       isAr ? 'تعديل قواعد المجتمع' : 'Edit Community Rules',
-                      style: GoogleFonts.cairo(fontSize: 17, fontWeight: FontWeight.w800, color: t.textPrimary),
+                      style: GoogleFonts.notoNaskhArabic(fontSize: 17, fontWeight: FontWeight.w800, color: t.textPrimary),
                     ),
                   ),
                 ],
@@ -855,7 +866,7 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                 isAr
                     ? 'يمكنك إضافة قواعد جديدة أو حذف وتعديل القواعد الحالية لتوجيه الأعضاء.'
                     : 'Add, edit, or remove rules to guide community members.',
-                style: GoogleFonts.cairo(fontSize: 12.5, color: t.textSecondary),
+                style: GoogleFonts.notoNaskhArabic(fontSize: 12.5, color: t.textSecondary),
               ),
               const SizedBox(height: 16),
               ConstrainedBox(
@@ -884,7 +895,7 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                           child: TextField(
                             controller: _controllers[index],
                             maxLines: null,
-                            style: GoogleFonts.cairo(fontSize: 13, color: t.textPrimary),
+                            style: GoogleFonts.notoNaskhArabic(fontSize: 13, color: t.textPrimary),
                             decoration: InputDecoration(
                               filled: true,
                               fillColor: t.surfaceElevated,
@@ -911,10 +922,10 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                   Expanded(
                     child: TextField(
                       controller: _newRuleController,
-                      style: GoogleFonts.cairo(fontSize: 13, color: t.textPrimary),
+                      style: GoogleFonts.notoNaskhArabic(fontSize: 13, color: t.textPrimary),
                       decoration: InputDecoration(
                         hintText: isAr ? 'اكتب نص قاعدة جديدة...' : 'Enter new rule text...',
-                        hintStyle: GoogleFonts.cairo(fontSize: 13, color: t.textMuted),
+                        hintStyle: GoogleFonts.notoNaskhArabic(fontSize: 13, color: t.textMuted),
                         filled: true,
                         fillColor: t.surfaceElevated,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -954,7 +965,7 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                       )
                     : Text(
                         isAr ? 'حفظ القواعد' : 'Save Rules',
-                        style: GoogleFonts.cairo(fontSize: 15, fontWeight: FontWeight.w800),
+                        style: GoogleFonts.notoNaskhArabic(fontSize: 15, fontWeight: FontWeight.w800),
                       ),
               ),
             ],

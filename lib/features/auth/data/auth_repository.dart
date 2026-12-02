@@ -1,50 +1,76 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:mafqud/core/models/geo_point.dart';
+import 'package:mafqud/core/services/supabase_config.dart';
 import 'package:mafqud/features/auth/domain/app_user.dart';
 import 'package:mafqud/features/auth/domain/auth_failure.dart';
+import 'package:mafqud/features/auth/domain/auth_user.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
 
-/// Thin wrapper around Firebase Auth + the `users` Firestore collection.
-/// This is the only file in the app allowed to import `firebase_auth`
-/// or reference `FirebaseAuth.instance` directly — every other layer
-/// talks to [AppUser] and [AuthFailure] instead.
 class AuthRepository {
-  AuthRepository({FirebaseAuth? auth, FirebaseFirestore? firestore})
-    : _auth = auth ?? FirebaseAuth.instance,
-      _firestore = firestore ?? FirebaseFirestore.instance;
+  AuthRepository({SupabaseClient? client})
+    : _client = client ?? Supabase.instance.client;
 
-  final FirebaseAuth _auth;
-  final FirebaseFirestore _firestore;
+  final SupabaseClient _client;
   final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
   bool _googleInitialized = false;
 
   Future<void> _ensureGoogleInitialized() async {
     if (_googleInitialized) return;
-    await _googleSignIn.initialize();
+    final isAndroid = defaultTargetPlatform == TargetPlatform.android;
+    final clientId = kIsWeb
+        ? SupabaseConfig.googleWebClientId
+        : SupabaseConfig.googleClientId;
+    await _googleSignIn.initialize(
+      clientId: isAndroid || clientId.isEmpty ? null : clientId,
+      serverClientId: kIsWeb || SupabaseConfig.googleWebClientId.isEmpty
+          ? null
+          : SupabaseConfig.googleWebClientId,
+    );
     _googleInitialized = true;
   }
 
-  CollectionReference<Map<String, dynamic>> get _users =>
-      _firestore.collection('users');
+  Stream<AuthUser?> get authStateChanges => _client.auth.onAuthStateChange.map(
+    (state) => _toAuthUser(state.session?.user),
+  );
 
-  Stream<User?> get authStateChanges => _auth.authStateChanges();
+  User? get currentUser => _client.auth.currentUser;
 
-  User? get currentFirebaseUser => _auth.currentUser;
+  bool get hasActiveSession => _client.auth.currentSession != null;
+
+  bool get emailVerified => _client.auth.currentUser?.emailConfirmedAt != null;
+
+  AuthUser? _toAuthUser(User? user) {
+    if (user == null) return null;
+    final metadata = user.userMetadata ?? const <String, dynamic>{};
+    return AuthUser(
+      id: user.id,
+      email: user.email ?? '',
+      emailVerified: user.emailConfirmedAt != null,
+      fullName:
+          (metadata['full_name'] as String?) ??
+          (metadata['name'] as String?) ??
+          '',
+      photoUrl:
+          (metadata['avatar_url'] as String?) ??
+          (metadata['picture'] as String?),
+    );
+  }
 
   Future<AppUser> signIn({
     required String email,
     required String password,
   }) async {
     try {
-      final credential = await _auth.signInWithEmailAndPassword(
+      final response = await _client.auth.signInWithPassword(
         email: email.trim().toLowerCase(),
         password: password,
       );
-      final uid = credential.user?.uid;
-      if (uid == null) throw const AuthFailure('unknown');
-      return await _fetchOrBootstrapProfile(uid, fallbackEmail: email);
-    } on FirebaseAuthException catch (e) {
-      throw AuthFailure(e.code);
+      final user = response.user;
+      if (user == null) throw const AuthFailure('unknown');
+      return await _fetchOrCreateProfile(user);
+    } on AuthException catch (error) {
+      throw _mapAuthError(error);
     }
   }
 
@@ -55,233 +81,188 @@ class AuthRepository {
     required String password,
   }) async {
     try {
-      final credential = await _auth.createUserWithEmailAndPassword(
-        email: email.trim().toLowerCase(),
+      final normalizedEmail = email.trim().toLowerCase();
+      final response = await _client.auth.signUp(
+        email: normalizedEmail,
         password: password,
+        emailRedirectTo: SupabaseConfig.authRedirectUrl,
+        data: {'full_name': fullName.trim(), 'phone': phone.trim()},
       );
-      final firebaseUser = credential.user;
-      if (firebaseUser == null) throw const AuthFailure('unknown');
-      final uid = firebaseUser.uid;
-      await firebaseUser.updateDisplayName(fullName.trim());
-
-      final user = AppUser(
-        uid: uid,
+      final user = response.user;
+      if (user == null) throw const AuthFailure('unknown');
+      return AppUser(
+        uid: user.id,
         fullName: fullName.trim(),
-        email: email.trim().toLowerCase(),
+        email: normalizedEmail,
         phone: phone.trim(),
       );
-      await _users.doc(uid).set(user.toFirestore());
-
-      // Firebase's own native verification link — no custom OTP
-      // storage, no transactional-email provider to configure. The
-      // user can't be blocked from *creating* the account on this
-      // (that would need an Identity Platform blocking function, a
-      // bigger infrastructure step — see README_PHASE7.md), but the
-      // app's routing keeps them on a "please verify" screen instead
-      // of Home until `emailVerified` is true.
-      await firebaseUser.sendEmailVerification();
-
-      return user;
-    } on FirebaseAuthException catch (e) {
-      throw AuthFailure(e.code);
+    } on AuthException catch (error) {
+      throw _mapAuthError(error);
     }
   }
 
-  /// Sign in (or silently create-and-sign-in, on first use) with
-  /// Google. Google has already verified the email address itself, so
-  /// there's no separate verification step needed for this path.
-  Future<AppUser> signInWithGoogle() async {
+  Future<void> signInWithGoogle() async {
     try {
+      if (kIsWeb) {
+        final started = await _client.auth.signInWithOAuth(
+          OAuthProvider.google,
+          redirectTo: SupabaseConfig.authRedirectUrl,
+        );
+        if (!started) throw const AuthFailure('oauth-start-failed');
+        return;
+      }
+
       await _ensureGoogleInitialized();
       final account = await _googleSignIn.authenticate();
       final idToken = account.authentication.idToken;
       if (idToken == null) throw const AuthFailure('unknown');
-
-      final credential = GoogleAuthProvider.credential(idToken: idToken);
-      final userCredential = await _auth.signInWithCredential(credential);
-      final firebaseUser = userCredential.user;
-      if (firebaseUser == null) throw const AuthFailure('unknown');
-
-      // Comprehensive multi-source extraction for Google profile data:
-      final googleProfile = userCredential.additionalUserInfo?.profile;
-
-      final resolvedName = (account.displayName?.trim().isNotEmpty == true)
-          ? account.displayName!.trim()
-          : (firebaseUser.displayName?.trim().isNotEmpty == true
-              ? firebaseUser.displayName!.trim()
-              : ((googleProfile?['name'] as String?)?.trim() ??
-                  '${googleProfile?['given_name'] ?? ''} ${googleProfile?['family_name'] ?? ''}'.trim()));
-
-      final resolvedEmail = (account.email.trim().isNotEmpty)
-          ? account.email.trim()
-          : (firebaseUser.email?.trim().isNotEmpty == true
-              ? firebaseUser.email!.trim()
-              : ((googleProfile?['email'] as String?)?.trim() ?? ''));
-
-      final resolvedPhoto = (account.photoUrl?.trim().isNotEmpty == true)
-          ? account.photoUrl!.trim()
-          : (firebaseUser.photoURL?.trim().isNotEmpty == true
-              ? firebaseUser.photoURL!.trim()
-              : (googleProfile?['picture'] as String?)?.trim());
-
-      // If firebaseUser lacks displayName or photoURL, update it directly
-      if (resolvedName.isNotEmpty && (firebaseUser.displayName == null || firebaseUser.displayName!.isEmpty)) {
-        await firebaseUser.updateDisplayName(resolvedName);
-      }
-      if (resolvedPhoto != null && resolvedPhoto.isNotEmpty && (firebaseUser.photoURL == null || firebaseUser.photoURL!.isEmpty)) {
-        await firebaseUser.updatePhotoURL(resolvedPhoto);
-      }
-
-      return await _fetchOrBootstrapProfile(
-        firebaseUser.uid,
-        fallbackEmail: resolvedEmail,
-        fallbackName: resolvedName.isNotEmpty ? resolvedName : null,
-        fallbackPhotoUrl: resolvedPhoto,
+      final response = await _client.auth.signInWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: idToken,
       );
-    } on GoogleSignInException catch (e) {
-      if (e.code == GoogleSignInExceptionCode.canceled) {
-        throw const AuthFailure('cancelled');
-      }
-      throw const AuthFailure('unknown');
-    } on FirebaseAuthException catch (e) {
-      throw AuthFailure(e.code);
+      final user = response.user;
+      if (user == null) throw const AuthFailure('unknown');
+      await _fetchOrCreateProfile(user);
+    } on GoogleSignInException catch (error) {
+      throw _mapGoogleSignInError(error);
+    } on AuthException catch (error) {
+      throw _mapGoogleAuthError(error);
     }
   }
 
-  /// Links a Google account onto the CURRENTLY SIGNED-IN user (e.g. an
-  /// existing email/password account), so they can sign in either way
-  /// afterward.
   Future<void> linkGoogleAccount() async {
-    final currentUser = _auth.currentUser;
-    if (currentUser == null) throw const AuthFailure('unknown');
     try {
       await _ensureGoogleInitialized();
       final account = await _googleSignIn.authenticate();
       final idToken = account.authentication.idToken;
       if (idToken == null) throw const AuthFailure('unknown');
-      final credential = GoogleAuthProvider.credential(idToken: idToken);
-      await currentUser.linkWithCredential(credential);
-    } on GoogleSignInException catch (e) {
-      if (e.code == GoogleSignInExceptionCode.canceled) {
-        throw const AuthFailure('cancelled');
-      }
-      throw const AuthFailure('unknown');
-    } on FirebaseAuthException catch (e) {
-      throw AuthFailure(e.code);
+      await _client.auth.linkIdentityWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: idToken,
+      );
+    } on GoogleSignInException catch (error) {
+      throw _mapGoogleSignInError(error);
+    } on AuthException catch (error) {
+      throw _mapGoogleAuthError(error);
     }
   }
 
-  /// Unlinks Google from the current account. Firebase itself refuses
-  /// this if it would leave the account with zero sign-in methods, but
-  /// double-check anyway for a clearer in-app message.
   Future<void> unlinkGoogleAccount() async {
-    final currentUser = _auth.currentUser;
-    if (currentUser == null) throw const AuthFailure('unknown');
-    if (currentUser.providerData.length <= 1) {
-      throw const AuthFailure('last-sign-in-method');
+    final user = _client.auth.currentUser;
+    if (user == null) throw const AuthFailure('unknown');
+    final identities = user.identities ?? const <UserIdentity>[];
+    UserIdentity? googleIdentity;
+    for (final identity in identities) {
+      if (identity.provider == 'google') {
+        googleIdentity = identity;
+        break;
+      }
     }
+    if (googleIdentity == null) throw const AuthFailure('provider-not-linked');
+    if (identities.length <= 1) throw const AuthFailure('last-sign-in-method');
     try {
-      await currentUser.unlink(GoogleAuthProvider.PROVIDER_ID);
-    } on FirebaseAuthException catch (e) {
-      throw AuthFailure(e.code);
+      await _client.auth.unlinkIdentity(googleIdentity);
+    } on AuthException catch (error) {
+      throw _mapAuthError(error);
     }
   }
 
   bool get hasGoogleLinked =>
-      _auth.currentUser?.providerData.any(
-        (p) => p.providerId == GoogleAuthProvider.PROVIDER_ID,
+      _client.auth.currentUser?.identities?.any(
+        (identity) => identity.provider == 'google',
       ) ??
       false;
 
   bool get hasPasswordLinked =>
-      _auth.currentUser?.providerData.any(
-        (p) => p.providerId == EmailAuthProvider.PROVIDER_ID,
+      _client.auth.currentUser?.identities?.any(
+        (identity) => identity.provider == 'email',
       ) ??
       false;
 
-  Future<void> resendVerificationEmail() async {
-    final user = _auth.currentUser;
-    if (user == null) return;
-    await user.sendEmailVerification();
+  Future<void> resendVerificationEmail({String? email}) async {
+    final targetEmail = email ?? _client.auth.currentUser?.email;
+    if (targetEmail == null || targetEmail.isEmpty) return;
+    try {
+      await _client.auth.resend(
+        type: OtpType.signup,
+        email: targetEmail,
+        emailRedirectTo: SupabaseConfig.authRedirectUrl,
+      );
+    } on AuthException catch (error) {
+      throw _mapAuthError(error);
+    }
   }
 
-  /// Firebase caches `emailVerified` on the client — this forces a
-  /// fresh read from the server so tapping "I've verified" after
-  /// clicking the email link actually reflects the real state instead
-  /// of a stale `false`.
   Future<bool> refreshEmailVerifiedStatus() async {
-    final user = _auth.currentUser;
-    if (user == null) return false;
-    await user.reload();
-    return _auth.currentUser?.emailVerified ?? false;
+    if (_client.auth.currentUser == null) return false;
+    try {
+      final response = await _client.auth.getUser();
+      return response.user?.emailConfirmedAt != null;
+    } on AuthException catch (error) {
+      throw _mapAuthError(error);
+    }
   }
 
   Future<void> sendPasswordResetEmail(String email) async {
     try {
-      await _auth.sendPasswordResetEmail(email: email.trim().toLowerCase());
-    } on FirebaseAuthException catch (e) {
-      throw AuthFailure(e.code);
+      await _client.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        redirectTo: SupabaseConfig.authRedirectUrl,
+      );
+    } on AuthException catch (error) {
+      throw _mapAuthError(error);
     }
   }
 
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() => _client.auth.signOut();
 
   Future<AppUser?> fetchProfile(String uid) async {
-    final snapshot = await _users.doc(uid).get();
-    if (!snapshot.exists) {
-      final current = _auth.currentUser;
-      if (current != null && current.uid == uid) {
-        return await _fetchOrBootstrapProfile(
-          uid,
-          fallbackEmail: current.email ?? '',
-          fallbackName: current.displayName,
-          fallbackPhotoUrl: current.photoURL,
-        );
-      }
-      return null;
-    }
-
-    final user = AppUser.fromFirestore(uid, snapshot.data()!);
-    final current = _auth.currentUser;
-    if (current != null && current.uid == uid) {
-      final nameEmpty = user.fullName.isEmpty && (current.displayName?.trim().isNotEmpty == true);
-      final emailEmpty = user.email.isEmpty && (current.email?.trim().isNotEmpty == true);
-      final photoEmpty = (user.photoUrl == null || user.photoUrl!.isEmpty) && (current.photoURL?.trim().isNotEmpty == true);
-
-      if (nameEmpty || emailEmpty || photoEmpty) {
-        final healed = user.copyWith(
-          fullName: nameEmpty ? current.displayName!.trim() : user.fullName,
-          email: emailEmpty ? current.email!.trim().toLowerCase() : user.email,
-          photoUrl: photoEmpty ? current.photoURL!.trim() : user.photoUrl,
-        );
-        _users.doc(uid).set(healed.toFirestore(), SetOptions(merge: true));
-        return healed;
-      }
-    }
-    return user;
+    if (_client.auth.currentUser?.id != uid) return null;
+    final row = await _client
+        .from('profiles')
+        .select()
+        .eq('id', uid)
+        .maybeSingle();
+    if (row == null) return _fetchOrCreateProfile(_client.auth.currentUser!);
+    return AppUser.fromRow(row);
   }
 
-  Future<void> updateProfile(AppUser user) {
-    return _users
-        .doc(user.uid)
-        .set(user.toFirestore(), SetOptions(merge: true));
+  Future<void> updateProfile(AppUser user) async {
+    if (_client.auth.currentUser?.id != user.uid) {
+      throw StateError('Cannot update another user’s profile.');
+    }
+    await _client
+        .from('profiles')
+        .update({
+          'full_name': user.fullName,
+          'email': user.email,
+          'phone': user.phone,
+          'profession': user.profession,
+          'address': user.address,
+          'education': user.education,
+          'photo_url': user.photoUrl,
+          'nearby_alerts_enabled': user.nearbyAlertsEnabled,
+          'notify_radius_km': user.notifyRadiusKm,
+          'home_latitude': user.homeGeoPoint?.latitude,
+          'home_longitude': user.homeGeoPoint?.longitude,
+        })
+        .eq('id', user.uid);
   }
 
-  /// Keeps `FirebaseAuth.currentUser.displayName`/`.photoURL` in sync
-  /// with the Firestore profile. Several other features (post
-  /// authorship, comment author names, community creator names) read
-  /// the FirebaseAuth copy directly rather than re-fetching the
-  /// Firestore doc every time — without this, editing your name in
-  /// Profile would silently leave new posts/comments showing the old
-  /// name until the next full sign-in.
   Future<void> updateAuthProfile({
     String? displayName,
     String? photoUrl,
   }) async {
-    final user = _auth.currentUser;
+    final user = _client.auth.currentUser;
     if (user == null) return;
-    if (displayName != null) await user.updateDisplayName(displayName);
-    if (photoUrl != null) await user.updatePhotoURL(photoUrl);
+    final metadata = <String, dynamic>{...?user.userMetadata};
+    if (displayName != null) metadata['full_name'] = displayName;
+    if (photoUrl != null) metadata['avatar_url'] = photoUrl;
+    try {
+      await _client.auth.updateUser(UserAttributes(data: metadata));
+    } on AuthException catch (error) {
+      throw _mapAuthError(error);
+    }
   }
 
   Future<void> updateNearbyAlertPrefs(
@@ -289,74 +270,67 @@ class AuthRepository {
     required bool enabled,
     required int radiusKm,
     GeoPoint? homeGeoPoint,
-  }) {
-    return _users.doc(uid).set({
-      'nearbyAlertsEnabled': enabled,
-      'notifyRadiusKm': radiusKm,
-      'homeGeoPoint': ?homeGeoPoint,
-    }, SetOptions(merge: true));
+  }) async {
+    if (_client.auth.currentUser?.id != uid) {
+      throw StateError('Cannot change another user’s alert preferences.');
+    }
+    final values = <String, dynamic>{
+      'nearby_alerts_enabled': enabled,
+      'notify_radius_km': radiusKm,
+      if (homeGeoPoint != null) ...{
+        'home_latitude': homeGeoPoint.latitude,
+        'home_longitude': homeGeoPoint.longitude,
+      },
+    };
+    await _client.from('profiles').update(values).eq('id', uid);
   }
 
-  /// Defensive fallback: if a user exists in Firebase Auth (e.g. created
-  /// outside the app, or a Firestore write failed mid-registration) but
-  /// has no Firestore profile yet, create a minimal one instead of
-  /// crashing the login flow. Also auto-heals any missing fields.
-  Future<AppUser> _fetchOrBootstrapProfile(
-    String uid, {
-    required String fallbackEmail,
-    String? fallbackName,
-    String? fallbackPhotoUrl,
-  }) async {
-    final snapshot = await _users.doc(uid).get();
-    if (snapshot.exists) {
-      final existing = AppUser.fromFirestore(uid, snapshot.data()!);
-      final nameToSet = (existing.fullName.isEmpty && fallbackName != null && fallbackName.trim().isNotEmpty)
-          ? fallbackName.trim()
-          : existing.fullName;
-      final emailToSet = (existing.email.isEmpty && fallbackEmail.trim().isNotEmpty)
-          ? fallbackEmail.trim().toLowerCase()
-          : existing.email;
-      final photoToSet = (existing.photoUrl == null || existing.photoUrl!.isEmpty)
-          ? (fallbackPhotoUrl != null && fallbackPhotoUrl.isNotEmpty ? fallbackPhotoUrl : existing.photoUrl)
-          : existing.photoUrl;
+  Future<AppUser> _fetchOrCreateProfile(User user) async {
+    final row = await _client
+        .from('profiles')
+        .select()
+        .eq('id', user.id)
+        .maybeSingle();
+    if (row != null) return AppUser.fromRow(row);
 
-      if (nameToSet != existing.fullName || emailToSet != existing.email || photoToSet != existing.photoUrl) {
-        final updated = existing.copyWith(
-          fullName: nameToSet,
-          email: emailToSet,
-          photoUrl: photoToSet,
-        );
-        await updateProfile(updated);
-        await updateAuthProfile(displayName: updated.fullName, photoUrl: updated.photoUrl);
-        return updated;
-      }
-      return existing;
-    }
-
-    final bootstrapped = AppUser(
-      uid: uid,
-      fullName: fallbackName?.trim() ?? '',
-      email: fallbackEmail.trim().toLowerCase(),
-      photoUrl: fallbackPhotoUrl,
+    final metadata = user.userMetadata ?? const <String, dynamic>{};
+    final fullName =
+        (metadata['full_name'] as String?)?.trim() ??
+        (metadata['name'] as String?)?.trim() ??
+        '';
+    final photoUrl =
+        metadata['avatar_url'] as String? ?? metadata['picture'] as String?;
+    final profile = AppUser(
+      uid: user.id,
+      fullName: fullName,
+      email: user.email ?? '',
+      photoUrl: photoUrl,
     );
-    await _users
-        .doc(uid)
-        .set(bootstrapped.toFirestore(), SetOptions(merge: true));
-    await updateAuthProfile(
-      displayName: bootstrapped.fullName.isNotEmpty ? bootstrapped.fullName : null,
-      photoUrl: bootstrapped.photoUrl,
-    );
-    return bootstrapped;
+    await _client.from('profiles').insert({
+      'id': profile.uid,
+      'full_name': profile.fullName,
+      'email': profile.email,
+      'photo_url': profile.photoUrl,
+      'nearby_alerts_enabled': profile.nearbyAlertsEnabled,
+      'notify_radius_km': profile.notifyRadiusKm,
+    });
+    final created = await _client
+        .from('profiles')
+        .select()
+        .eq('id', user.id)
+        .single();
+    return AppUser.fromRow(created);
   }
 
   Future<void> updateEmail(String newEmail) async {
-    final user = _auth.currentUser;
-    if (user == null) throw const AuthFailure('unknown');
+    if (_client.auth.currentUser == null) throw const AuthFailure('unknown');
     try {
-      await user.verifyBeforeUpdateEmail(newEmail.trim().toLowerCase());
-      await _users.doc(user.uid).update({'email': newEmail.trim().toLowerCase()});
-    } on FirebaseAuthException catch (e) {
-      throw AuthFailure(e.code);
+      await _client.auth.updateUser(
+        UserAttributes(email: newEmail.trim().toLowerCase()),
+        emailRedirectTo: SupabaseConfig.authRedirectUrl,
+      );
+    } on AuthException catch (error) {
+      throw _mapAuthError(error);
     }
   }
 
@@ -364,30 +338,100 @@ class AuthRepository {
     required String currentPassword,
     required String newPassword,
   }) async {
-    final user = _auth.currentUser;
+    final user = _client.auth.currentUser;
     if (user == null || user.email == null) throw const AuthFailure('unknown');
     try {
-      final cred = EmailAuthProvider.credential(email: user.email!, password: currentPassword);
-      await user.reauthenticateWithCredential(cred);
-      await user.updatePassword(newPassword);
-    } on FirebaseAuthException catch (e) {
-      throw AuthFailure(e.code);
+      await _client.auth.signInWithPassword(
+        email: user.email!,
+        password: currentPassword,
+      );
+      await _client.auth.updateUser(UserAttributes(password: newPassword));
+    } on AuthException catch (error) {
+      throw _mapAuthError(error);
+    }
+  }
+
+  Future<void> completePasswordRecovery(String newPassword) async {
+    if (_client.auth.currentUser == null) throw const AuthFailure('unknown');
+    try {
+      await _client.auth.updateUser(UserAttributes(password: newPassword));
+    } on AuthException catch (error) {
+      throw _mapAuthError(error);
     }
   }
 
   Future<void> deleteAccount({String? password}) async {
-    final user = _auth.currentUser;
+    final user = _client.auth.currentUser;
     if (user == null) throw const AuthFailure('unknown');
     try {
       if (password != null && password.isNotEmpty && user.email != null) {
-        final cred = EmailAuthProvider.credential(email: user.email!, password: password);
-        await user.reauthenticateWithCredential(cred);
+        await _client.auth.signInWithPassword(
+          email: user.email!,
+          password: password,
+        );
       }
-      final uid = user.uid;
-      await _users.doc(uid).delete();
-      await user.delete();
-    } on FirebaseAuthException catch (e) {
-      throw AuthFailure(e.code);
+      final response = await _client.functions.invoke('delete-account');
+      if (response.status < 200 || response.status >= 300) {
+        throw const AuthFailure('unknown');
+      }
+      await _client.auth.signOut();
+    } on AuthException catch (error) {
+      throw _mapAuthError(error);
     }
+  }
+
+  AuthFailure _mapAuthError(AuthException error) {
+    final code = error.code ?? '';
+    debugPrint('Supabase auth failed: code=$code, status=${error.statusCode}');
+    switch (code) {
+      case 'invalid_credentials':
+      case 'invalid_grant':
+        return const AuthFailure('invalid-credential');
+      case 'email_exists':
+        return const AuthFailure('email-already-in-use');
+      case 'weak_password':
+        return const AuthFailure('weak-password');
+      case 'email_not_confirmed':
+        return const AuthFailure('email-not-verified');
+      case 'user_banned':
+        return const AuthFailure('user-disabled');
+      case 'over_email_send_rate_limit':
+      case 'over_request_rate_limit':
+        return const AuthFailure('too-many-requests');
+      case 'provider_already_linked':
+        return const AuthFailure('provider-already-linked');
+      case 'identity_already_exists':
+        return const AuthFailure('credential-already-in-use');
+      default:
+        if (error.statusCode == '0') {
+          return const AuthFailure('network-request-failed');
+        }
+        return const AuthFailure('unknown');
+    }
+  }
+
+  AuthFailure _mapGoogleAuthError(AuthException error) {
+    final code = error.code ?? '';
+    final mappedError = _mapAuthError(error);
+    if (code == 'provider_disabled') {
+      return const AuthFailure('google-provider-disabled');
+    }
+    if (code == 'invalid_credentials' ||
+        code == 'invalid_grant' ||
+        error.statusCode == '400') {
+      return const AuthFailure('google-token-invalid');
+    }
+    return mappedError;
+  }
+
+  AuthFailure _mapGoogleSignInError(GoogleSignInException error) {
+    debugPrint('Google sign-in failed: ${error.code}');
+    if (error.code == GoogleSignInExceptionCode.canceled) {
+      return const AuthFailure('cancelled');
+    }
+    if (error.code == GoogleSignInExceptionCode.clientConfigurationError) {
+      return const AuthFailure('google-configuration');
+    }
+    return const AuthFailure('unknown');
   }
 }

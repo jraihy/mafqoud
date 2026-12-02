@@ -6,6 +6,7 @@ import 'package:mafqud/core/theme/app_color_tokens.dart';
 import 'package:mafqud/core/theme/app_dimens.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
+import 'package:mafqud/features/auth/presentation/pages/email_verification_pending_page.dart';
 import 'package:mafqud/features/auth/presentation/pages/profile_setup_page.dart';
 import 'package:mafqud/features/settings/presentation/pages/privacy_policy_page.dart';
 import 'package:mafqud/shared/widgets/animated_blob_backdrop.dart';
@@ -128,6 +129,16 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(failure.message(isAr))));
+      return;
+    }
+
+    if (!ref.read(authRepositoryProvider).hasActiveSession) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) =>
+              EmailVerificationPendingPage(email: _emailController.text.trim()),
+        ),
+      );
       return;
     }
 

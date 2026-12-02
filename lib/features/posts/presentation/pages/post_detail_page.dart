@@ -45,7 +45,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
   }
 
   Future<void> _addComment(bool isAr) async {
-    final myUid = ref.read(firebaseUserStreamProvider).value?.uid;
+    final myUid = ref.read(supabaseUserStreamProvider).value?.id;
     if (myUid == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -339,7 +339,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
 
   void _showReportSheet(bool isAr, ReportPost post) {
     HapticFeedback.mediumImpact();
-    final myUid = ref.read(firebaseUserStreamProvider).value?.uid;
+    final myUid = ref.read(supabaseUserStreamProvider).value?.id;
     if (myUid == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -575,7 +575,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                       onTap: () async {
                         Navigator.pop(ctx);
                         final myUid =
-                            ref.read(firebaseUserStreamProvider).value?.uid ??
+                            ref.read(supabaseUserStreamProvider).value?.id ??
                             '';
                         await ref
                             .read(moderationRepositoryProvider)
@@ -651,7 +651,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     AppColorTokens t,
     ReportPost post,
   ) {
-    final myUid = ref.watch(firebaseUserStreamProvider).value?.uid;
+    final myUid = ref.watch(supabaseUserStreamProvider).value?.id;
     final isOwner = myUid != null && myUid == post.ownerUid;
     final liked = post.likedByUser(myUid);
     final accent = post.accent(t);
@@ -1548,7 +1548,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                                   match.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.cairo(
+                                  style: GoogleFonts.notoNaskhArabic(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
                                     color: t.textPrimary,

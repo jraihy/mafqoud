@@ -52,7 +52,7 @@ class ProfileMyReportsSection extends ConsumerWidget {
                 isAr
                     ? 'جميع بلاغاتي (${posts.length})'
                     : 'All My Reports (${posts.length})',
-                style: GoogleFonts.cairo(
+                style: GoogleFonts.notoNaskhArabic(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                   color: t.textPrimary,
@@ -120,7 +120,7 @@ class ProfileSavedReportsSection extends ConsumerWidget {
                 isAr
                     ? 'المحفوظات (${ids.length})'
                     : 'Saved Reports (${ids.length})',
-                style: GoogleFonts.cairo(
+                style: GoogleFonts.notoNaskhArabic(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                   color: t.textPrimary,
@@ -173,7 +173,7 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             title,
-            style: GoogleFonts.cairo(
+            style: GoogleFonts.notoNaskhArabic(
               fontSize: 16,
               fontWeight: FontWeight.w800,
               color: theme.colorScheme.onSurface,

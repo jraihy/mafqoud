@@ -47,7 +47,7 @@ class HomeSearchAndFilters extends StatelessWidget {
                 child: TextField(
                   controller: searchController,
                   onChanged: onSearchChanged,
-                  style: GoogleFonts.cairo(
+                  style: GoogleFonts.notoNaskhArabic(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
                     color: t.textPrimary,
@@ -56,7 +56,7 @@ class HomeSearchAndFilters extends StatelessWidget {
                     hintText: isAr
                         ? 'ابحث بالاسم، الوصف، أو المكان...'
                         : 'Search by title, description or place...',
-                    hintStyle: GoogleFonts.cairo(
+                    hintStyle: GoogleFonts.notoNaskhArabic(
                       fontSize: 12.5,
                       color: t.textMuted.withValues(alpha: 0.8),
                     ),

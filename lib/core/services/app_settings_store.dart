@@ -28,7 +28,7 @@ class AppSettingsStore extends ChangeNotifier {
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
-    notificationsEnabled = prefs.getBool(_kNotifications) ?? false;
+    notificationsEnabled = prefs.getBool(_kNotifications) ?? true;
     soundVibrationEnabled = prefs.getBool(_kSoundVibration) ?? true;
     emailDigestEnabled = prefs.getBool(_kEmailDigest) ?? false;
     locationEnabled = prefs.getBool(_kLocation) ?? false;

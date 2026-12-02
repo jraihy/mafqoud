@@ -87,7 +87,7 @@ class CompactPostCard extends StatelessWidget {
                       ),
                       child: Text(
                         post.status.label(isAr),
-                        style: GoogleFonts.cairo(
+                        style: GoogleFonts.notoNaskhArabic(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
                           color: t.textOnBrand,
@@ -111,7 +111,7 @@ class CompactPostCard extends StatelessWidget {
                       post.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.cairo(
+                      style: GoogleFonts.notoNaskhArabic(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
                         color: t.textPrimary,
@@ -133,7 +133,7 @@ class CompactPostCard extends StatelessWidget {
                                 : (isAr ? 'الموقع غير محدد' : 'Unknown'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.cairo(
+                            style: GoogleFonts.notoNaskhArabic(
                               fontSize: 10.5,
                               color: t.textMuted,
                               fontWeight: FontWeight.w600,

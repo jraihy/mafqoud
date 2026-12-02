@@ -2,18 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mafqud/core/theme/app_color_tokens.dart';
 
-/// Shown instead of crashing when `Firebase.initializeApp()` fails —
-/// almost always because `lib/firebase_options.dart` still has the
-/// default configuration values and `flutterfire configure` hasn't been run yet.
-class FirebaseSetupRequiredPage extends StatelessWidget {
-  const FirebaseSetupRequiredPage({required this.error, super.key});
-
-  final Object error;
+/// Shown when the Supabase project URL or publishable key is not configured.
+class SupabaseSetupRequiredPage extends StatelessWidget {
+  const SupabaseSetupRequiredPage({super.key});
 
   static const _steps = [
-    'npm install -g firebase-tools && firebase login',
-    'dart pub global activate flutterfire_cli',
-    'flutterfire configure   (run from the project root)',
+    'Create a Supabase project and run its initial SQL migration.',
+    'Set SUPABASE_URL and SUPABASE_ANON_KEY using --dart-define.',
+    'Enable the required Auth providers and the mafqud-media storage bucket.',
   ];
 
   @override
@@ -40,7 +36,7 @@ class FirebaseSetupRequiredPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   Text(
-                    'Firebase isn\'t configured yet',
+                    'Supabase isn\'t configured yet',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: t.textPrimary,
@@ -50,8 +46,8 @@ class FirebaseSetupRequiredPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'lib/firebase_options.dart still has placeholder values. '
-                    'Run the FlutterFire CLI once to connect this app to your own Firebase project:',
+                    'Provide the Supabase project URL and publishable anon key at build time. '
+                    'Never put a service-role key in the app:',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: t.textMuted,
@@ -98,23 +94,6 @@ class FirebaseSetupRequiredPage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  ExpansionTile(
-                    collapsedIconColor: t.textMuted,
-                    iconColor: t.textMuted,
-                    title: Text(
-                      'Technical error details',
-                      style: TextStyle(color: t.textMuted, fontSize: 12.5),
-                    ),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          '$error',
-                          style: TextStyle(color: t.textMuted, fontSize: 11.5),
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),

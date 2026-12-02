@@ -33,7 +33,7 @@ class PostCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isAr = ref.watch(isArabicProvider);
     final t = context.tokens;
-    final myUid = ref.watch(firebaseUserStreamProvider).value?.uid;
+    final myUid = ref.watch(supabaseUserStreamProvider).value?.id;
     final liked = post.likedByUser(myUid);
     final savedIds = ref.watch(savedPostIdsProvider).value ?? const <String>[];
     final isSaved = savedIds.contains(post.id);
@@ -42,35 +42,44 @@ class PostCard extends ConsumerWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _openDetail(context),
-      child: Container(
-          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-          decoration: BoxDecoration(
-            color: t.surfaceCard,
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            border: Border.all(color: t.borderSubtle, width: 1.2),
-            boxShadow: [
-              BoxShadow(
-                color: t.shadow.withValues(alpha: 0.04),
-                blurRadius: 14,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildImageBanner(context, t, accent, isAr),
-                _buildContent(context, t, isAr),
-                _buildActionBar(context, ref, t, accent, liked, isSaved, isAr),
-              ],
-            ),
-          ),
-        )
-        .animate()
-        .fadeIn(duration: 250.ms)
-        .slideY(begin: 0.03, end: 0, curve: Curves.easeOut),
+      child:
+          Container(
+                margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: t.surfaceCard,
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                  border: Border.all(color: t.borderSubtle, width: 1.2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: t.shadow.withValues(alpha: 0.04),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildContent(context, t, isAr, accent),
+                      _buildImageBanner(context, t, accent, isAr),
+                      _buildActionBar(
+                        context,
+                        ref,
+                        t,
+                        accent,
+                        liked,
+                        isSaved,
+                        isAr,
+                      ),
+                    ],
+                  ),
+                ),
+              )
+              .animate()
+              .fadeIn(duration: 250.ms)
+              .slideY(begin: 0.03, end: 0, curve: Curves.easeOut),
     );
   }
 
@@ -88,19 +97,10 @@ class PostCard extends ConsumerWidget {
           child: SizedBox(
             height: hasImage ? 220 : 105,
             width: double.infinity,
-            child: _buildImage(t, accent),
-          ),
-        ),
-        PositionedDirectional(
-          top: 10,
-          end: 10,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _pill(post.status.label(isAr), accent, t.textOnBrand),
-              const SizedBox(width: 6),
-              _pill(post.category.label(isAr), t.scrim, t.textOnBrand),
-            ],
+            child: ColoredBox(
+              color: t.surfaceElevated,
+              child: _buildImage(t, accent),
+            ),
           ),
         ),
         if (post.imageUrls.length > 1)
@@ -117,11 +117,7 @@ class PostCard extends ConsumerWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    CupertinoIcons.photo,
-                    size: 12,
-                    color: t.textOnBrand,
-                  ),
+                  Icon(CupertinoIcons.photo, size: 12, color: t.textOnBrand),
                   const SizedBox(width: 4),
                   Text(
                     context.l10n.photoCount(post.imageUrls.length),
@@ -133,16 +129,6 @@ class PostCard extends ConsumerWidget {
                   ),
                 ],
               ),
-            ),
-          ),
-        if (post.resolution != PostResolution.open)
-          PositionedDirectional(
-            bottom: 10,
-            end: 10,
-            child: _pill(
-              post.resolution.label(isAr),
-              post.resolution == PostResolution.resolved ? t.success : t.scrim,
-              t.textOnBrand,
             ),
           ),
       ],
@@ -207,7 +193,7 @@ class PostCard extends ConsumerWidget {
     if (post.imageUrl.isEmpty) return fallback();
     return Image.network(
       post.imageUrl,
-      fit: BoxFit.cover,
+      fit: BoxFit.contain,
       width: double.infinity,
       height: double.infinity,
       cacheWidth: 800,
@@ -260,9 +246,7 @@ class PostCard extends ConsumerWidget {
             child: Row(
               children: [
                 Icon(
-                      liked
-                          ? CupertinoIcons.heart_fill
-                          : CupertinoIcons.heart,
+                      liked ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
                       size: 17,
                       color: liked ? t.statusUrgent : t.textMuted,
                     )
@@ -353,11 +337,7 @@ class PostCard extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 3),
-                    Icon(
-                      CupertinoIcons.flag,
-                      size: 14,
-                      color: t.statusUrgent,
-                    ),
+                    Icon(CupertinoIcons.flag, size: 14, color: t.statusUrgent),
                   ],
                 ),
               ),
@@ -398,45 +378,71 @@ class PostCard extends ConsumerWidget {
     );
   }
 
-  Widget _buildContent(BuildContext context, AppColorTokens t, bool isAr) {
+  Widget _buildContent(
+    BuildContext context,
+    AppColorTokens t,
+    bool isAr,
+    Color accent,
+  ) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 12, AppSpacing.lg, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _pill(post.status.label(isAr), accent, t.textOnBrand),
+              _pill(post.category.label(isAr), t.scrim, t.textOnBrand),
+              if (post.resolution != PostResolution.open)
+                _pill(
+                  post.resolution.label(isAr),
+                  post.resolution == PostResolution.resolved
+                      ? t.success
+                      : t.scrim,
+                  t.textOnBrand,
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
           if (post.reporterName.isNotEmpty) ...[
-            Row(
-              children: [
-                Icon(
-                  Icons.person_outline_rounded,
-                  size: 14,
-                  color: t.brandPrimary,
-                ),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    post.reporterName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.tajawal(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: t.textSecondary,
-                    ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.person_outline_rounded,
+                    size: 14,
+                    color: t.brandPrimary,
                   ),
-                ),
-                if (post.isAuthorVerified) ...[
                   const SizedBox(width: 4),
-                  Tooltip(
-                    message: isAr ? 'حساب موثق' : 'Verified account',
-                    child: Icon(
-                      Icons.verified_rounded,
-                      size: 14,
-                      color: t.brandPrimary,
+                  Flexible(
+                    child: Text(
+                      post.reporterName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.start,
+                      style: GoogleFonts.tajawal(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: t.textSecondary,
+                      ),
                     ),
                   ),
+                  if (post.isAuthorVerified) ...[
+                    const SizedBox(width: 4),
+                    Tooltip(
+                      message: isAr ? 'حساب موثق' : 'Verified account',
+                      child: Icon(
+                        Icons.verified_rounded,
+                        size: 14,
+                        color: t.brandPrimary,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
             const SizedBox(height: 5),
           ],
@@ -510,13 +516,9 @@ class PostCard extends ConsumerWidget {
     );
   }
 
-  void _showReportReason(
-    BuildContext context,
-    WidgetRef ref,
-    bool isAr,
-  ) {
+  void _showReportReason(BuildContext context, WidgetRef ref, bool isAr) {
     HapticFeedback.mediumImpact();
-    final myUid = ref.read(firebaseUserStreamProvider).value?.uid;
+    final myUid = ref.read(supabaseUserStreamProvider).value?.id;
     if (myUid == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

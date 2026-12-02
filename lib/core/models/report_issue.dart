@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 enum ReportTargetType {
   post,
   user;
@@ -32,30 +30,29 @@ class ReportIssue {
   final String status;
   final DateTime createdAt;
 
-  factory ReportIssue.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data() ?? const {};
-    final timestamp = data['createdAt'];
+  factory ReportIssue.fromRow(Map<String, dynamic> data) {
     return ReportIssue(
-      id: doc.id,
-      reporterUid: (data['reporterUid'] as String?) ?? '',
-      targetType: ReportTargetType.fromStorage(data['targetType'] as String?),
-      targetId: (data['targetId'] as String?) ?? '',
+      id: data['id'] as String,
+      reporterUid: (data['reporter_uid'] as String?) ?? '',
+      targetType: ReportTargetType.fromStorage(data['target_type'] as String?),
+      targetId: (data['target_id'] as String?) ?? '',
       reason: (data['reason'] as String?) ?? '',
       details: (data['details'] as String?) ?? '',
       status: (data['status'] as String?) ?? 'pending',
-      createdAt: timestamp is Timestamp ? timestamp.toDate() : DateTime.now(),
+      createdAt: data['created_at'] == null
+          ? DateTime.now()
+          : DateTime.parse(data['created_at'] as String),
     );
   }
 
-  Map<String, dynamic> toFirestore() {
+  Map<String, dynamic> toRow() {
     return {
-      'reporterUid': reporterUid,
-      'targetType': targetType.storageValue,
-      'targetId': targetId,
+      'reporter_uid': reporterUid,
+      'target_type': targetType.storageValue,
+      'target_id': targetId,
       'reason': reason,
       'details': details,
       'status': status,
-      'createdAt': Timestamp.fromDate(createdAt),
     };
   }
 }

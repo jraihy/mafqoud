@@ -84,7 +84,7 @@ class _StatCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             value,
-            style: GoogleFonts.cairo(
+            style: GoogleFonts.notoNaskhArabic(
               fontSize: 20,
               fontWeight: FontWeight.w900,
               color: color,
@@ -92,7 +92,7 @@ class _StatCard extends StatelessWidget {
           ),
           Text(
             label,
-            style: GoogleFonts.cairo(
+            style: GoogleFonts.notoNaskhArabic(
               fontSize: 11,
               color: color.withValues(alpha: 0.85),
               fontWeight: FontWeight.w700,

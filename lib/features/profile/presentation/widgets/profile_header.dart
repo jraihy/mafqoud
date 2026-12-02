@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:mafqud/core/theme/app_color_tokens.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
-import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/profile/application/profile_providers.dart';
 
 class ProfileHeader extends ConsumerWidget {
@@ -57,7 +57,7 @@ class ProfileHeader extends ConsumerWidget {
                 ),
                 Text(
                   isAr ? 'تغيير صورة الملف الشخصي' : 'Change Profile Picture',
-                  style: GoogleFonts.cairo(
+                  style: GoogleFonts.notoNaskhArabic(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
                     color: theme.colorScheme.onSurface,
@@ -107,157 +107,36 @@ class ProfileHeader extends ConsumerWidget {
     );
   }
 
-  void _openEditProfile(
-    BuildContext context,
-    WidgetRef ref,
-    String currentPhone,
-  ) {
-    final nameController = TextEditingController(text: name);
-    final phoneController = TextEditingController(text: currentPhone);
-    final theme = Theme.of(context);
-    final t = context.tokens;
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: theme.cardTheme.color ?? theme.colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (sheetContext, setInnerState) {
-            final isSubmitting = ref
-                .watch(updateProfileControllerProvider)
-                .isLoading;
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
-                left: 20,
-                right: 20,
-                top: 20,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    isAr ? 'تعديل البيانات الشخصية' : 'Edit Profile Details',
-                    style: GoogleFonts.cairo(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  TextField(
-                    controller: nameController,
-                    style: GoogleFonts.cairo(fontSize: 14),
-                    decoration: InputDecoration(
-                      labelText: isAr ? 'الاسم الكامل' : 'Full Name',
-                      prefixIcon: const Icon(Icons.person_outline),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: phoneController,
-                    keyboardType: TextInputType.phone,
-                    style: GoogleFonts.cairo(fontSize: 14),
-                    decoration: InputDecoration(
-                      labelText: isAr ? 'رقم الهاتف' : 'Phone Number',
-                      prefixIcon: const Icon(Icons.phone_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  ElevatedButton(
-                    onPressed: isSubmitting
-                        ? null
-                        : () async {
-                            HapticFeedback.mediumImpact();
-                            final success = await ref
-                                .read(updateProfileControllerProvider.notifier)
-                                .submit(
-                                  fullName: nameController.text,
-                                  phone: phoneController.text,
-                                );
-                            if (sheetContext.mounted) {
-                              Navigator.of(sheetContext).pop();
-                            }
-                            if (context.mounted) {
-                              onShowSnack(
-                                success
-                                    ? (isAr ? 'تم حفظ التعديلات.' : 'Changes saved.')
-                                    : (isAr ? 'تعذر الحفظ.' : 'Couldn\'t save changes.'),
-                                color: success
-                                    ? context.tokens.success
-                                    : context.tokens.danger,
-                              );
-                            }
-                          },
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    child: isSubmitting
-                        ? SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.2,
-                              color: t.brandOnPrimary,
-                            ),
-                          )
-                        : Text(
-                            isAr ? 'حفظ التعديلات' : 'Save Changes',
-                            style: GoogleFonts.cairo(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15,
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
+  Widget _avatarPlaceholder(AppColorTokens tokens) => ColoredBox(
+    color: tokens.surfaceCard,
+    child: Icon(Icons.person_rounded, color: tokens.brandPrimary, size: 52),
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
-    final displayName =
-        name.isNotEmpty ? name : (isAr ? 'مستخدم جديد' : 'New User');
+    final displayName = name.isNotEmpty
+        ? name
+        : (isAr ? 'مستخدم جديد' : 'New User');
+    final theme = Theme.of(context);
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: t.brandGradient,
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: t.brandPrimary.withValues(alpha: 0.3),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Row(
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Stack(
             children: [
               Container(
-                width: 100,
-                height: 100,
+                width: 116,
+                height: 116,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
+                  borderRadius: BorderRadius.circular(22),
                   gradient: t.brandGradient,
                   boxShadow: [
                     BoxShadow(
-                      color: t.brandPrimary.withValues(alpha: 0.35),
+                      color: t.brandPrimary.withValues(alpha: 0.22),
                       blurRadius: 16,
                       offset: const Offset(0, 6),
                     ),
@@ -265,24 +144,18 @@ class ProfileHeader extends ConsumerWidget {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(3.5),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: t.surfaceCard,
-                      shape: BoxShape.circle,
-                      image: (photoUrl != null && photoUrl!.isNotEmpty)
-                          ? DecorationImage(
-                              image: NetworkImage(photoUrl!),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: SizedBox.expand(
+                      child: photoUrl != null && photoUrl!.isNotEmpty
+                          ? Image.network(
+                              photoUrl!,
                               fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  _avatarPlaceholder(t),
                             )
-                          : null,
+                          : _avatarPlaceholder(t),
                     ),
-                    child: (photoUrl == null || photoUrl!.isEmpty)
-                        ? Icon(
-                            Icons.person_rounded,
-                            color: t.brandPrimary,
-                            size: 52,
-                          )
-                        : null,
                   ),
                 ),
               ),
@@ -327,88 +200,49 @@ class ProfileHeader extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 10),
+          Text(
+            displayName,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.notoNaskhArabic(
+              fontSize: 21,
+              fontWeight: FontWeight.w900,
+              color: theme.colorScheme.onSurface,
+              height: 1.2,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: t.brandPrimary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        displayName,
-                        style: GoogleFonts.cairo(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w900,
-                          color: t.textOnBrand,
-                          height: 1.2,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    GestureDetector(
-                      onTap: () => _openEditProfile(
-                        context,
-                        ref,
-                        ref.read(currentUserProfileProvider).value?.phone ?? '',
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: t.brandOnPrimary.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(
-                          Icons.edit_rounded,
-                          color: t.brandOnPrimary,
-                          size: 16,
-                        ),
-                      ),
-                    ),
-                  ],
+                Icon(
+                  isSuperAdmin
+                      ? Icons.shield_rounded
+                      : (isVerified
+                            ? Icons.verified_rounded
+                            : Icons.person_outline_rounded),
+                  size: 14,
+                  color: t.brandPrimary,
                 ),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: t.brandOnPrimary.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        isSuperAdmin
-                            ? Icons.shield_rounded
-                            : (isVerified
-                                  ? Icons.verified_rounded
-                                  : Icons.person_outline_rounded),
-                        size: 14,
-                        color: t.brandOnPrimary,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        isSuperAdmin
-                            ? (isAr
-                                  ? 'المشرف العام (Super Admin)'
-                                  : 'Super Admin')
-                            : (isVerified
-                                  ? (isAr ? 'حساب موثق' : 'Verified Member')
-                                  : (isAr
-                                        ? 'عضو المجتمع'
-                                        : 'Community member')),
-                        style: GoogleFonts.cairo(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: t.brandOnPrimary,
-                        ),
-                      ),
-                    ],
+                const SizedBox(width: 6),
+                Text(
+                  isSuperAdmin
+                      ? (isAr ? 'المشرف العام' : 'Super Admin')
+                      : (isVerified
+                            ? (isAr ? 'حساب موثق' : 'Verified Member')
+                            : (isAr ? 'عضو المجتمع' : 'Community member')),
+                  style: GoogleFonts.notoNaskhArabic(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: t.brandPrimary,
                   ),
                 ),
               ],
@@ -444,7 +278,7 @@ class _ImageSourceTile extends StatelessWidget {
         leading: Icon(icon, color: t.brandPrimary),
         title: Text(
           title,
-          style: GoogleFonts.cairo(
+          style: GoogleFonts.notoNaskhArabic(
             fontWeight: FontWeight.w700,
             color: t.textPrimary,
           ),

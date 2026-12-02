@@ -1,12 +1,8 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
-/// Lives at `communities/{communityId}/members/{uid}`.
+/// A denormalized snapshot of a member's identity within a community.
 ///
 /// Deliberately a *copy* of the joining user's name/photo at join time,
-/// not a live join against `users/{uid}` — because Phase 1's
-/// `firestore.rules` only lets a user read their own `users/{uid}` doc.
-/// Denormalizing here means the member list / admin picker can show
-/// names without needing broader read access to everyone's profiles.
+/// not a live join against `profiles`, so members can be listed without
+/// exposing account details.
 class CommunityMember {
   const CommunityMember({
     required this.uid,
@@ -20,25 +16,25 @@ class CommunityMember {
   final DateTime joinedAt;
   final String? photoUrl;
 
-  factory CommunityMember.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data() ?? const {};
-    final timestamp = data['joinedAt'];
+  factory CommunityMember.fromRow(Map<String, dynamic> data) {
     return CommunityMember(
-      uid: doc.id,
-      displayName: (data['displayName'] as String?)?.trim().isNotEmpty == true
-          ? (data['displayName'] as String).trim()
+      uid: data['uid'] as String,
+      displayName: (data['display_name'] as String?)?.trim().isNotEmpty == true
+          ? (data['display_name'] as String).trim()
           : 'Member',
-      joinedAt: timestamp is Timestamp ? timestamp.toDate() : DateTime.now(),
-      photoUrl: data['photoUrl'] as String?,
+      joinedAt: data['joined_at'] == null
+          ? DateTime.now()
+          : DateTime.parse(data['joined_at'] as String),
+      photoUrl: data['photo_url'] as String?,
     );
   }
 
-  Map<String, dynamic> toFirestore() {
+  Map<String, dynamic> toRow(String communityId) {
     return {
-      'uid': uid, // duplicated as a field (not just the doc id) so collectionGroup queries can filter on it
-      'displayName': displayName,
-      'joinedAt': Timestamp.fromDate(joinedAt),
-      if (photoUrl != null) 'photoUrl': photoUrl,
+      'community_id': communityId,
+      'uid': uid,
+      'display_name': displayName,
+      if (photoUrl != null) 'photo_url': photoUrl,
     };
   }
 }

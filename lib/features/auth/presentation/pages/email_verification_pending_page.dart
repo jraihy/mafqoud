@@ -11,7 +11,9 @@ import 'package:mafqud/shared/widgets/animated_blob_backdrop.dart';
 import 'package:mafqud/shared/widgets/app_button.dart';
 
 class EmailVerificationPendingPage extends ConsumerStatefulWidget {
-  const EmailVerificationPendingPage({super.key});
+  const EmailVerificationPendingPage({this.email, super.key});
+
+  final String? email;
 
   @override
   ConsumerState<EmailVerificationPendingPage> createState() =>
@@ -49,7 +51,7 @@ class _EmailVerificationPendingPageState
     HapticFeedback.mediumImpact();
     final success = await ref
         .read(emailVerificationControllerProvider.notifier)
-        .resend();
+        .resend(email: widget.email);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -152,9 +154,11 @@ class _EmailVerificationPendingPageState
   Widget build(BuildContext context) {
     final isAr = ref.watch(isArabicProvider);
     final t = context.tokens;
-    final email = AuthSession.instance.currentUid != null
-        ? (ref.watch(currentUserProfileProvider).value?.email ?? '')
-        : '';
+    final email =
+        widget.email ??
+        (AuthSession.instance.currentUid != null
+            ? (ref.watch(currentUserProfileProvider).value?.email ?? '')
+            : '');
 
     return Directionality(
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
@@ -220,11 +224,12 @@ class _EmailVerificationPendingPageState
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        TextButton.icon(
-                          onPressed: () => _editEmail(isAr),
-                          icon: const Icon(Icons.edit_outlined, size: 16),
-                          label: Text(isAr ? 'تعديل البريد' : 'Edit email'),
-                        ),
+                        if (AuthSession.instance.currentUid != null)
+                          TextButton.icon(
+                            onPressed: () => _editEmail(isAr),
+                            icon: const Icon(Icons.edit_outlined, size: 16),
+                            label: Text(isAr ? 'تعديل البريد' : 'Edit email'),
+                          ),
                         const SizedBox(width: 8),
                         TextButton(
                           onPressed: _resendCooldown > 0

@@ -7,39 +7,54 @@ import 'package:mafqud/features/communities/data/community_storage_repository.da
 import 'package:mafqud/features/communities/domain/community.dart';
 import 'package:mafqud/features/communities/domain/community_member.dart';
 
-final communitiesRepositoryProvider = Provider<CommunitiesRepository>((ref) => CommunitiesRepository());
-final communityStorageRepositoryProvider = Provider<CommunityStorageRepository>((ref) => CommunityStorageRepository());
+final communitiesRepositoryProvider = Provider<CommunitiesRepository>(
+  (ref) => CommunitiesRepository(),
+);
+final communityStorageRepositoryProvider = Provider<CommunityStorageRepository>(
+  (ref) => CommunityStorageRepository(),
+);
 
 final allCommunitiesStreamProvider = StreamProvider<List<Community>>((ref) {
   return ref.watch(communitiesRepositoryProvider).watchAll();
 });
 
-final communityByIdProvider = StreamProvider.autoDispose.family<Community?, String>((ref, id) {
-  return ref.watch(communitiesRepositoryProvider).watchById(id);
-});
+final communityByIdProvider = StreamProvider.autoDispose
+    .family<Community?, String>((ref, id) {
+      return ref.watch(communitiesRepositoryProvider).watchById(id);
+    });
 
-final communityMembersProvider = StreamProvider.autoDispose.family<List<CommunityMember>, String>((ref, communityId) {
-  return ref.watch(communitiesRepositoryProvider).watchMembers(communityId);
-});
+final communityMembersProvider = StreamProvider.autoDispose
+    .family<List<CommunityMember>, String>((ref, communityId) {
+      return ref.watch(communitiesRepositoryProvider).watchMembers(communityId);
+    });
 
 /// Ids of every community the signed-in user has joined — an empty,
 /// static stream (not an error) when signed out, so the UI can just
 /// treat "not joined" uniformly instead of special-casing auth state.
 final joinedCommunityIdsProvider = StreamProvider<Set<String>>((ref) {
-  final uid = ref.watch(firebaseUserStreamProvider).value?.uid;
+  final uid = ref.watch(supabaseUserStreamProvider).value?.id;
   if (uid == null) return Stream.value(<String>{});
-  return ref.watch(communitiesRepositoryProvider).watchJoinedCommunityIds(uid).handleError((_) => <String>{});
+  return ref.watch(communitiesRepositoryProvider).watchJoinedCommunityIds(uid);
 });
 
 class CreateCommunityController extends AsyncNotifier<void> {
   @override
   Future<void> build() async {}
 
-  Future<bool> submit({required String name, required String description, File? coverImage}) async {
-    final firebaseUser = ref.read(firebaseUserStreamProvider).value;
+  Future<bool> submit({
+    required String name,
+    required String description,
+    File? coverImage,
+  }) async {
+    final authUser = ref.read(supabaseUserStreamProvider).value;
     final cleanName = name.trim();
     final cleanDescription = description.trim();
-    if (firebaseUser == null || cleanName.isEmpty || cleanName.length > 80 || cleanDescription.length > 1000) return false;
+    if (authUser == null ||
+        cleanName.isEmpty ||
+        cleanName.length > 80 ||
+        cleanDescription.length > 1000) {
+      return false;
+    }
 
     state = const AsyncLoading();
     final result = await AsyncValue.guard(() async {
@@ -48,19 +63,17 @@ class CreateCommunityController extends AsyncNotifier<void> {
 
       String? imageUrl;
       try {
-        if (coverImage != null) {
-          imageUrl = await ref.read(communityStorageRepositoryProvider).uploadCoverImage(communityId: id, file: coverImage);
-        }
-
-        final displayName = firebaseUser.displayName?.trim().isNotEmpty == true ? firebaseUser.displayName!.trim() : 'You';
+        final displayName = authUser.fullName.trim().isNotEmpty
+            ? authUser.fullName.trim()
+            : 'You';
 
         await repo.create(
           Community(
             id: id,
             name: cleanName,
             description: cleanDescription,
-            creatorUid: firebaseUser.uid,
-            adminUids: [firebaseUser.uid],
+            creatorUid: authUser.id,
+            adminUids: [authUser.id],
             memberCount: 0,
             createdAt: DateTime.now(),
             imageUrl: imageUrl,
@@ -68,15 +81,22 @@ class CreateCommunityController extends AsyncNotifier<void> {
           ),
         );
 
+        if (coverImage != null) {
+          imageUrl = await ref
+              .read(communityStorageRepositoryProvider)
+              .uploadCoverImage(communityId: id, file: coverImage);
+          await repo.updateImage(id, imageUrl);
+        }
+
         // Creator joins through the exact same path as everyone else so
         // the member counter and membership document stay consistent.
         await repo.join(
           id,
           CommunityMember(
-            uid: firebaseUser.uid,
+            uid: authUser.id,
             displayName: displayName,
             joinedAt: DateTime.now(),
-            photoUrl: firebaseUser.photoURL,
+            photoUrl: authUser.photoUrl,
           ),
         );
       } catch (error, stackTrace) {
@@ -91,7 +111,11 @@ class CreateCommunityController extends AsyncNotifier<void> {
     return !result.hasError;
   }
 
-  Future<void> _deleteCommunityArtifacts(CommunitiesRepository repo, String id, String? imageUrl) async {
+  Future<void> _deleteCommunityArtifacts(
+    CommunitiesRepository repo,
+    String id,
+    String? imageUrl,
+  ) async {
     await repo.delete(id);
     if (imageUrl != null) {
       await ref.read(communityStorageRepositoryProvider).deleteByUrl(imageUrl);
@@ -99,43 +123,59 @@ class CreateCommunityController extends AsyncNotifier<void> {
   }
 }
 
-final createCommunityControllerProvider = AsyncNotifierProvider<CreateCommunityController, void>(CreateCommunityController.new);
+final createCommunityControllerProvider =
+    AsyncNotifierProvider<CreateCommunityController, void>(
+      CreateCommunityController.new,
+    );
 
 class CommunityRulesController extends AsyncNotifier<void> {
   @override
   Future<void> build() async {}
 
   Future<bool> updateRules(String communityId, List<String> rules) async {
-    final uid = ref.read(firebaseUserStreamProvider).value?.uid;
+    final uid = ref.read(supabaseUserStreamProvider).value?.id;
     if (uid == null) return false;
 
     // Security check: Verify user is creator or admin of THIS specific community
-    final community = await ref.read(communitiesRepositoryProvider).watchById(communityId).first;
+    final community = await ref
+        .read(communitiesRepositoryProvider)
+        .watchById(communityId)
+        .first;
     if (community == null || !community.isAdmin(uid)) return false;
 
     state = const AsyncLoading();
     final result = await AsyncValue.guard(() async {
-      await ref.read(communitiesRepositoryProvider).updateRules(communityId, rules);
+      await ref
+          .read(communitiesRepositoryProvider)
+          .updateRules(communityId, rules);
     });
     state = result.hasError ? result : const AsyncData(null);
     return !result.hasError;
   }
 }
 
-final communityRulesControllerProvider = AsyncNotifierProvider<CommunityRulesController, void>(CommunityRulesController.new);
+final communityRulesControllerProvider =
+    AsyncNotifierProvider<CommunityRulesController, void>(
+      CommunityRulesController.new,
+    );
 
 class DeleteCommunityController extends AsyncNotifier<void> {
   @override
   Future<void> build() async {}
 
-  Future<bool> deleteCommunity({required String communityId, String? imageUrl}) async {
+  Future<bool> deleteCommunity({
+    required String communityId,
+    String? imageUrl,
+  }) async {
     state = const AsyncLoading();
     final result = await AsyncValue.guard(() async {
       final repo = ref.read(communitiesRepositoryProvider);
       await repo.delete(communityId);
       if (imageUrl != null && imageUrl.isNotEmpty) {
         try {
-          await ref.read(communityStorageRepositoryProvider).deleteByUrl(imageUrl);
+          await ref
+              .read(communityStorageRepositoryProvider)
+              .deleteByUrl(imageUrl);
         } catch (_) {}
       }
     });
@@ -144,26 +184,39 @@ class DeleteCommunityController extends AsyncNotifier<void> {
   }
 }
 
-final deleteCommunityControllerProvider = AsyncNotifierProvider<DeleteCommunityController, void>(DeleteCommunityController.new);
+final deleteCommunityControllerProvider =
+    AsyncNotifierProvider<DeleteCommunityController, void>(
+      DeleteCommunityController.new,
+    );
 
 class JoinLeaveController extends AsyncNotifier<void> {
   @override
   Future<void> build() async {}
 
-  Future<void> toggle({required String communityId, required bool currentlyJoined}) async {
-    final firebaseUser = ref.read(firebaseUserStreamProvider).value;
-    if (firebaseUser == null) return;
+  Future<void> toggle({
+    required String communityId,
+    required bool currentlyJoined,
+  }) async {
+    final authUser = ref.read(supabaseUserStreamProvider).value;
+    if (authUser == null) return;
 
     state = const AsyncLoading();
     final result = await AsyncValue.guard(() async {
       final repo = ref.read(communitiesRepositoryProvider);
       if (currentlyJoined) {
-        await repo.leave(communityId, firebaseUser.uid);
+        await repo.leave(communityId, authUser.id);
       } else {
-        final displayName = firebaseUser.displayName?.trim().isNotEmpty == true ? firebaseUser.displayName!.trim() : 'Member';
+        final displayName = authUser.fullName.trim().isNotEmpty
+            ? authUser.fullName.trim()
+            : 'Member';
         await repo.join(
           communityId,
-          CommunityMember(uid: firebaseUser.uid, displayName: displayName, joinedAt: DateTime.now(), photoUrl: firebaseUser.photoURL),
+          CommunityMember(
+            uid: authUser.id,
+            displayName: displayName,
+            joinedAt: DateTime.now(),
+            photoUrl: authUser.photoUrl,
+          ),
         );
       }
     });
@@ -171,37 +224,51 @@ class JoinLeaveController extends AsyncNotifier<void> {
   }
 }
 
-final joinLeaveControllerProvider = AsyncNotifierProvider<JoinLeaveController, void>(JoinLeaveController.new);
+final joinLeaveControllerProvider =
+    AsyncNotifierProvider<JoinLeaveController, void>(JoinLeaveController.new);
 
 class AdminController extends AsyncNotifier<void> {
   @override
   Future<void> build() async {}
 
   Future<bool> promote(String communityId, String targetUid) async {
-    final myUid = ref.read(firebaseUserStreamProvider).value?.uid;
+    final myUid = ref.read(supabaseUserStreamProvider).value?.id;
     if (myUid == null) return false;
-    final community = await ref.read(communitiesRepositoryProvider).watchById(communityId).first;
+    final community = await ref
+        .read(communitiesRepositoryProvider)
+        .watchById(communityId)
+        .first;
     if (community == null || !community.isAdmin(myUid)) return false;
 
-    await ref.read(communitiesRepositoryProvider).promoteToAdmin(communityId, targetUid);
+    await ref
+        .read(communitiesRepositoryProvider)
+        .promoteToAdmin(communityId, targetUid);
     return true;
   }
 
   Future<bool> demote(String communityId, String targetUid) async {
-    final myUid = ref.read(firebaseUserStreamProvider).value?.uid;
+    final myUid = ref.read(supabaseUserStreamProvider).value?.id;
     if (myUid == null) return false;
-    final community = await ref.read(communitiesRepositoryProvider).watchById(communityId).first;
+    final community = await ref
+        .read(communitiesRepositoryProvider)
+        .watchById(communityId)
+        .first;
     if (community == null || !community.isAdmin(myUid)) return false;
     if (targetUid == community.creatorUid) return false;
 
-    await ref.read(communitiesRepositoryProvider).demoteAdmin(communityId, targetUid);
+    await ref
+        .read(communitiesRepositoryProvider)
+        .demoteAdmin(communityId, targetUid);
     return true;
   }
 
   Future<bool> removeMember(String communityId, String targetUid) async {
-    final myUid = ref.read(firebaseUserStreamProvider).value?.uid;
+    final myUid = ref.read(supabaseUserStreamProvider).value?.id;
     if (myUid == null) return false;
-    final community = await ref.read(communitiesRepositoryProvider).watchById(communityId).first;
+    final community = await ref
+        .read(communitiesRepositoryProvider)
+        .watchById(communityId)
+        .first;
     if (community == null || !community.isAdmin(myUid)) return false;
     if (targetUid == community.creatorUid) return false;
 
@@ -210,16 +277,19 @@ class AdminController extends AsyncNotifier<void> {
   }
 }
 
-final adminControllerProvider = AsyncNotifierProvider<AdminController, void>(AdminController.new);
+final adminControllerProvider = AsyncNotifierProvider<AdminController, void>(
+  AdminController.new,
+);
 
 /// Recipients selectable for a "specific members" post — every unique
 /// member (excluding yourself) across every community you've joined.
-/// There's no general "search all users" feature (Firestore rules only
-/// let a client read its own `users/{uid}` doc), so this is the
+/// There's no general "search all users" feature, so this is the
 /// realistic, still-genuine pool of people you actually share a
 /// community with, using data the app already has.
-final reachableRecipientsProvider = FutureProvider<List<CommunityMember>>((ref) async {
-  final myUid = ref.watch(firebaseUserStreamProvider).value?.uid;
+final reachableRecipientsProvider = FutureProvider<List<CommunityMember>>((
+  ref,
+) async {
+  final myUid = ref.watch(supabaseUserStreamProvider).value?.id;
   if (myUid == null) return const [];
 
   final joinedIds = await ref.watch(joinedCommunityIdsProvider.future);
@@ -235,6 +305,7 @@ final reachableRecipientsProvider = FutureProvider<List<CommunityMember>>((ref) 
     }
   }
 
-  final result = merged.values.toList()..sort((a, b) => a.displayName.compareTo(b.displayName));
+  final result = merged.values.toList()
+    ..sort((a, b) => a.displayName.compareTo(b.displayName));
   return result;
 });

@@ -47,7 +47,7 @@ class HomeHeroBanner extends StatelessWidget {
                   children: [
                     Text(
                       isAr ? 'البلاغات النشطة' : 'Live Community Feed',
-                      style: GoogleFonts.cairo(
+                      style: GoogleFonts.notoNaskhArabic(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: t.brandPrimary,
@@ -94,7 +94,7 @@ class HomeHeroBanner extends StatelessWidget {
                       const SizedBox(width: 5),
                       Text(
                         isAr ? 'إبلاغ جديد' : 'New Report',
-                        style: GoogleFonts.cairo(
+                        style: GoogleFonts.notoNaskhArabic(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w800,
                           color: t.brandOnPrimary,
@@ -209,7 +209,7 @@ class _QuickStatPill extends StatelessWidget {
                 children: [
                   Text(
                     count,
-                    style: GoogleFonts.cairo(
+                    style: GoogleFonts.notoNaskhArabic(
                       fontSize: 17,
                       fontWeight: FontWeight.w900,
                       color: accentColor,
@@ -220,7 +220,7 @@ class _QuickStatPill extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.cairo(
+                    style: GoogleFonts.notoNaskhArabic(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: t.textSecondary,

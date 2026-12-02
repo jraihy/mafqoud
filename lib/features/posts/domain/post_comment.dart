@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 class PostComment {
   const PostComment({
     required this.id,
@@ -19,28 +17,27 @@ class PostComment {
   final bool isClue;
   final bool isPinned;
 
-  factory PostComment.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data() ?? const {};
-    final timestamp = data['createdAt'];
+  factory PostComment.fromRow(Map<String, dynamic> data) {
     return PostComment(
-      id: doc.id,
-      authorUid: (data['authorUid'] as String?) ?? '',
-      authorName: (data['authorName'] as String?) ?? '',
+      id: data['id'] as String,
+      authorUid: (data['author_uid'] as String?) ?? '',
+      authorName: (data['author_name'] as String?) ?? '',
       text: (data['text'] as String?) ?? '',
-      createdAt: timestamp is Timestamp ? timestamp.toDate() : DateTime.now(),
-      isClue: (data['isClue'] as bool?) ?? false,
-      isPinned: (data['isPinned'] as bool?) ?? false,
+      createdAt: data['created_at'] == null
+          ? DateTime.now()
+          : DateTime.parse(data['created_at'] as String),
+      isClue: (data['is_clue'] as bool?) ?? false,
+      isPinned: (data['is_pinned'] as bool?) ?? false,
     );
   }
 
-  Map<String, dynamic> toFirestore() {
+  Map<String, dynamic> toRow({required String postId}) {
     return {
-      'authorUid': authorUid,
-      'authorName': authorName,
+      'post_id': postId,
+      'author_uid': authorUid,
+      'author_name': authorName,
       'text': text,
-      'createdAt': Timestamp.fromDate(createdAt),
-      'isClue': isClue,
-      'isPinned': isPinned,
+      'is_clue': isClue,
     };
   }
 }

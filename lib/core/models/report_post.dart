@@ -1,9 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:mafqud/core/models/geo_point.dart';
 import 'package:mafqud/core/models/post_category.dart';
 import 'package:mafqud/core/models/post_status.dart';
 import 'package:mafqud/core/utils/search_keywords.dart';
 
-/// A lost/found report. Persisted at `posts/{id}` in Firestore.
+/// A lost/found report persisted in Supabase's `posts` table.
 ///
 /// Deliberately has NO `Color`/`IconData` getters — those are a
 /// presentation concern and belong in `post_visuals.dart`, resolved
@@ -66,61 +66,72 @@ class ReportPost {
   bool likedByUser(String? uid) => uid != null && likedBy.contains(uid);
   bool get isMissing => status == PostStatus.missing;
 
-  factory ReportPost.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data() ?? const {};
-    final timestamp = data['createdAt'];
+  factory ReportPost.fromRow(Map<String, dynamic> data) {
+    final latitude = data['latitude'] as num?;
+    final longitude = data['longitude'] as num?;
     return ReportPost(
-      id: doc.id,
-      ownerUid: (data['ownerUid'] as String?) ?? '',
+      id: data['id'] as String,
+      ownerUid: (data['owner_uid'] as String?) ?? '',
       title: (data['title'] as String?) ?? '',
       body: (data['body'] as String?) ?? '',
       category: PostCategory.fromStorage(data['category'] as String?),
       status: PostStatus.fromStorage(data['status'] as String?),
       location: (data['location'] as String?) ?? '',
-      imageUrls: List<String>.from((data['imageUrls'] as List?) ?? const []),
-      createdAt: timestamp is Timestamp ? timestamp.toDate() : DateTime.now(),
+      imageUrls: List<String>.from((data['image_urls'] as List?) ?? const []),
+      createdAt: data['created_at'] == null
+          ? DateTime.now()
+          : DateTime.parse(data['created_at'] as String),
       phone: (data['phone'] as String?) ?? '',
-      reporterName: (data['reporterName'] as String?) ?? '',
-      likedBy: List<String>.from((data['likedBy'] as List?) ?? const []),
-      commentsCount: (data['commentsCount'] as num?)?.toInt() ?? 0,
-      communityId: data['communityId'] as String?,
+      reporterName: (data['reporter_name'] as String?) ?? '',
+      likedBy: List<String>.from((data['liked_by'] as List?) ?? const []),
+      commentsCount: (data['comments_count'] as num?)?.toInt() ?? 0,
+      communityId: data['community_id'] as String?,
       audience: PostAudience.fromStorage(data['audience'] as String?),
-      recipientUserIds: List<String>.from((data['recipientUserIds'] as List?) ?? const []),
-      geoPoint: data['geoPoint'] as GeoPoint?,
+      recipientUserIds: List<String>.from(
+        (data['recipient_user_ids'] as List?) ?? const [],
+      ),
+      geoPoint: latitude != null && longitude != null
+          ? GeoPoint(latitude.toDouble(), longitude.toDouble())
+          : null,
       resolution: PostResolution.fromStorage(data['resolution'] as String?),
-      resolvedAt: data['resolvedAt'] is Timestamp ? (data['resolvedAt'] as Timestamp).toDate() : null,
-      isAuthorVerified: (data['isAuthorVerified'] as bool?) ?? false,
-      commentsOnly: (data['commentsOnly'] as bool?) ?? false,
-      viewsCount: (data['viewsCount'] as num?)?.toInt() ?? 0,
-      closingReason: (data['closingReason'] as String?) ?? '',
+      resolvedAt: data['resolved_at'] == null
+          ? null
+          : DateTime.parse(data['resolved_at'] as String),
+      isAuthorVerified: (data['is_author_verified'] as bool?) ?? false,
+      commentsOnly: (data['comments_only'] as bool?) ?? false,
+      viewsCount: (data['views_count'] as num?)?.toInt() ?? 0,
+      closingReason: (data['closing_reason'] as String?) ?? '',
     );
   }
 
-  Map<String, dynamic> toFirestore() {
+  Map<String, dynamic> toRow() {
     return {
-      'ownerUid': ownerUid,
+      'id': id,
+      'owner_uid': ownerUid,
       'title': title,
       'body': body,
       'category': category.storageValue,
       'status': status.storageValue,
       'location': location,
-      'imageUrls': imageUrls,
-      'createdAt': Timestamp.fromDate(createdAt),
+      'image_urls': imageUrls,
       'phone': phone,
-      'reporterName': reporterName,
-      'likedBy': likedBy,
-      'commentsCount': commentsCount,
-      if (communityId != null) 'communityId': communityId,
+      'reporter_name': reporterName,
+      'community_id': communityId,
       'audience': audience.storageValue,
-      'recipientUserIds': recipientUserIds,
-      if (geoPoint != null) 'geoPoint': geoPoint,
+      'recipient_user_ids': recipientUserIds,
+      'latitude': geoPoint?.latitude,
+      'longitude': geoPoint?.longitude,
       'resolution': resolution.storageValue,
-      if (resolvedAt != null) 'resolvedAt': Timestamp.fromDate(resolvedAt!),
-      'isAuthorVerified': isAuthorVerified,
-      'commentsOnly': commentsOnly,
-      'viewsCount': viewsCount,
-      if (closingReason.isNotEmpty) 'closingReason': closingReason,
-      'searchKeywords': SearchKeywords.forPost(title: title, body: body, location: location, category: category, status: status),
+      'resolved_at': resolvedAt?.toUtc().toIso8601String(),
+      'comments_only': commentsOnly,
+      'closing_reason': closingReason,
+      'search_keywords': SearchKeywords.forPost(
+        title: title,
+        body: body,
+        location: location,
+        category: category,
+        status: status,
+      ),
     };
   }
 
@@ -190,7 +201,10 @@ enum PostResolution {
     PostResolution.closed => isArabic ? 'مغلق' : 'Closed',
   };
 
-  bool get isClosed => this == PostResolution.closed || this == PostResolution.resolved || this == PostResolution.delivered;
+  bool get isClosed =>
+      this == PostResolution.closed ||
+      this == PostResolution.resolved ||
+      this == PostResolution.delivered;
 
   static PostResolution fromStorage(String? value) {
     return PostResolution.values.firstWhere(
@@ -208,6 +222,9 @@ enum PostAudience {
   String get storageValue => name;
 
   static PostAudience fromStorage(String? value) {
-    return PostAudience.values.firstWhere((a) => a.name == value, orElse: () => PostAudience.public);
+    return PostAudience.values.firstWhere(
+      (a) => a.name == value,
+      orElse: () => PostAudience.public,
+    );
   }
 }

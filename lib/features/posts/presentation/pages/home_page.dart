@@ -15,12 +15,14 @@ import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/core/utils/time_ago.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/communities/presentation/pages/communities_page.dart';
+import 'package:mafqud/features/communities/presentation/pages/community_statistics_page.dart';
 import 'package:mafqud/features/notifications/application/notifications_providers.dart';
 import 'package:mafqud/features/notifications/domain/app_notification.dart';
 import 'package:mafqud/features/posts/application/posts_providers.dart';
 import 'package:mafqud/features/posts/data/moderation_repository.dart';
 import 'package:mafqud/features/posts/presentation/pages/create_post_page.dart';
 import 'package:mafqud/features/posts/presentation/pages/post_detail_page.dart';
+import 'package:mafqud/features/posts/presentation/pages/summary_page.dart';
 import 'package:mafqud/features/posts/presentation/widgets/home/compact_post_card.dart';
 import 'package:mafqud/features/posts/presentation/widgets/home/home_app_bar.dart';
 import 'package:mafqud/features/posts/presentation/widgets/home/home_bottom_nav.dart';
@@ -40,9 +42,11 @@ class MafqudHomePage extends ConsumerStatefulWidget {
 
 class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
   int _currentTab = 0;
+  bool _showProfileSettings = false;
   bool _isGridView = false;
   FeedSortOption _feedSort = FeedSortOption.activeFirst;
   Position? _userPosition;
+  final _profilePageKey = GlobalKey<MafqudProfilePageState>();
 
   PostStatus? _statusFilter;
   PostCategory? _categoryFilter;
@@ -60,7 +64,19 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
 
   void _onTabChanged(int index) {
     HapticFeedback.selectionClick();
-    setState(() => _currentTab = index);
+    if (index != 3 && _showProfileSettings) {
+      _profilePageKey.currentState?.setSettingsVisible(false);
+    }
+    setState(() {
+      _currentTab = index;
+      if (index != 3) _showProfileSettings = false;
+    });
+  }
+
+  void _toggleProfileSettings() {
+    final visible = !_showProfileSettings;
+    setState(() => _showProfileSettings = visible);
+    _profilePageKey.currentState?.setSettingsVisible(visible);
   }
 
   void _onSearchChanged(String value) {
@@ -144,7 +160,7 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
                               child: Center(
                                 child: Text(
                                   s.label(isAr),
-                                  style: GoogleFonts.cairo(
+                                  style: GoogleFonts.notoNaskhArabic(
                                     fontWeight: FontWeight.w700,
                                     color: selected
                                         ? context.tokens.textOnBrand
@@ -222,7 +238,7 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
                     ),
                     child: Text(
                       isAr ? 'متابعة' : 'Continue',
-                      style: GoogleFonts.cairo(
+                      style: GoogleFonts.notoNaskhArabic(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                       ),
@@ -315,6 +331,17 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
           isAr: isAr,
           unreadNotificationsCount: unread,
           onNotificationTap: () => _onTabChanged(2),
+          onStatsTap: () {
+            final page = _currentTab == 1
+                ? const CommunitiesStatisticsPage()
+                : const SummaryPage();
+            Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => page));
+          },
+          isProfileTab: _currentTab == 3,
+          isSettingsOpen: _showProfileSettings,
+          onSettingsTap: _toggleProfileSettings,
         ),
         body: IndexedStack(
           index: _currentTab,
@@ -322,7 +349,7 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
             _buildHomeTab(isAr),
             const MafqudCommunitiesPage(),
             _buildNotificationsTab(isAr),
-            const MafqudProfilePage(),
+            MafqudProfilePage(key: _profilePageKey),
           ],
         ),
         bottomNavigationBar: HomeBottomNav(
@@ -534,17 +561,26 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
           mainAxisSpacing: 14,
           childAspectRatio: 0.68,
         ),
-        itemBuilder: (context, index) => CompactPostCard(
-          post: posts[index],
-          isAr: isAr,
-        ),
+        itemBuilder: (context, index) =>
+            CompactPostCard(post: posts[index], isAr: isAr),
       );
     } else {
       content = Column(
         key: const ValueKey('list'),
-        children: posts
-            .map((post) => PostCard(post: post, heroTagPrefix: 'feed'))
-            .toList(),
+        children: [
+          for (var index = 0; index < posts.length; index++) ...[
+            PostCard(post: posts[index], heroTagPrefix: 'feed'),
+            if (index < posts.length - 1)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Divider(
+                  height: 12,
+                  thickness: 1,
+                  color: context.tokens.borderSubtle,
+                ),
+              ),
+          ],
+        ],
       );
     }
 
@@ -558,7 +594,8 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
 
   Widget _buildEmptyState(bool isAr) {
     final t = context.tokens;
-    final hasActiveFilters = _debouncedQuery.trim().isNotEmpty ||
+    final hasActiveFilters =
+        _debouncedQuery.trim().isNotEmpty ||
         _statusFilter != null ||
         _categoryFilter != null;
 
@@ -585,17 +622,20 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
           const SizedBox(height: 16),
           Text(
             isAr ? 'لا توجد بلاغات تطابق البحث' : 'No matching reports',
-            style: GoogleFonts.cairo(fontSize: 16, fontWeight: FontWeight.w800),
+            style: GoogleFonts.notoNaskhArabic(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 6),
           Text(
             hasActiveFilters
                 ? (isAr
-                    ? 'جرب تغيير شروط الفلترة أو مسح كلمات البحث.'
-                    : 'Try adjusting filters or clearing search text.')
+                      ? 'جرب تغيير شروط الفلترة أو مسح كلمات البحث.'
+                      : 'Try adjusting filters or clearing search text.')
                 : (isAr
-                    ? 'كن أول من يضيف بلاغاً جديداً لمساعدة المجتمع.'
-                    : 'Be the first to add a report and help others.'),
+                      ? 'كن أول من يضيف بلاغاً جديداً لمساعدة المجتمع.'
+                      : 'Be the first to add a report and help others.'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: t.textMuted),
           ),
@@ -614,7 +654,7 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
               icon: const Icon(Icons.clear_all_rounded, size: 18),
               label: Text(
                 isAr ? 'إعادة ضبط الفلاتر' : 'Reset filters',
-                style: GoogleFonts.cairo(fontWeight: FontWeight.w700),
+                style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -638,7 +678,10 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
           const SizedBox(height: 12),
           Text(
             isAr ? 'تعذر تحميل البلاغات' : 'Failed to load posts',
-            style: GoogleFonts.cairo(fontSize: 16, fontWeight: FontWeight.w800),
+            style: GoogleFonts.notoNaskhArabic(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 6),
           Text(
@@ -694,9 +737,9 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
                   ? null
                   : () async {
                       final uid = ref
-                          .read(firebaseUserStreamProvider)
+                          .read(supabaseUserStreamProvider)
                           .value
-                          ?.uid;
+                          ?.id;
                       if (uid != null) {
                         await ref
                             .read(notificationsRepositoryProvider)
@@ -741,8 +784,8 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
               Text(
                 unread > 0
                     ? (isAr
-                        ? '$unread إشعار غير مقروء'
-                        : '$unread unread notification${unread == 1 ? '' : 's'}')
+                          ? '$unread إشعار غير مقروء'
+                          : '$unread unread notification${unread == 1 ? '' : 's'}')
                     : (isAr ? 'كل شيء محدث' : 'Everything is up to date'),
                 style: TextStyle(fontSize: 12, color: t.textMuted),
               ),
@@ -787,7 +830,10 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
           const SizedBox(height: 16),
           Text(
             title,
-            style: GoogleFonts.cairo(fontSize: 16, fontWeight: FontWeight.w800),
+            style: GoogleFonts.notoNaskhArabic(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 7),
@@ -822,7 +868,7 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
         if (!item.isRead) {
           await ref.read(notificationsRepositoryProvider).markRead(item.id);
         }
-        final postId = item.data['postId']?.toString();
+        final postId = item.reportId;
         if (postId != null && postId.isNotEmpty && mounted) {
           Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => PostDetailPage(postId: postId)),

@@ -11,11 +11,19 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.isAr,
     required this.unreadNotificationsCount,
     required this.onNotificationTap,
+    this.onStatsTap,
+    this.isProfileTab = false,
+    this.isSettingsOpen = false,
+    this.onSettingsTap,
   });
 
   final bool isAr;
   final int unreadNotificationsCount;
   final VoidCallback onNotificationTap;
+  final VoidCallback? onStatsTap;
+  final bool isProfileTab;
+  final bool isSettingsOpen;
+  final VoidCallback? onSettingsTap;
 
   @override
   Size get preferredSize => const Size.fromHeight(68);
@@ -36,18 +44,12 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
       titleSpacing: 20,
       title: Row(
         children: [
-          Container(
+          Image.asset(
+            'assets/icons/app_icon.png',
             width: 38,
             height: 38,
-            decoration: BoxDecoration(
-              color: t.brandPrimary,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Icon(
-              CupertinoIcons.search,
-              color: t.brandOnPrimary,
-              size: 20,
-            ),
+            fit: BoxFit.contain,
+            semanticLabel: isAr ? 'أيقونة تطبيق مفقود' : 'Mafqud app icon',
           ),
           const SizedBox(width: 12),
           Column(
@@ -65,7 +67,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
               ),
               Text(
                 isAr ? 'دليل المفقودات' : 'Lost & Found Hub',
-                style: GoogleFonts.cairo(
+                style: GoogleFonts.notoNaskhArabic(
                   fontSize: 10.5,
                   color: t.textMuted,
                   fontWeight: FontWeight.w600,
@@ -77,97 +79,111 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
         ],
       ),
       actions: [
-        GestureDetector(
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const SummaryPage()),
-          ),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-            decoration: BoxDecoration(
-              color: softFill,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  CupertinoIcons.chart_bar,
-                  size: 16,
-                  color: t.brandPrimary,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  isAr ? 'الإحصائيات' : 'Stats',
-                  style: GoogleFonts.cairo(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: t.textPrimary,
+        if (!isProfileTab) ...[
+          GestureDetector(
+            onTap:
+                onStatsTap ??
+                () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const SummaryPage())),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+              decoration: BoxDecoration(
+                color: softFill,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    CupertinoIcons.chart_bar,
+                    size: 16,
+                    color: t.brandPrimary,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 6),
+                  Text(
+                    isAr ? 'الإحصائيات' : 'Stats',
+                    style: GoogleFonts.notoNaskhArabic(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: t.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(width: 8),
-        GestureDetector(
-          onTap: onNotificationTap,
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: softFill,
-              shape: BoxShape.circle,
-            ),
-            child: Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.center,
-              children: [
-                Icon(
-                  CupertinoIcons.bell,
-                  size: 20,
-                  color: unreadNotificationsCount > 0
-                      ? t.brandPrimary
-                      : t.textSecondary,
-                ),
-                if (unreadNotificationsCount > 0)
-                  Positioned(
-                    top: 3,
-                    right: 3,
-                    child: IgnorePointer(
-                      child: Container(
-                        constraints: const BoxConstraints(
-                          minWidth: 16,
-                          minHeight: 16,
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        decoration: BoxDecoration(
-                          color: t.danger,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: theme.scaffoldBackgroundColor,
-                            width: 1.5,
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: onNotificationTap,
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: softFill,
+                shape: BoxShape.circle,
+              ),
+              child: Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  Icon(
+                    CupertinoIcons.bell,
+                    size: 20,
+                    color: unreadNotificationsCount > 0
+                        ? t.brandPrimary
+                        : t.textSecondary,
+                  ),
+                  if (unreadNotificationsCount > 0)
+                    Positioned(
+                      top: 3,
+                      right: 3,
+                      child: IgnorePointer(
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minWidth: 16,
+                            minHeight: 16,
                           ),
-                        ),
-                        child: Center(
-                          child: Text(
-                            unreadNotificationsCount > 9
-                                ? '9+'
-                                : '$unreadNotificationsCount',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: t.textOnBrand,
-                              fontSize: 8.5,
-                              fontWeight: FontWeight.w900,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          decoration: BoxDecoration(
+                            color: t.danger,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: theme.scaffoldBackgroundColor,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              unreadNotificationsCount > 9
+                                  ? '9+'
+                                  : '$unreadNotificationsCount',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: t.textOnBrand,
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w900,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
+        ] else
+          IconButton(
+            tooltip: isSettingsOpen
+                ? (isAr ? 'رجوع' : 'Back')
+                : (isAr ? 'الإعدادات' : 'Settings'),
+            onPressed: onSettingsTap,
+            icon: Icon(
+              isSettingsOpen ? CupertinoIcons.back : CupertinoIcons.gear_alt,
+              color: t.brandPrimary,
+            ),
+          ),
         const SizedBox(width: 20),
       ],
     );

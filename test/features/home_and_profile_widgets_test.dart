@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mafqud/core/models/post_category.dart';
@@ -54,9 +55,54 @@ void main() {
       );
 
       expect(find.text('3'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.notifications_outlined));
+      final appIcon = tester.widget<Image>(find.byType(Image));
+      expect((appIcon.image as AssetImage).assetName, 'assets/icons/app_icon.png');
+      expect(find.byIcon(CupertinoIcons.search), findsNothing);
+      await tester.tap(find.byIcon(CupertinoIcons.bell));
       expect(tapped, isTrue);
     });
+
+    testWidgets('HomeAppBar delegates its stats action', (tester) async {
+      var statsTapped = false;
+      await tester.pumpWidget(
+        _wrap(
+          const SizedBox(),
+          appBar: HomeAppBar(
+            isAr: true,
+            unreadNotificationsCount: 0,
+            onNotificationTap: () {},
+            onStatsTap: () => statsTapped = true,
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('الإحصائيات'));
+      expect(statsTapped, isTrue);
+    });
+
+    testWidgets(
+      'HomeAppBar shows settings instead of stats and bell on profile',
+      (tester) async {
+        var settingsTapped = false;
+        await tester.pumpWidget(
+          _wrap(
+            const SizedBox(),
+            appBar: HomeAppBar(
+              isAr: true,
+              unreadNotificationsCount: 3,
+              onNotificationTap: () {},
+              isProfileTab: true,
+              onSettingsTap: () => settingsTapped = true,
+            ),
+          ),
+        );
+
+        expect(find.text('الإحصائيات'), findsNothing);
+        expect(find.byIcon(CupertinoIcons.bell), findsNothing);
+        await tester.tap(find.byIcon(CupertinoIcons.gear_alt));
+        expect(settingsTapped, isTrue);
+      },
+    );
 
     testWidgets('HomeHeroBanner filters by status and opens new report', (
       tester,
@@ -94,13 +140,12 @@ void main() {
       expect(reported, isTrue);
     });
 
-    testWidgets('HomeSearchAndFilters handles text input, clear, and status', (
+    testWidgets('HomeSearchAndFilters handles text input and clear', (
       tester,
     ) async {
       final controller = TextEditingController();
       var query = '';
       var cleared = false;
-      PostStatus? status = PostStatus.missing;
 
       await tester.pumpWidget(
         _wrap(
@@ -108,10 +153,8 @@ void main() {
             isAr: true,
             searchController: controller,
             searchQuery: 'هاتف',
-            currentStatusFilter: status,
             onSearchChanged: (v) => query = v,
             onClearSearch: () => cleared = true,
-            onStatusFilterSelected: (s) => status = s,
           ),
         ),
       );
@@ -121,9 +164,6 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.close_rounded));
       expect(cleared, isTrue);
-
-      await tester.tap(find.text('الكل'));
-      expect(status, isNull);
     });
 
     testWidgets('HomeCategoriesBar selects category on tap', (tester) async {
@@ -156,6 +196,10 @@ void main() {
             currentSort: sortOption,
             isGridView: false,
             onSortChanged: (s) => sortOption = s,
+            currentStatus: null,
+            currentCategory: null,
+            onStatusChanged: (_) {},
+            onCategoryChanged: (_) {},
             onToggleViewMode: () => gridToggled = true,
           ),
         ),
@@ -190,13 +234,26 @@ void main() {
         ),
       );
 
+      final surface = tester.widget<Container>(
+        find.byKey(const ValueKey('home-bottom-nav-surface')),
+      );
+      final decoration = surface.decoration! as BoxDecoration;
+      expect(decoration.borderRadius, BorderRadius.circular(26));
+      final surfaceWidth = tester
+          .getSize(find.byKey(const ValueKey('home-bottom-nav-surface')))
+          .width;
+      expect(
+        surfaceWidth,
+        lessThan(tester.getSize(find.byType(Scaffold)).width),
+      );
+
       await tester.tap(find.text('المجتمعات'));
       expect(tab, 1);
 
       await tester.tap(find.text('حسابي'));
       expect(tab, 3);
 
-      await tester.tap(find.byIcon(Icons.add_rounded));
+      await tester.tap(find.byIcon(CupertinoIcons.plus));
       expect(added, isTrue);
     });
   });
@@ -229,16 +286,24 @@ void main() {
         _wrap(
           ProfileInfoSection(
             isAr: true,
-            name: 'أحمد محمد',
             email: 'ahmad@example.com',
             phone: '01000000000',
+            profession: 'مهندس',
+            address: 'القاهرة',
+            education: 'بكالوريوس',
             settings: AppSettingsStore.instance,
             onEditTap: () => edited = true,
           ),
         ),
       );
 
-      expect(find.text('أحمد محمد'), findsOneWidget);
+      expect(find.text('أحمد محمد'), findsNothing);
+      expect(find.text('الاسم الكامل'), findsNothing);
+      expect(find.text('01000000000'), findsOneWidget);
+      expect(find.text('ahmad@example.com'), findsOneWidget);
+      expect(find.text('مهندس'), findsOneWidget);
+      expect(find.text('القاهرة'), findsOneWidget);
+      expect(find.text('بكالوريوس'), findsOneWidget);
       await tester.tap(find.text('تعديل'));
       expect(edited, isTrue);
     });
@@ -246,14 +311,15 @@ void main() {
     testWidgets('ProfileLogoutButton opens and cancels confirmation dialog', (
       tester,
     ) async {
-      await tester.pumpWidget(
-        _wrap(const ProfileLogoutButton(isAr: true)),
-      );
+      await tester.pumpWidget(_wrap(const ProfileLogoutButton(isAr: true)));
 
       await tester.tap(find.text('تسجيل الخروج من الحساب'));
       await tester.pumpAndSettle();
 
-      expect(find.text('هل أنت متأكد من أنك تريد تسجيل الخروج؟'), findsOneWidget);
+      expect(
+        find.text('هل أنت متأكد من أنك تريد تسجيل الخروج؟'),
+        findsOneWidget,
+      );
 
       await tester.tap(find.text('إلغاء'));
       await tester.pumpAndSettle();

@@ -110,7 +110,7 @@ class _TabButton extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               label,
-              style: GoogleFonts.cairo(
+              style: GoogleFonts.notoNaskhArabic(
                 fontSize: 13,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                 color: selected ? t.brandOnPrimary : t.textMuted,

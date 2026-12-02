@@ -1,0 +1,11 @@
+[functions.check-email-eligibility]
+verify_jwt = false
+
+[functions.delete-account]
+verify_jwt = true
+
+[functions.send-notification]
+verify_jwt = false
+
+[functions.notify-new-post]
+verify_jwt = false

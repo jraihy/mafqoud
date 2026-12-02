@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 class AppNotification {
   const AppNotification({
     required this.id,
@@ -8,6 +6,7 @@ class AppNotification {
     required this.body,
     required this.createdAt,
     required this.isRead,
+    this.reportId,
     this.data = const {},
   });
 
@@ -17,19 +16,23 @@ class AppNotification {
   final String body;
   final DateTime? createdAt;
   final bool isRead;
+  final String? reportId;
   final Map<String, dynamic> data;
 
-  factory AppNotification.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final d = doc.data() ?? const <String, dynamic>{};
-    final timestamp = d['createdAt'];
+  factory AppNotification.fromRow(Map<String, dynamic> d) {
     return AppNotification(
-      id: doc.id,
+      id: d['id'] as String,
       type: d['type']?.toString() ?? 'system',
       title: d['title']?.toString() ?? '',
       body: d['body']?.toString() ?? '',
-      createdAt: timestamp is Timestamp ? timestamp.toDate() : null,
-      isRead: d['readAt'] is Timestamp,
-      data: d['data'] is Map ? Map<String, dynamic>.from(d['data'] as Map) : const {},
+      createdAt: d['created_at'] == null
+          ? null
+          : DateTime.parse(d['created_at'] as String),
+      isRead: d['is_read'] == true,
+      reportId: d['report_id']?.toString(),
+      data: d['data'] is Map
+          ? Map<String, dynamic>.from(d['data'] as Map)
+          : const {},
     );
   }
 }

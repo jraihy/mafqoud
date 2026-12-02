@@ -6,13 +6,12 @@ import 'package:mafqud/core/services/app_feedback.dart';
 import 'package:mafqud/core/services/app_settings_store.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
+import 'package:mafqud/features/auth/domain/app_user.dart';
 import 'package:mafqud/features/profile/application/profile_providers.dart';
 import 'package:mafqud/features/profile/presentation/widgets/profile_header.dart';
 import 'package:mafqud/features/profile/presentation/widgets/profile_info_section.dart';
 import 'package:mafqud/features/profile/presentation/widgets/profile_reports_section.dart';
 import 'package:mafqud/features/profile/presentation/widgets/profile_settings_sections.dart';
-import 'package:mafqud/features/profile/presentation/widgets/profile_stats_section.dart';
-import 'package:mafqud/features/profile/presentation/widgets/profile_tab_switcher.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -20,18 +19,22 @@ class MafqudProfilePage extends ConsumerStatefulWidget {
   const MafqudProfilePage({super.key});
 
   @override
-  ConsumerState<MafqudProfilePage> createState() => _MafqudProfilePageState();
+  ConsumerState<MafqudProfilePage> createState() => MafqudProfilePageState();
 }
 
-class _MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
-  int _selectedTab = 0;
+class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
+  bool _showSettings = false;
   final _settings = AppSettingsStore.instance;
   static const _feedbackEmail = 'mahmoudeljraihy@gmail.com';
 
   // ── Design constants ──────────────────────────────────────────────────────
   static const double _pagePadding = 20;
   static const double _sectionGap = 20;
-  static const double _radius = 24;
+
+  void setSettingsVisible(bool visible) {
+    if (_showSettings == visible) return;
+    setState(() => _showSettings = visible);
+  }
 
   @override
   void initState() {
@@ -71,7 +74,7 @@ class _MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
               Expanded(
                 child: Text(
                   message,
-                  style: GoogleFonts.cairo(
+                  style: GoogleFonts.notoNaskhArabic(
                     fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                     color: Colors.white,
@@ -118,9 +121,7 @@ class _MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
       }
     } else {
       await _settings.setLocation(false);
-      _showSnack(
-        isAr ? 'تم إيقاف الوصول للموقع' : 'Location access disabled',
-      );
+      _showSnack(isAr ? 'تم إيقاف الوصول للموقع' : 'Location access disabled');
     }
   }
 
@@ -158,7 +159,7 @@ class _MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
               Text(
                 isAr ? 'إذن الموقع مطلوب' : 'Location permission needed',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.cairo(
+                style: GoogleFonts.notoNaskhArabic(
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
                   color: scheme.onSurface,
@@ -170,7 +171,7 @@ class _MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                     ? 'الإذن مرفوض بشكل دائم. افتح إعدادات النظام لتفعيله.'
                     : 'Permission permanently denied. Open system settings to enable.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.cairo(
+                style: GoogleFonts.notoNaskhArabic(
                   fontSize: 13.5,
                   height: 1.6,
                   color: scheme.onSurface.withValues(alpha: 0.65),
@@ -190,7 +191,9 @@ class _MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                       ),
                       child: Text(
                         isAr ? 'إلغاء' : 'Cancel',
-                        style: GoogleFonts.cairo(fontWeight: FontWeight.w700),
+                        style: GoogleFonts.notoNaskhArabic(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
@@ -207,7 +210,9 @@ class _MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                       ),
                       child: Text(
                         isAr ? 'فتح الإعدادات' : 'Open settings',
-                        style: GoogleFonts.cairo(fontWeight: FontWeight.w800),
+                        style: GoogleFonts.notoNaskhArabic(
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ),
@@ -242,13 +247,12 @@ class _MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
   Widget build(BuildContext context) {
     final isAr = ref.watch(isArabicProvider);
     final profileAsync = ref.watch(currentUserProfileProvider);
-    final theme = Theme.of(context);
+    if (_showSettings) return _buildSettingsPage(isAr);
 
     return ListView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(_pagePadding, 12, _pagePadding, 110),
       children: [
-        // ── Header ────────────────────────────────────────────────────────
         profileAsync.when(
           loading: () => const Padding(
             padding: EdgeInsets.symmetric(vertical: 56),
@@ -276,98 +280,55 @@ class _MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
             onShowSnack: _showSnack,
           ),
         ),
-
         const SizedBox(height: _sectionGap + 4),
-
-        // ── Tab switcher (soft pill container) ────────────────────────────
-        Container(
-          padding: const EdgeInsets.all(5),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(_radius - 4),
-          ),
-          child: ProfileTabSwitcher(
-            isAr: isAr,
-            selectedTab: _selectedTab,
-            onTabChanged: (i) {
-              if (i == _selectedTab) return;
-              AppFeedback.selection();
-              setState(() => _selectedTab = i);
-            },
-          ),
-        ),
-
-        const SizedBox(height: _sectionGap),
-
-        // ── Tab content with a gentle cross-fade ──────────────────────────
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 260),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, 0.02),
-                end: Offset.zero,
-              ).animate(animation),
-              child: child,
-            ),
-          ),
-          layoutBuilder: (current, previous) => Stack(
-            alignment: Alignment.topCenter,
+        profileAsync.when(
+          loading: () => const SizedBox.shrink(),
+          error: (e, _) => const SizedBox.shrink(),
+          data: (profile) => Column(
             children: [
-              ...previous,
-              ?current,
+              ProfileInfoSection(
+                isAr: isAr,
+                email: profile?.email ?? '',
+                phone: profile?.phone ?? '',
+                profession: profile?.profession ?? '',
+                address: profile?.address ?? '',
+                education: profile?.education ?? '',
+                settings: _settings,
+                onEditTap: () {
+                  if (profile != null) _openEditProfileSheet(isAr, profile);
+                },
+              ),
+              const SizedBox(height: _sectionGap),
+              Divider(height: 1, color: context.tokens.borderSubtle),
+              const SizedBox(height: _sectionGap),
+              ProfileMyReportsSection(isAr: isAr),
             ],
-          ),
-          child: KeyedSubtree(
-            key: ValueKey(_selectedTab),
-            child: _buildTabContent(isAr, profileAsync),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildTabContent(
-    bool isAr,
-    AsyncValue<dynamic> profileAsync,
-  ) {
-    // Overview
-    if (_selectedTab == 0) {
-      return profileAsync.when(
-        loading: () => const SizedBox.shrink(),
-        error: (e, _) => const SizedBox.shrink(),
-        data: (profile) => Column(
-          children: [
-            ProfileStatsSection(isAr: isAr),
-            const SizedBox(height: _sectionGap),
-            ProfileInfoSection(
-              isAr: isAr,
-              name: profile?.fullName ?? '',
-              email: profile?.email ?? '',
-              phone: profile?.phone ?? '',
-              settings: _settings,
-              onEditTap: () => _openEditProfileSheet(
-                isAr,
-                profile?.fullName ?? '',
-                profile?.phone ?? '',
-              ),
-            ),
-            const SizedBox(height: _sectionGap),
-            ProfileMyReportsSection(isAr: isAr),
-          ],
+  Widget _buildSettingsPage(bool isAr) {
+    return ListView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(_pagePadding, 20, _pagePadding, 110),
+      children: [
+        Text(
+          isAr ? 'إعدادات الحساب' : 'Account Settings',
+          style: GoogleFonts.notoNaskhArabic(
+            fontSize: 22,
+            fontWeight: FontWeight.w900,
+            color: context.tokens.textPrimary,
+          ),
         ),
-      );
-    }
+        const SizedBox(height: _sectionGap),
+        _buildSettingsContent(isAr),
+      ],
+    );
+  }
 
-    // Saved
-    if (_selectedTab == 1) {
-      return ProfileSavedReportsSection(isAr: isAr);
-    }
-
-    // Settings
+  Widget _buildSettingsContent(bool isAr) {
     final isSuperUser =
         ref.watch(currentUserProfileProvider).value?.isSuperUser == true;
 
@@ -387,6 +348,8 @@ class _MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
           onToggleLocation: _toggleLocationPermission,
         ),
         const SizedBox(height: _sectionGap),
+        ProfileAccountSecuritySection(isAr: isAr),
+        const SizedBox(height: _sectionGap),
         ProfileLinkedAccountsSection(isAr: isAr, onShowSnack: _showSnack),
         const SizedBox(height: _sectionGap),
         ProfileNearbyAlertsSection(isAr: isAr, onShowSnack: _showSnack),
@@ -403,35 +366,56 @@ class _MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
   }
 
   // ── Edit profile bottom sheet ─────────────────────────────────────────────
-  void _openEditProfileSheet(
-    bool isAr,
-    String currentName,
-    String currentPhone,
-  ) {
-    final nameController = TextEditingController(text: currentName);
-    final phoneController = TextEditingController(text: currentPhone);
+  void _openEditProfileSheet(bool isAr, AppUser profile) {
+    final phoneController = TextEditingController(text: profile.phone);
+    final emailController = TextEditingController(text: profile.email);
+    final professionController = TextEditingController(
+      text: profile.profession,
+    );
+    final addressController = TextEditingController(text: profile.address);
+    final educationController = TextEditingController(text: profile.education);
+    final tokens = context.tokens;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
     InputDecoration fieldDecoration(String label, IconData icon) {
       OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide(color: c, width: w),
-          );
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: c, width: w),
+      );
       return InputDecoration(
         labelText: label,
-        labelStyle: GoogleFonts.cairo(
+        labelStyle: GoogleFonts.notoNaskhArabic(
           fontSize: 13.5,
           color: scheme.onSurface.withValues(alpha: 0.6),
         ),
         prefixIcon: Icon(icon, size: 21),
         filled: true,
         fillColor: scheme.onSurface.withValues(alpha: 0.04),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
         border: border(Colors.transparent),
         enabledBorder: border(Colors.transparent),
         focusedBorder: border(scheme.primary.withValues(alpha: 0.7), 1.4),
+      );
+    }
+
+    Widget textField(
+      TextEditingController controller,
+      String label,
+      IconData icon, {
+      TextInputType keyboardType = TextInputType.text,
+      bool autocorrect = true,
+    }) {
+      return TextField(
+        controller: controller,
+        keyboardType: keyboardType,
+        autocorrect: autocorrect,
+        textInputAction: TextInputAction.next,
+        style: GoogleFonts.notoNaskhArabic(fontSize: 14.5),
+        decoration: fieldDecoration(label, icon),
       );
     }
 
@@ -446,8 +430,9 @@ class _MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
       builder: (sheetContext) {
         return Consumer(
           builder: (consumerContext, sheetRef, _) {
-            final isSubmitting =
-                sheetRef.watch(updateProfileControllerProvider).isLoading;
+            final isSubmitting = sheetRef
+                .watch(updateProfileControllerProvider)
+                .isLoading;
 
             return Padding(
               padding: EdgeInsets.only(
@@ -456,122 +441,185 @@ class _MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                 right: 24,
                 top: 12,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Drag handle
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: scheme.onSurface.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(4),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: scheme.onSurface.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 22),
-                  Text(
-                    isAr ? 'تعديل البيانات الشخصية' : 'Edit Profile Details',
-                    style: GoogleFonts.cairo(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800,
-                      color: scheme.onSurface,
+                    const SizedBox(height: 22),
+                    Text(
+                      isAr ? 'تعديل البيانات الشخصية' : 'Edit Profile Details',
+                      style: GoogleFonts.notoNaskhArabic(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        color: scheme.onSurface,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    isAr
-                        ? 'حدّث اسمك ورقم هاتفك ليسهل التواصل معك.'
-                        : 'Update your name and phone so people can reach you.',
-                    style: GoogleFonts.cairo(
-                      fontSize: 13,
-                      color: scheme.onSurface.withValues(alpha: 0.55),
+                    const SizedBox(height: 4),
+                    Text(
+                      isAr
+                          ? 'حدّث بيانات التواصل والعمل والدراسة. تغيير البريد يتطلب التأكيد.'
+                          : 'Update your contact, work, and education details. Email changes require confirmation.',
+                      style: GoogleFonts.notoNaskhArabic(
+                        fontSize: 13,
+                        color: scheme.onSurface.withValues(alpha: 0.55),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                  TextField(
-                    controller: nameController,
-                    textInputAction: TextInputAction.next,
-                    style: GoogleFonts.cairo(fontSize: 14.5),
-                    decoration: fieldDecoration(
-                      isAr ? 'الاسم الكامل' : 'Full Name',
-                      Icons.person_outline_rounded,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: phoneController,
-                    keyboardType: TextInputType.phone,
-                    style: GoogleFonts.cairo(fontSize: 14.5),
-                    decoration: fieldDecoration(
+                    const SizedBox(height: 24),
+                    textField(
+                      phoneController,
                       isAr ? 'رقم الهاتف' : 'Phone Number',
                       Icons.phone_outlined,
+                      keyboardType: TextInputType.phone,
                     ),
-                  ),
-                  const SizedBox(height: 26),
-                  ElevatedButton(
-                    onPressed: isSubmitting
-                        ? null
-                        : () async {
-                            final success = await sheetRef
-                                .read(updateProfileControllerProvider.notifier)
-                                .submit(
-                                  fullName: nameController.text,
-                                  phone: phoneController.text,
+                    const SizedBox(height: 14),
+                    textField(
+                      emailController,
+                      isAr ? 'البريد الإلكتروني' : 'Email',
+                      Icons.email_outlined,
+                      keyboardType: TextInputType.emailAddress,
+                      autocorrect: false,
+                    ),
+                    const SizedBox(height: 14),
+                    textField(
+                      professionController,
+                      isAr ? 'المهنة أو الوظيفة' : 'Profession or occupation',
+                      Icons.work_outline_rounded,
+                    ),
+                    const SizedBox(height: 14),
+                    textField(
+                      addressController,
+                      isAr ? 'العنوان' : 'Address',
+                      Icons.location_on_outlined,
+                    ),
+                    const SizedBox(height: 14),
+                    textField(
+                      educationController,
+                      isAr ? 'المؤهل الدراسي' : 'Education',
+                      Icons.school_outlined,
+                    ),
+                    const SizedBox(height: 26),
+                    ElevatedButton(
+                      onPressed: isSubmitting
+                          ? null
+                          : () async {
+                              final email = emailController.text
+                                  .trim()
+                                  .toLowerCase();
+                              final currentEmail = profile.email
+                                  .trim()
+                                  .toLowerCase();
+                              final emailChanged = email != currentEmail;
+                              if (emailChanged &&
+                                  !RegExp(
+                                    r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                                  ).hasMatch(email)) {
+                                _showSnack(
+                                  isAr
+                                      ? 'أدخل بريدًا إلكترونيًا صحيحًا.'
+                                      : 'Enter a valid email address.',
+                                  color: tokens.danger,
                                 );
-                            if (sheetContext.mounted) {
-                              Navigator.of(sheetContext).pop();
-                            }
-                            if (mounted) {
-                              _showSnack(
-                                success
-                                    ? (isAr
-                                        ? 'تم حفظ التعديلات.'
-                                        : 'Changes saved.')
-                                    : (isAr
-                                        ? 'تعذر الحفظ.'
-                                        : 'Couldn\'t save changes.'),
-                                color: success
-                                    ? context.tokens.success
-                                    : context.tokens.danger,
-                              );
-                            }
-                          },
-                    style: ElevatedButton.styleFrom(
-                      elevation: 0,
-                      minimumSize: const Size.fromHeight(54),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
+                                return;
+                              }
+
+                              final success = await sheetRef
+                                  .read(
+                                    updateProfileControllerProvider.notifier,
+                                  )
+                                  .submit(
+                                    phone: phoneController.text,
+                                    profession: professionController.text,
+                                    address: addressController.text,
+                                    education: educationController.text,
+                                  );
+                              if (!success) {
+                                _showSnack(
+                                  isAr
+                                      ? 'تعذر حفظ البيانات الشخصية.'
+                                      : 'Couldn\'t save personal details.',
+                                  color: tokens.danger,
+                                );
+                                return;
+                              }
+
+                              if (!sheetContext.mounted) return;
+                              var message = isAr
+                                  ? 'تم حفظ التعديلات.'
+                                  : 'Changes saved.';
+                              var messageColor = tokens.success;
+                              if (emailChanged) {
+                                final emailFailure = await sheetRef
+                                    .read(
+                                      updateProfileControllerProvider.notifier,
+                                    )
+                                    .requestEmailChange(email);
+                                if (emailFailure == null) {
+                                  message = isAr
+                                      ? 'تم حفظ البيانات وإرسال رابط تأكيد البريد الجديد.'
+                                      : 'Details saved; a confirmation link was sent to the new email.';
+                                } else {
+                                  message = isAr
+                                      ? 'تم حفظ باقي البيانات، لكن تعذر تغيير البريد: ${emailFailure.message(isAr)}'
+                                      : 'Other details were saved, but email change failed: ${emailFailure.message(isAr)}';
+                                  messageColor = tokens.danger;
+                                }
+                              }
+
+                              if (sheetContext.mounted) {
+                                Navigator.of(sheetContext).pop();
+                              }
+                              if (mounted) {
+                                _showSnack(message, color: messageColor);
+                              }
+                            },
+                      style: ElevatedButton.styleFrom(
+                        elevation: 0,
+                        minimumSize: const Size.fromHeight(54),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
                       ),
+                      child: isSubmitting
+                          ? SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: tokens.brandOnPrimary,
+                              ),
+                            )
+                          : Text(
+                              isAr ? 'حفظ التعديلات' : 'Save Changes',
+                              style: GoogleFonts.notoNaskhArabic(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                              ),
+                            ),
                     ),
-                    child: isSubmitting
-                        ? SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.2,
-                              color: context.tokens.brandOnPrimary,
-                            ),
-                          )
-                        : Text(
-                            isAr ? 'حفظ التعديلات' : 'Save Changes',
-                            style: GoogleFonts.cairo(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15,
-                            ),
-                          ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },
         );
       },
     ).whenComplete(() {
-      nameController.dispose();
       phoneController.dispose();
+      emailController.dispose();
+      professionController.dispose();
+      addressController.dispose();
+      educationController.dispose();
     });
   }
 }
@@ -606,7 +654,7 @@ class _ErrorCard extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: GoogleFonts.cairo(
+            style: GoogleFonts.notoNaskhArabic(
               fontWeight: FontWeight.w700,
               color: scheme.onSurface,
             ),
@@ -617,7 +665,7 @@ class _ErrorCard extends StatelessWidget {
             icon: const Icon(Icons.refresh_rounded, size: 18),
             label: Text(
               retryLabel,
-              style: GoogleFonts.cairo(fontWeight: FontWeight.w800),
+              style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w800),
             ),
           ),
         ],

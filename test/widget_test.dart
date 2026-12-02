@@ -1,14 +1,11 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mafqud/main.dart';
+import 'package:mafqud/core/widgets/supabase_setup_required_page.dart';
 
 void main() {
-  testWidgets('MafqudApp smoke test', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: MafqudApp(),
-      ),
-    );
-    expect(find.byType(MafqudApp), findsOneWidget);
+  testWidgets('Supabase setup screen renders without project configuration', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const SupabaseSetupRequiredPage());
+    expect(find.text('Supabase isn\'t configured yet'), findsOneWidget);
   });
 }

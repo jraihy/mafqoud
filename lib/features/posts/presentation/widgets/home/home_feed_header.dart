@@ -71,7 +71,7 @@ class HomeFeedHeader extends StatelessWidget {
           ),
           child: Text(
             '$totalVisibleCount',
-            style: GoogleFonts.cairo(
+            style: GoogleFonts.notoNaskhArabic(
               fontSize: 11.5,
               fontWeight: FontWeight.w800,
               color: t.brandPrimary,
@@ -119,7 +119,7 @@ class HomeFeedHeader extends StatelessWidget {
                 const SizedBox(width: 5),
                 Text(
                   _sortLabel(currentSort),
-                  style: GoogleFonts.cairo(
+                  style: GoogleFonts.notoNaskhArabic(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     color: t.textPrimary,
@@ -152,7 +152,7 @@ class HomeFeedHeader extends StatelessWidget {
               height: 36,
               child: Text(
                 isAr ? 'الحالة' : 'Status',
-                style: GoogleFonts.cairo(
+                style: GoogleFonts.notoNaskhArabic(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                   color: t.textMuted,
@@ -168,7 +168,7 @@ class HomeFeedHeader extends StatelessWidget {
               height: 36,
               child: Text(
                 isAr ? 'الفئة' : 'Category',
-                style: GoogleFonts.cairo(
+                style: GoogleFonts.notoNaskhArabic(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                   color: t.textMuted,

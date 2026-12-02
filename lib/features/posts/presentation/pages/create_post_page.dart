@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mafqud/core/theme/app_color_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
@@ -10,6 +9,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mafqud/core/models/post_category.dart';
+import 'package:mafqud/core/models/geo_point.dart';
 import 'package:mafqud/core/models/post_status.dart';
 import 'package:mafqud/core/models/report_post.dart';
 import 'package:mafqud/core/providers/locale_controller.dart';
@@ -114,8 +114,8 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
             SnackBar(
               content: Text(
                 isAr
-                    ? 'إذن الموقع مطلوب لإرفاق موقعك الحالي.'
-                    : 'Location permission is needed to attach your current spot.',
+                    ? 'يجب السماح باستخدام الموقع لإرفاق البلاغ وتنبيه القريبين.'
+                    : 'Location access is required to attach the report location and alert nearby users.',
               ),
             ),
           );
@@ -128,8 +128,8 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
             SnackBar(
               content: Text(
                 isAr
-                    ? 'خدمة الموقع غير مفعّلة على الجهاز.'
-                    : 'Location services are turned off on this device.',
+                    ? 'خدمة الموقع غير مفعّلة؛ لن تصل تنبيهات هذا البلاغ للمستخدمين القريبين.'
+                    : 'Location services are off; nearby users won\'t receive an alert for this report.',
               ),
             ),
           );
@@ -167,8 +167,8 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
           SnackBar(
             content: Text(
               isAr
-                  ? 'تعذر تحديد موقعك الحالي.'
-                  : 'Couldn\'t determine your current location.',
+                  ? 'تعذر تحديد موقع البلاغ. لن تصل تنبيهات هذا البلاغ للمستخدمين القريبين.'
+                  : 'Couldn\'t determine the report location. Nearby users won\'t receive an alert for this report.',
             ),
           ),
         );
@@ -195,7 +195,9 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
             )
           else
             Icon(
-              attached ? CupertinoIcons.check_mark_circled_solid : CupertinoIcons.location,
+              attached
+                  ? CupertinoIcons.check_mark_circled_solid
+                  : CupertinoIcons.location,
               size: 16,
               color: attached ? t.success : t.brandPrimary,
             ),
@@ -205,9 +207,14 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                 ? (isAr
                       ? 'تم إرفاق موقعك الحالي — هيساعد في تنبيه القريبين منك'
                       : 'Current location attached — helps notify nearby users')
-                : (isAr
-                      ? 'إرفاق موقعي الحالي (اختياري)'
-                      : 'Attach my current location (optional)'),
+                : (_audience == PostAudience.public &&
+                          widget.existingPost == null
+                      ? (isAr
+                            ? 'سيُرفق موقعك الحالي بالبلاغ العام لتنبيه القريبين'
+                            : 'Your current location is included to alert nearby users')
+                      : (isAr
+                            ? 'إرفاق موقعي الحالي (اختياري)'
+                            : 'Attach my current location (optional)')),
             style: GoogleFonts.tajawal(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -339,6 +346,8 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
   }
 
   Future<void> _submit(bool isAr) async {
+    if (_isLocating) return;
+
     final title = _titleController.text.trim();
     if (title.isEmpty || title.length > 160) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -399,7 +408,10 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: GoogleFonts.cairo(fontWeight: FontWeight.w800)),
+            Text(
+              title,
+              style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 10),
             Text(
               body.isEmpty ? (isAr ? 'بدون وصف' : 'No description') : body,
@@ -434,6 +446,13 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
     if (confirmed != true || !mounted) return;
 
     HapticFeedback.mediumImpact();
+
+    if (widget.existingPost == null &&
+        _audience == PostAudience.public &&
+        _geoPoint == null) {
+      await _attachCurrentLocation(isAr);
+      if (!mounted) return;
+    }
 
     final resolvedLocation = _locationController.text.trim().isNotEmpty
         ? _locationController.text.trim()
@@ -600,7 +619,7 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                   ? (isAr ? 'تحديث البلاغ' : 'Update Report')
                   : (isAr ? 'نشر البلاغ' : 'Publish Report'),
               icon: Icons.send_rounded,
-              isLoading: isSubmitting,
+              isLoading: isSubmitting || _isLocating,
               onPressed: () => _submit(isAr),
             ),
           ],
@@ -722,7 +741,10 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
               ),
             ),
             if (selected)
-              Icon(CupertinoIcons.check_mark_circled_solid, color: t.brandPrimary),
+              Icon(
+                CupertinoIcons.check_mark_circled_solid,
+                color: t.brandPrimary,
+              ),
           ],
         ),
       ),
@@ -916,7 +938,7 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
         child: Center(
           child: Text(
             status.label(isAr),
-            style: GoogleFonts.cairo(
+            style: GoogleFonts.notoNaskhArabic(
               fontWeight: FontWeight.w700,
               fontSize: 13,
               color: selected ? context.tokens.textOnBrand : color,
@@ -986,7 +1008,11 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(CupertinoIcons.plus, color: t.brandPrimary, size: 28),
+                      Icon(
+                        CupertinoIcons.plus,
+                        color: t.brandPrimary,
+                        size: 28,
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         isAr ? 'إضافة صورة' : 'Add photo',

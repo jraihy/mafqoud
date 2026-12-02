@@ -1,17 +1,18 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:mafqud/core/models/geo_point.dart';
 
-/// Domain-level user model. Screens & controllers depend on this, never
-/// on `firebase_auth.User` directly — keeps Firebase swappable and
-/// keeps Firestore serialization in one place.
+/// Domain-level user model, independent of the authentication provider.
 class AppUser {
   const AppUser({
     required this.uid,
     required this.fullName,
     required this.email,
     this.phone = '',
+    this.profession = '',
+    this.address = '',
+    this.education = '',
     this.photoUrl,
     this.createdAt,
-    this.nearbyAlertsEnabled = false,
+    this.nearbyAlertsEnabled = true,
     this.notifyRadiusKm = 10,
     this.homeGeoPoint,
     this.isVerified = false,
@@ -23,56 +24,75 @@ class AppUser {
   final String fullName;
   final String email;
   final String phone;
+  final String profession;
+  final String address;
+  final String education;
   final String? photoUrl;
   final DateTime? createdAt;
   final bool nearbyAlertsEnabled;
   final int notifyRadiusKm;
   final GeoPoint? homeGeoPoint;
+
   /// Set only by trusted backend/admin code. A verified badge must never be
   /// inferred from merely having an account or a confirmed email address.
   final bool isVerified;
   final String role;
   final bool isSuperAdmin;
 
-  bool get isSuperUser => isSuperAdmin || role == 'super_admin' || email.trim().toLowerCase() == 'm4ohamed@gmail.com';
+  bool get isSuperUser =>
+      isSuperAdmin ||
+      role == 'super_admin' ||
+      email.trim().toLowerCase() == 'm4ohamed@gmail.com';
 
-  factory AppUser.fromFirestore(String uid, Map<String, dynamic> data) {
-    final timestamp = data['createdAt'];
+  factory AppUser.fromRow(Map<String, dynamic> data) {
     final email = (data['email'] as String?)?.trim() ?? '';
     final role = (data['role'] as String?)?.trim() ?? 'user';
-    final isSuper = (data['isSuperAdmin'] as bool?) ?? (role == 'super_admin' || email.toLowerCase() == 'm4ohamed@gmail.com');
+    final isSuper =
+        (data['is_super_admin'] as bool?) ??
+        (role == 'super_admin' || email.toLowerCase() == 'm4ohamed@gmail.com');
+    final latitude = data['home_latitude'] as num?;
+    final longitude = data['home_longitude'] as num?;
 
     return AppUser(
-      uid: uid,
-      fullName: (data['fullName'] as String?)?.trim() ?? '',
+      uid: data['id'] as String,
+      fullName: (data['full_name'] as String?)?.trim() ?? '',
       email: email,
       phone: (data['phone'] as String?)?.trim() ?? '',
-      photoUrl: data['photoUrl'] as String?,
-      createdAt: timestamp is Timestamp ? timestamp.toDate() : null,
-      nearbyAlertsEnabled: data['nearbyAlertsEnabled'] as bool? ?? false,
-      notifyRadiusKm: (data['notifyRadiusKm'] as num?)?.toInt() ?? 10,
-      homeGeoPoint: data['homeGeoPoint'] as GeoPoint?,
-      isVerified: data['isVerified'] as bool? ?? false,
+      profession: (data['profession'] as String?)?.trim() ?? '',
+      address: (data['address'] as String?)?.trim() ?? '',
+      education: (data['education'] as String?)?.trim() ?? '',
+      photoUrl: data['photo_url'] as String?,
+      createdAt: data['created_at'] == null
+          ? null
+          : DateTime.parse(data['created_at'] as String),
+      nearbyAlertsEnabled: data['nearby_alerts_enabled'] as bool? ?? true,
+      notifyRadiusKm: (data['notify_radius_km'] as num?)?.toInt() ?? 10,
+      homeGeoPoint: latitude != null && longitude != null
+          ? GeoPoint(latitude.toDouble(), longitude.toDouble())
+          : null,
+      isVerified: data['is_verified'] as bool? ?? false,
       role: role,
       isSuperAdmin: isSuper,
     );
   }
 
-  Map<String, dynamic> toFirestore() {
+  Map<String, dynamic> toRow() {
     return {
-      'fullName': fullName,
+      'id': uid,
+      'full_name': fullName,
       'email': email,
       'phone': phone,
-      if (photoUrl != null) 'photoUrl': photoUrl,
-      // Preserve the original registration timestamp on every update —
-      // writing `serverTimestamp()` unconditionally here would silently
-      // reset `createdAt` to "now" on every profile edit, since this
-      // map is written with `SetOptions(merge: true)` from
-      // `updateProfile()`, not just at registration.
-      'createdAt': createdAt != null ? Timestamp.fromDate(createdAt!) : FieldValue.serverTimestamp(),
-      'nearbyAlertsEnabled': nearbyAlertsEnabled,
-      'notifyRadiusKm': notifyRadiusKm,
-      if (homeGeoPoint != null) 'homeGeoPoint': homeGeoPoint,
+      'profession': profession,
+      'address': address,
+      'education': education,
+      if (photoUrl != null) 'photo_url': photoUrl,
+      if (createdAt != null) 'created_at': createdAt!.toUtc().toIso8601String(),
+      'nearby_alerts_enabled': nearbyAlertsEnabled,
+      'notify_radius_km': notifyRadiusKm,
+      if (homeGeoPoint != null) ...{
+        'home_latitude': homeGeoPoint!.latitude,
+        'home_longitude': homeGeoPoint!.longitude,
+      },
     };
   }
 
@@ -80,6 +100,9 @@ class AppUser {
     String? fullName,
     String? email,
     String? phone,
+    String? profession,
+    String? address,
+    String? education,
     String? photoUrl,
     bool? nearbyAlertsEnabled,
     int? notifyRadiusKm,
@@ -93,6 +116,9 @@ class AppUser {
       fullName: fullName ?? this.fullName,
       email: email ?? this.email,
       phone: phone ?? this.phone,
+      profession: profession ?? this.profession,
+      address: address ?? this.address,
+      education: education ?? this.education,
       photoUrl: photoUrl ?? this.photoUrl,
       createdAt: createdAt,
       nearbyAlertsEnabled: nearbyAlertsEnabled ?? this.nearbyAlertsEnabled,

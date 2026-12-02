@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:mafqud/core/providers/locale_controller.dart';
 import 'package:mafqud/core/theme/app_color_tokens.dart';
 import 'package:mafqud/core/theme/app_dimens.dart';
@@ -129,34 +130,14 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
             const Positioned.fill(child: AnimatedBlobBackdrop()),
             SafeArea(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _buildBrandMark(t),
-                      const SizedBox(height: AppSpacing.xxl),
-                      Text(
-                        isAr ? 'مرحباً بعودتك 👋' : 'Welcome back 👋',
-                        style: Theme.of(context).textTheme.headlineMedium
-                            ?.copyWith(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w900,
-                            ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        isAr
-                            ? 'سجّل الدخول لمتابعة البحث عن المفقودات ومساعدة مجتمعك.'
-                            : 'Sign in to keep searching for lost items and helping your community.',
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.6,
-                          color: t.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xxl),
+                      _buildLoginHero(isAr, t),
+                      const SizedBox(height: AppSpacing.xl),
                       AppTextField(
                         label: isAr ? 'البريد الإلكتروني' : 'Email address',
                         controller: _emailController,
@@ -270,26 +251,66 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
     );
   }
 
-  Widget _buildBrandMark(AppColorTokens t) {
-    return Row(
-      children: [
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-            gradient: t.brandGradient,
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            boxShadow: [
-              BoxShadow(
-                color: t.brandPrimary.withValues(alpha: 0.35),
-                blurRadius: 20,
-                offset: const Offset(0, 10),
+  Widget _buildLoginHero(bool isAr, AppColorTokens t) {
+    final heroHeight = (MediaQuery.sizeOf(context).height * 0.3)
+        .clamp(180.0, 260.0)
+        .toDouble();
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.xl),
+      child: SizedBox(
+        height: heroHeight,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            SvgPicture.asset(
+              'assets/images/login_illustration.svg',
+              fit: BoxFit.cover,
+              semanticsLabel: isAr
+                  ? 'أشخاص يبحثون عن غرض مفقود على خريطة'
+                  : 'People searching for a lost item on a map',
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.36, 1],
+                  colors: [t.surfaceBase.withValues(alpha: 0), t.surfaceBase],
+                ),
               ),
-            ],
-          ),
-          child: Icon(Icons.search_rounded, color: t.brandOnPrimary, size: 30),
+            ),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(0, 36, 0, 0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      isAr ? 'مرحباً بعودتك' : 'Welcome back',
+                      style: Theme.of(context).textTheme.headlineMedium
+                          ?.copyWith(fontSize: 26, fontWeight: FontWeight.w900),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      isAr
+                          ? 'سجّل الدخول لمتابعة البحث عن المفقودات ومساعدة مجتمعك.'
+                          : 'Sign in to keep searching for lost items and helping your community.',
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.6,
+                        color: t.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 

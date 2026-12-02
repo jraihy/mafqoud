@@ -8,13 +8,13 @@ import 'package:onesignal_flutter/onesignal_flutter.dart';
 
 /// Push delivery for Mafqud.
 ///
-/// Firebase Authentication remains the source of identity. OneSignal v5 uses
-/// the Firebase UID as the External ID, so a single Mafqud account can be
+/// Supabase Auth is the source of identity. OneSignal v5 uses
+/// the Supabase user ID as the External ID, so a single Mafqud account can be
 /// associated with its push subscriptions on multiple devices.
 ///
 /// Important: this class never contains a OneSignal REST API key. Sending
-/// notifications to other users must happen from a trusted backend (for
-/// example a Cloud Function), not from the APK.
+/// notifications to other users must happen from a trusted backend, not from
+/// the APK.
 class PushNotificationsService {
   PushNotificationsService._();
   static final PushNotificationsService instance = PushNotificationsService._();
@@ -37,11 +37,9 @@ class PushNotificationsService {
     _initialized = true;
   }
 
-  /// Associates the currently authenticated Firebase user with OneSignal.
+  /// Associates the currently authenticated Supabase user with OneSignal.
   ///
-  /// This method deliberately does NOT request notification permission during
-  /// login. Permission is requested only after the user explicitly enables
-  /// notifications in Settings or through a future onboarding explanation.
+  /// Requests OS permission on sign-in when the in-app preference is enabled.
   Future<void> initializeForUser(
     String uid, {
     required bool notificationsEnabled,
@@ -60,11 +58,15 @@ class PushNotificationsService {
         return;
       }
 
-      // If permission was already granted (for example after reinstalling the
-      // app without clearing OS notification permission), restore the local
-      // subscription without showing a permission prompt.
+      if (!OneSignal.Notifications.permission &&
+          await OneSignal.Notifications.canRequest()) {
+        await OneSignal.Notifications.requestPermission(false);
+      }
+
       if (OneSignal.Notifications.permission) {
         await OneSignal.User.pushSubscription.optIn();
+      } else {
+        await OneSignal.User.pushSubscription.optOut();
       }
     } catch (error, stackTrace) {
       debugPrint('OneSignal user initialization failed: $error');
@@ -106,7 +108,7 @@ class PushNotificationsService {
     }
   }
 
-  /// Logs the Firebase user out of the OneSignal user model as well.
+  /// Logs the Supabase user out of the OneSignal user model as well.
   Future<void> unregisterForUser() async {
     if (!isConfigured || !_initialized) return;
 
@@ -166,7 +168,7 @@ class PushNotificationsService {
 
   void _handleNotificationData(Map<String, dynamic> data) {
     final type = data['type']?.toString().trim().toLowerCase();
-    final postId = data['postId']?.toString().trim();
+    final postId = (data['post_id'] ?? data['postId'])?.toString().trim();
 
     if (type == 'post' && postId != null && postId.isNotEmpty) {
       _navigateToPost(postId);

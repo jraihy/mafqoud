@@ -23,24 +23,33 @@ class HomeBottomNav extends StatelessWidget {
     final theme = Theme.of(context);
     final t = context.tokens;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.cardTheme.color ?? theme.colorScheme.surface,
-        border: Border(
-          top: BorderSide(
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+      child: Container(
+        key: const ValueKey('home-bottom-nav-surface'),
+        height: 68,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: theme.cardTheme.color ?? theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(
             color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
-            width: 1,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(
+                alpha: theme.brightness == Brightness.dark ? 0.24 : 0.10,
+              ),
+              blurRadius: 22,
+              offset: const Offset(0, 8),
+            ),
+          ],
         ),
-      ),
-      child: SafeArea(
-        child: Container(
-          height: 68,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _NavItem(
+        child: Row(
+          children: [
+            Expanded(
+              child: _NavItem(
                 index: 0,
                 inactiveIcon: CupertinoIcons.home,
                 activeIcon: CupertinoIcons.house_fill,
@@ -48,7 +57,9 @@ class HomeBottomNav extends StatelessWidget {
                 currentIndex: currentIndex,
                 onTap: onTabSelected,
               ),
-              _NavItem(
+            ),
+            Expanded(
+              child: _NavItem(
                 index: 1,
                 inactiveIcon: CupertinoIcons.person_2,
                 activeIcon: CupertinoIcons.person_2_fill,
@@ -56,33 +67,35 @@ class HomeBottomNav extends StatelessWidget {
                 currentIndex: currentIndex,
                 onTap: onTabSelected,
               ),
-              GestureDetector(
-                onTap: () {
-                  HapticFeedback.mediumImpact();
-                  onMiddleActionTap();
-                },
-                child: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: t.brandPrimary,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: t.brandPrimary.withValues(alpha: 0.25),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    CupertinoIcons.plus,
-                    color: t.brandOnPrimary,
-                    size: 26,
-                  ),
+            ),
+            GestureDetector(
+              onTap: () {
+                HapticFeedback.mediumImpact();
+                onMiddleActionTap();
+              },
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: t.brandPrimary,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: t.brandPrimary.withValues(alpha: 0.25),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Icon(
+                  CupertinoIcons.plus,
+                  color: t.brandOnPrimary,
+                  size: 26,
                 ),
               ),
-              _NavItem(
+            ),
+            Expanded(
+              child: _NavItem(
                 index: 2,
                 inactiveIcon: CupertinoIcons.bell,
                 activeIcon: CupertinoIcons.bell_fill,
@@ -90,7 +103,9 @@ class HomeBottomNav extends StatelessWidget {
                 currentIndex: currentIndex,
                 onTap: onTabSelected,
               ),
-              _NavItem(
+            ),
+            Expanded(
+              child: _NavItem(
                 index: 3,
                 inactiveIcon: CupertinoIcons.person,
                 activeIcon: CupertinoIcons.person_fill,
@@ -98,8 +113,8 @@ class HomeBottomNav extends StatelessWidget {
                 currentIndex: currentIndex,
                 onTap: onTabSelected,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -137,7 +152,7 @@ class _NavItem extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
         decoration: BoxDecoration(
           color: isSelected
               ? t.brandPrimary.withValues(alpha: 0.08)
@@ -155,7 +170,10 @@ class _NavItem extends StatelessWidget {
             const SizedBox(height: 3),
             Text(
               label,
-              style: GoogleFonts.cairo(
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.notoNaskhArabic(
                 color: isSelected ? t.brandPrimary : t.textMuted,
                 fontSize: 10.5,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,

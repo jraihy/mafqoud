@@ -59,3 +59,4 @@ android/.gradle/
 **/android/.gradle/
 functions/node_modules/
 node_modules/
+supabase.local.json

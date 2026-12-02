@@ -1,58 +1,48 @@
-import 'package:firebase_app_check/firebase_app_check.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:forui/forui.dart';
+import 'package:mafqud/core/theme/app_theme.dart';
 import 'package:mafqud/core/constants/app_strings.dart';
 import 'package:mafqud/core/navigation/root_navigator.dart';
 import 'package:mafqud/core/services/app_settings_store.dart';
 import 'package:mafqud/core/services/auth_session.dart';
 import 'package:mafqud/core/services/push_notifications_service.dart';
 import 'package:mafqud/core/services/app_notifications_store.dart';
-import 'package:mafqud/core/theme/app_theme.dart';
-import 'package:mafqud/core/widgets/firebase_setup_required_page.dart';
+import 'package:mafqud/core/services/supabase_config.dart';
+import 'package:mafqud/core/widgets/supabase_setup_required_page.dart';
 import 'package:mafqud/features/auth/presentation/pages/email_verification_pending_page.dart';
 import 'package:mafqud/features/auth/presentation/pages/login_page.dart';
+import 'package:mafqud/features/auth/presentation/pages/password_recovery_page.dart';
 import 'package:mafqud/features/posts/presentation/pages/home_page.dart';
 import 'package:mafqud/features/posts/presentation/pages/post_detail_page.dart';
-import 'package:mafqud/firebase_options.dart';
 import 'package:mafqud/generated/l10n.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await AppSettingsStore.instance.load();
-  await AppNotificationsStore.instance.load();
-
   try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    await AppSettingsStore.instance.load();
+    await AppNotificationsStore.instance.load();
 
-    // "Are you human?" without a visible CAPTCHA — Play Integrity
-    // (Android) / App Attest (iOS) silently attest that requests come
-    // from a real, unmodified copy of this app on a real device.
-    // Enforcement itself is a Console toggle, not code — see
-    // README_PHASE7.md for the exact steps and why it's off by
-    // default until you flip it (turning it on before every client
-    // has the SDK integrated would lock out real users).
-    await FirebaseAppCheck.instance.activate(
-      providerAndroid: kDebugMode
-          ? const AndroidDebugProvider()
-          : const AndroidPlayIntegrityProvider(),
-      providerApple: kDebugMode
-          ? const AppleDebugProvider()
-          : const AppleAppAttestProvider(),
-    );
+    if (!SupabaseConfig.isConfigured) {
+      runApp(const SupabaseSetupRequiredPage());
+      return;
+    }
 
-    // OneSignal is initialized after Firebase so Firebase Auth remains the
-    // source of identity while OneSignal handles push delivery.
+    await Supabase.initialize(
+      url: SupabaseConfig.url,
+      anonKey: SupabaseConfig.anonKey,
+    );
     await PushNotificationsService.instance.initialize();
     runApp(const ProviderScope(child: MafqudApp()));
-  } catch (error) {
-    // Firebase isn't configured yet (placeholder firebase_options.dart).
-    // Show clear setup instructions instead of a crash/white screen.
-    runApp(FirebaseSetupRequiredPage(error: error));
+  } catch (error, stackTrace) {
+    debugPrint('Application startup failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
+    runApp(const _StartupFailureApp());
   }
 }
 
@@ -82,6 +72,8 @@ class _MafqudAppState extends State<MafqudApp> with WidgetsBindingObserver {
   final _settings = AppSettingsStore.instance;
   final _auth = AuthSession.instance;
   String? _pushInitializedForUid;
+  late final StreamSubscription<AuthState> _authRouteSubscription;
+  bool _passwordRecoveryPending = false;
 
   @override
   void initState() {
@@ -89,6 +81,13 @@ class _MafqudAppState extends State<MafqudApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _settings.addListener(_rebuild);
     _auth.addListener(_onAuthChanged);
+    _authRouteSubscription = Supabase.instance.client.auth.onAuthStateChange
+        .listen((state) {
+          if (state.event == AuthChangeEvent.passwordRecovery) {
+            _passwordRecoveryPending = true;
+            _showPasswordRecovery();
+          }
+        });
     _onNavigatorReady();
   }
 
@@ -97,6 +96,7 @@ class _MafqudAppState extends State<MafqudApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _settings.removeListener(_rebuild);
     _auth.removeListener(_onAuthChanged);
+    _authRouteSubscription.cancel();
     super.dispose();
   }
 
@@ -132,7 +132,20 @@ class _MafqudAppState extends State<MafqudApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         PushNotificationsService.instance.onNavigatorReady();
+        _showPasswordRecovery();
       }
+    });
+  }
+
+  void _showPasswordRecovery() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_passwordRecoveryPending) return;
+      final navigator = rootNavigatorKey.currentState;
+      if (navigator == null) return;
+      _passwordRecoveryPending = false;
+      navigator.push(
+        MaterialPageRoute(builder: (_) => const PasswordRecoveryPage()),
+      );
     });
   }
 
@@ -160,52 +173,83 @@ class _MafqudAppState extends State<MafqudApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final locale = Locale(_settings.localeCode);
+    final foruiTheme = _settings.darkModeEnabled
+        ? FTheme.neutral.dark.touch
+        : FTheme.neutral.light.touch;
+    final mafqudTheme = FThemeData(
+      colors: foruiTheme.colors.copyWith(
+        primary: const Color(0xFF2563EB),
+        primaryForeground: const Color(0xFFFFFFFF),
+      ),
+      touch: true,
+      debugLabel: _settings.darkModeEnabled ? 'Mafqud Dark' : 'Mafqud Light',
+      typography: foruiTheme.typography,
+      icons: foruiTheme.icons,
+      style: foruiTheme.style,
+    );
 
-    return MaterialApp(
-      navigatorKey: rootNavigatorKey,
-      title: AppStrings.appName,
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: _settings.darkModeEnabled ? ThemeMode.dark : ThemeMode.light,
-      locale: locale,
-      supportedLocales: S.delegate.supportedLocales,
-      localizationsDelegates: const [
-        S.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+    return ScreenUtilInit(
+      designSize: const Size(390, 844),
+      minTextAdapt: true,
+      splitScreenMode: true,
       builder: (context, child) {
-        return Directionality(
-          textDirection: _settings.isArabic
-              ? TextDirection.rtl
-              : TextDirection.ltr,
-          child: child ?? const SizedBox.shrink(),
+        return MaterialApp(
+          navigatorKey: rootNavigatorKey,
+          title: AppStrings.appName,
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: _settings.darkModeEnabled
+              ? ThemeMode.dark
+              : ThemeMode.light,
+          locale: locale,
+          supportedLocales: S.delegate.supportedLocales,
+          localizationsDelegates: [
+            S.delegate,
+            ...FLocalizations.localizationsDelegates,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          builder: (context, child) {
+            return FTheme(
+              data: mafqudTheme,
+              child: FToaster(
+                child: FTooltipGroup(
+                  child: Directionality(
+                    textDirection: _settings.isArabic
+                        ? TextDirection.rtl
+                        : TextDirection.ltr,
+                    child: child ?? const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            );
+          },
+          onGenerateRoute: (settings) {
+            final postId = _extractPostId(settings.name);
+            if (postId != null && postId.isNotEmpty) {
+              return MaterialPageRoute(
+                builder: (_) => PostDetailPage(postId: postId),
+                settings: settings,
+              );
+            }
+            return null;
+          },
+          home: !_auth.isReady
+              ? const _SplashScreen()
+              : (!_auth.isLoggedIn
+                    ? const MafqudLoginPage()
+                    : (_auth.emailVerified
+                          ? const MafqudHomePage()
+                          : const EmailVerificationPendingPage())),
         );
       },
-      onGenerateRoute: (settings) {
-        final postId = _extractPostId(settings.name);
-        if (postId != null && postId.isNotEmpty) {
-          return MaterialPageRoute(
-            builder: (_) => PostDetailPage(postId: postId),
-            settings: settings,
-          );
-        }
-        return null;
-      },
-      home: !_auth.isReady
-          ? const _SplashScreen()
-          : (!_auth.isLoggedIn
-                ? const MafqudLoginPage()
-                : (_auth.emailVerified
-                      ? const MafqudHomePage()
-                      : const EmailVerificationPendingPage())),
     );
   }
 }
 
-/// Brief loading state shown only until the first Firebase auth-state
+/// Brief loading state shown only until the first Supabase auth-state
 /// event arrives, so an already-signed-in user never sees a flash of
 /// the login screen on cold start.
 class _SplashScreen extends StatelessWidget {
@@ -214,5 +258,42 @@ class _SplashScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(body: Center(child: CircularProgressIndicator()));
+  }
+}
+
+class _StartupFailureApp extends StatelessWidget {
+  const _StartupFailureApp();
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.cloud_off_rounded, size: 48),
+                  const SizedBox(height: 16),
+                  Text(
+                    'تعذر تشغيل التطبيق',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'تحقق من اتصال الإنترنت وإعدادات Supabase ثم أعد تحميل الصفحة.',
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -99,7 +99,7 @@ class _CategoryPill extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               label,
-              style: GoogleFonts.cairo(
+              style: GoogleFonts.notoNaskhArabic(
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                 color: isSelected ? t.brandOnPrimary : t.textSecondary,

@@ -1,13 +1,10 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
-/// A community. Persisted at `communities/{id}` in Firestore.
+/// A community persisted in Supabase's `communities` table.
 ///
-/// `adminUids`/`creatorUid` are real Firebase Auth uids — the old
+/// `adminUids`/`creatorUid` are real Supabase Auth UUIDs — the old
 /// implementation let anyone type an arbitrary name into an "Add
 /// Admin" box with zero link to an actual account, which meant the
 /// "Admin" badge was purely cosmetic and enforced nothing. Here,
-/// admin status is a real uid check, so it can actually gate actions
-/// (see `firestore.rules`).
+/// admin status is a real uid check and is enforced by database policies.
 class Community {
   const Community({
     required this.id,
@@ -32,7 +29,8 @@ class Community {
   final List<String> rules;
 
   bool get hasImage => imageUrl != null && imageUrl!.isNotEmpty;
-  bool isAdmin(String? uid) => uid != null && (uid == creatorUid || adminUids.contains(uid));
+  bool isAdmin(String? uid) =>
+      uid != null && (uid == creatorUid || adminUids.contains(uid));
 
   static List<String> defaultRules(bool isAr) => isAr
       ? const [
@@ -48,31 +46,30 @@ class Community {
           'Protect privacy: never post full IDs or sensitive personal documents.',
         ];
 
-  factory Community.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data() ?? const {};
-    final timestamp = data['createdAt'];
+  factory Community.fromRow(Map<String, dynamic> data) {
     return Community(
-      id: doc.id,
+      id: data['id'] as String,
       name: (data['name'] as String?) ?? '',
       description: (data['description'] as String?) ?? '',
-      creatorUid: (data['creatorUid'] as String?) ?? '',
-      adminUids: List<String>.from((data['adminUids'] as List?) ?? const []),
-      memberCount: (data['memberCount'] as num?)?.toInt() ?? 0,
-      createdAt: timestamp is Timestamp ? timestamp.toDate() : DateTime.now(),
-      imageUrl: data['imageUrl'] as String?,
+      creatorUid: (data['creator_uid'] as String?) ?? '',
+      adminUids: List<String>.from((data['admin_uids'] as List?) ?? const []),
+      memberCount: (data['member_count'] as num?)?.toInt() ?? 0,
+      createdAt: data['created_at'] == null
+          ? DateTime.now()
+          : DateTime.parse(data['created_at'] as String),
+      imageUrl: data['image_url'] as String?,
       rules: List<String>.from((data['rules'] as List?) ?? const []),
     );
   }
 
-  Map<String, dynamic> toFirestore() {
+  Map<String, dynamic> toRow() {
     return {
+      'id': id,
       'name': name,
       'description': description,
-      'creatorUid': creatorUid,
-      'adminUids': adminUids,
-      'memberCount': memberCount,
-      'createdAt': Timestamp.fromDate(createdAt),
-      if (imageUrl != null) 'imageUrl': imageUrl,
+      'creator_uid': creatorUid,
+      'admin_uids': adminUids,
+      if (imageUrl != null) 'image_url': imageUrl,
       if (rules.isNotEmpty) 'rules': rules,
     };
   }
