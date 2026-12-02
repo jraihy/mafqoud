@@ -186,10 +186,22 @@ class CommunityStatisticsPage extends ConsumerWidget {
                       padding: EdgeInsets.all(24),
                       child: Center(child: CircularProgressIndicator()),
                     ),
-                    error: (_, _) => _InfoMessage(
-                      message: isAr
-                          ? 'تعذر تحميل إحصائيات البلاغات.'
-                          : 'Couldn’t load report statistics.',
+                    error: (_, _) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _InfoMessage(
+                          message: isAr
+                              ? 'تعذر تحميل إحصائيات البلاغات.'
+                              : 'Couldn’t load report statistics.',
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => ref.invalidate(
+                            postsForCommunityProvider(communityId),
+                          ),
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: Text(isAr ? 'إعادة المحاولة' : 'Retry'),
+                        ),
+                      ],
                     ),
                     data: (posts) {
                       final missing = posts

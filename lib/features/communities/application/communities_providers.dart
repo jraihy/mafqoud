@@ -234,46 +234,54 @@ class AdminController extends AsyncNotifier<void> {
   Future<bool> promote(String communityId, String targetUid) async {
     final myUid = ref.read(supabaseUserStreamProvider).value?.id;
     if (myUid == null) return false;
-    final community = await ref
-        .read(communitiesRepositoryProvider)
-        .watchById(communityId)
-        .first;
+    final repo = ref.read(communitiesRepositoryProvider);
+    final community = await repo.fetchByIdOnce(communityId);
+    if (!ref.mounted) return false;
     if (community == null || !community.isAdmin(myUid)) return false;
 
-    await ref
-        .read(communitiesRepositoryProvider)
-        .promoteToAdmin(communityId, targetUid);
-    return true;
+    state = const AsyncLoading();
+    final result = await AsyncValue.guard(
+      () => repo.promoteToAdmin(communityId, targetUid),
+    );
+    if (!ref.mounted) return !result.hasError;
+    state = result.hasError ? result : const AsyncData(null);
+    return !result.hasError;
   }
 
   Future<bool> demote(String communityId, String targetUid) async {
     final myUid = ref.read(supabaseUserStreamProvider).value?.id;
     if (myUid == null) return false;
-    final community = await ref
-        .read(communitiesRepositoryProvider)
-        .watchById(communityId)
-        .first;
+    final repo = ref.read(communitiesRepositoryProvider);
+    final community = await repo.fetchByIdOnce(communityId);
+    if (!ref.mounted) return false;
     if (community == null || !community.isAdmin(myUid)) return false;
     if (targetUid == community.creatorUid) return false;
 
-    await ref
-        .read(communitiesRepositoryProvider)
-        .demoteAdmin(communityId, targetUid);
-    return true;
+    state = const AsyncLoading();
+    final result = await AsyncValue.guard(
+      () => repo.demoteAdmin(communityId, targetUid),
+    );
+    if (!ref.mounted) return !result.hasError;
+    state = result.hasError ? result : const AsyncData(null);
+    return !result.hasError;
   }
 
   Future<bool> removeMember(String communityId, String targetUid) async {
     final myUid = ref.read(supabaseUserStreamProvider).value?.id;
     if (myUid == null) return false;
-    final community = await ref
-        .read(communitiesRepositoryProvider)
-        .watchById(communityId)
-        .first;
+    final repo = ref.read(communitiesRepositoryProvider);
+    final community = await repo.fetchByIdOnce(communityId);
+    if (!ref.mounted) return false;
     if (community == null || !community.isAdmin(myUid)) return false;
     if (targetUid == community.creatorUid) return false;
 
-    await ref.read(communitiesRepositoryProvider).leave(communityId, targetUid);
-    return true;
+    state = const AsyncLoading();
+    final result = await AsyncValue.guard(
+      () => repo.removeMember(communityId, targetUid),
+    );
+    if (!ref.mounted) return !result.hasError;
+    state = result.hasError ? result : const AsyncData(null);
+    return !result.hasError;
   }
 }
 

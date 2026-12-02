@@ -862,6 +862,64 @@ class _CommunityCardState extends ConsumerState<_CommunityCard> {
   }
 }
 
+class _ExpandedAdminBadges extends ConsumerWidget {
+  const _ExpandedAdminBadges({required this.community});
+
+  final Community community;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final membersAsync = ref.watch(communityMembersProvider(community.id));
+    return membersAsync.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+      data: (members) {
+        final admins = members.where((m) => community.isAdmin(m.uid)).toList();
+        if (admins.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: admins.map((a) {
+              return Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: t.brandPrimary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.shield_outlined,
+                      size: 11,
+                      color: t.brandPrimary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      a.displayName,
+                      style: GoogleFonts.cairo(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: t.brandPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
+        );
+      },
+    );
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Action button (Join / Enter)
 // ─────────────────────────────────────────────────────────────────────────────

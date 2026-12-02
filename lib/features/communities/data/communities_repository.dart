@@ -92,6 +92,14 @@ class CommunitiesRepository {
         .eq('uid', uid);
   }
 
+  Future<void> removeMember(String communityId, String targetUid) async {
+    await _client
+        .from('community_members')
+        .delete()
+        .eq('community_id', communityId)
+        .eq('uid', targetUid);
+  }
+
   Future<void> promoteToAdmin(String communityId, String uid) async {
     await _client.rpc(
       'promote_community_admin',
