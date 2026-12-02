@@ -1,27 +1,133 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { handlePreflight, jsonResponse } from "../_shared/cors.ts";
 
 type NotificationRecipient = {
   id: string;
   user_id: string;
 };
 
+type PublicPostContext = {
+  id: string;
+  owner_uid: string;
+  latitude: number | null;
+  longitude: number | null;
+};
+
 const pageSize = 1000;
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+async function timingSafeEqual(a: string, b: string): Promise<boolean> {
+  const encoder = new TextEncoder();
+  const [hashA, hashB] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(a)),
+    crypto.subtle.digest("SHA-256", encoder.encode(b)),
+  ]);
+  const bytesA = new Uint8Array(hashA);
+  const bytesB = new Uint8Array(hashB);
+  let diff = 0;
+  for (let i = 0; i < bytesA.length; i++) {
+    diff |= bytesA[i] ^ bytesB[i];
+  }
+  return diff === 0;
+}
+
+function haversineKm(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number,
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(Math.min(1, Math.max(0, a))));
+}
+
+async function fetchBlockedUserIds(
+  client: SupabaseClient,
+  ownerUid: string,
+): Promise<Set<string>> {
+  const blocked = new Set<string>();
+  const { data, error } = await client
+    .from("blocked_users")
+    .select("uid, blocked_uid")
+    .or(`uid.eq.${ownerUid},blocked_uid.eq.${ownerUid}`);
+  if (error) throw error;
+  for (const row of data ?? []) {
+    if (row.uid === ownerUid && row.blocked_uid) blocked.add(row.blocked_uid);
+    if (row.blocked_uid === ownerUid && row.uid) blocked.add(row.uid);
+  }
+  return blocked;
+}
+
+async function fetchNearbyNotifiedUserIds(
+  client: SupabaseClient,
+  postId: string,
+): Promise<Set<string>> {
+  const notified = new Set<string>();
+  const { data, error } = await client
+    .from("notifications")
+    .select("user_id")
+    .eq("report_id", postId)
+    .like("id", `nearby_${postId}_%`);
+  if (error) throw error;
+  for (const row of data ?? []) {
+    if (row.user_id) notified.add(row.user_id);
+  }
+  return notified;
+}
 
 async function fetchPublicRecipientIds(
   client: SupabaseClient,
+  post: PublicPostContext,
+  blockedIds: Set<string>,
 ): Promise<string[]> {
+  const alreadyNearbyNotified = await fetchNearbyNotifiedUserIds(client, post.id);
+  const hasPostCoords = typeof post.latitude === "number" &&
+    typeof post.longitude === "number" &&
+    post.latitude >= -90 && post.latitude <= 90 &&
+    post.longitude >= -180 && post.longitude <= 180;
   const ids: string[] = [];
 
   for (let offset = 0;; offset += pageSize) {
     const { data, error } = await client
       .from("profiles")
-      .select("id")
+      .select("id, home_latitude, home_longitude, notify_radius_km")
+      .eq("nearby_alerts_enabled", true)
       .order("id")
       .range(offset, offset + pageSize - 1);
     if (error) throw error;
 
-    ids.push(...(data ?? []).map((profile) => profile.id));
+    for (const profile of data ?? []) {
+      const uid = profile.id as string;
+      if (uid === post.owner_uid || blockedIds.has(uid) || alreadyNearbyNotified.has(uid)) {
+        continue;
+      }
+      if (
+        hasPostCoords &&
+        typeof profile.home_latitude === "number" &&
+        typeof profile.home_longitude === "number"
+      ) {
+        const radiusKm = typeof profile.notify_radius_km === "number"
+          ? profile.notify_radius_km
+          : 10;
+        const dist = haversineKm(
+          post.latitude!,
+          post.longitude!,
+          profile.home_latitude,
+          profile.home_longitude,
+        );
+        if (dist > radiusKm) continue;
+      }
+      ids.push(uid);
+    }
     if (!data || data.length < pageSize) return ids;
   }
 }
@@ -73,16 +179,16 @@ async function recordFailure(
 }
 
 Deno.serve(async (request) => {
-  const preflight = handlePreflight(request);
-  if (preflight) return preflight;
   if (request.method !== "POST") {
     return jsonResponse({ error: "method_not_allowed" }, 405);
   }
 
   const webhookSecret = Deno.env.get("NOTIFICATION_WEBHOOK_SECRET");
+  const providedSecret = request.headers.get("x-notification-secret");
   if (
     !webhookSecret ||
-    request.headers.get("x-notification-secret") !== webhookSecret
+    !providedSecret ||
+    !(await timingSafeEqual(providedSecret, webhookSecret))
   ) {
     return jsonResponse({ error: "unauthorized" }, 401);
   }
@@ -112,7 +218,7 @@ Deno.serve(async (request) => {
   const { data: post, error: postError } = await client
     .from("posts")
     .select(
-      "id, owner_uid, title, reporter_name, status, audience, community_id, recipient_user_ids",
+      "id, owner_uid, title, reporter_name, status, audience, community_id, recipient_user_ids, latitude, longitude",
     )
     .eq("id", postId)
     .maybeSingle();
@@ -127,7 +233,9 @@ Deno.serve(async (request) => {
   }
 
   let recipientIds: string[];
+  let blockedIds: Set<string>;
   try {
+    blockedIds = await fetchBlockedUserIds(client, post.owner_uid);
     if (post.audience === "specific") {
       recipientIds = post.recipient_user_ids ?? [];
     } else if (post.audience === "community") {
@@ -139,7 +247,7 @@ Deno.serve(async (request) => {
         post.community_id,
       );
     } else if (post.audience === "public") {
-      recipientIds = await fetchPublicRecipientIds(client);
+      recipientIds = await fetchPublicRecipientIds(client, post, blockedIds);
     } else {
       return jsonResponse({ error: "unsupported_post_audience" }, 422);
     }
@@ -150,7 +258,7 @@ Deno.serve(async (request) => {
   }
 
   recipientIds = [...new Set(recipientIds)].filter((id) =>
-    id !== post.owner_uid
+    id !== post.owner_uid && !blockedIds.has(id)
   );
   if (recipientIds.length === 0) {
     return jsonResponse({ recipients: 0, sent: 0 });
@@ -179,7 +287,8 @@ Deno.serve(async (request) => {
     ? "community_post"
     : "post";
   const oneSignalAppId = Deno.env.get("ONESIGNAL_APP_ID");
-  const oneSignalApiKey = Deno.env.get("ONESIGNAL_REST_API_KEY");
+  const oneSignalApiKey = Deno.env.get("ONESIGNAL_REST_API_KEY") ??
+    Deno.env.get("ONESIGNAL_API_KEY");
   let sentCount = 0;
   let failedCount = 0;
 
@@ -252,6 +361,7 @@ Deno.serve(async (request) => {
           contents: { ar: bodyAr, en: bodyEn },
           data: { type: "post", post_id: post.id },
         }),
+        signal: AbortSignal.timeout(10000),
       });
       const responseText = await response.text();
       if (!response.ok) {

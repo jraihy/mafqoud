@@ -52,64 +52,117 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
   Future<void> _openForgotPassword(bool isAr) async {
     final controller = TextEditingController(text: _emailController.text);
     final t = context.tokens;
+    bool? sent;
 
-    final sent = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: Text(isAr ? 'استعادة كلمة المرور' : 'Reset your password'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                isAr
-                    ? 'أدخل بريدك الإلكتروني وسنرسل لك رابط إعادة التعيين.'
-                    : 'Enter your email and we\'ll send a reset link.',
-                style: TextStyle(fontSize: 13, color: t.textSecondary),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              AppTextField(
-                label: isAr ? 'البريد الإلكتروني' : 'Email address',
-                controller: controller,
-                prefixIcon: Icons.email_outlined,
-                keyboardType: TextInputType.emailAddress,
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(isAr ? 'إلغاء' : 'Cancel'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                final email = controller.text.trim();
-                if (email.isEmpty || !email.contains('@')) return;
-                final failure = await ref
-                    .read(authFormControllerProvider.notifier)
-                    .sendPasswordReset(email);
-                if (dialogContext.mounted) {
-                  Navigator.pop(dialogContext, failure == null);
-                }
-              },
-              child: Text(isAr ? 'إرسال' : 'Send'),
-            ),
-          ],
-        );
-      },
-    );
+    try {
+      sent = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) {
+          String? errorText;
+          bool isSending = false;
 
-    if (!mounted || sent == null) return;
+          return StatefulBuilder(
+            builder: (ctx, setDialogState) {
+              return AlertDialog(
+                title: Text(
+                  isAr ? 'استعادة كلمة المرور' : 'Reset your password',
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      isAr
+                          ? 'أدخل بريدك الإلكتروني وسنرسل لك رابط إعادة التعيين.'
+                          : 'Enter your email and we\'ll send a reset link.',
+                      style: TextStyle(fontSize: 13, color: t.textSecondary),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    AppTextField(
+                      label: isAr ? 'البريد الإلكتروني' : 'Email address',
+                      controller: controller,
+                      prefixIcon: Icons.email_outlined,
+                      keyboardType: TextInputType.emailAddress,
+                      onChanged: (_) {
+                        if (errorText != null) {
+                          setDialogState(() => errorText = null);
+                        }
+                      },
+                    ),
+                    if (errorText != null) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        errorText!,
+                        style: TextStyle(fontSize: 12, color: t.danger),
+                      ),
+                    ],
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: isSending
+                        ? null
+                        : () => Navigator.pop(dialogContext),
+                    child: Text(isAr ? 'إلغاء' : 'Cancel'),
+                  ),
+                  FilledButton(
+                    onPressed: isSending
+                        ? null
+                        : () async {
+                            final email = controller.text.trim();
+                            if (email.isEmpty ||
+                                !RegExp(
+                                  r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                                ).hasMatch(email)) {
+                              setDialogState(
+                                () => errorText = isAr
+                                    ? 'أدخل بريداً إلكترونياً صالحاً'
+                                    : 'Enter a valid email address',
+                              );
+                              return;
+                            }
+                            setDialogState(() {
+                              errorText = null;
+                              isSending = true;
+                            });
+                            final failure = await ref
+                                .read(authFormControllerProvider.notifier)
+                                .sendPasswordReset(email);
+                            if (!dialogContext.mounted) return;
+                            if (failure == null) {
+                              Navigator.pop(dialogContext, true);
+                            } else {
+                              setDialogState(() {
+                                isSending = false;
+                                errorText = failure.message(isAr);
+                              });
+                            }
+                          },
+                    child: isSending
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(isAr ? 'إرسال' : 'Send'),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      controller.dispose();
+    }
+
+    if (!mounted || sent != true) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          sent
-              ? (isAr
-                    ? 'تم إرسال رابط إعادة التعيين إلى بريدك.'
-                    : 'Password reset link sent to your email.')
-              : (isAr
-                    ? 'تعذر إرسال الرابط. تحقق من البريد المدخل.'
-                    : 'Couldn\'t send the link. Check the email.'),
+          isAr
+              ? 'تم إرسال رابط إعادة التعيين إلى بريدك.'
+              : 'Password reset link sent to your email.',
         ),
       ),
     );

@@ -30,9 +30,16 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>com.mafqud.app</string>
+				<string>mafqud</string>
 			</array>
 		</dict>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Mafqud needs camera access to take photos for missing and found reports and profile avatars.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Mafqud needs photo library access to attach photos to missing and found reports and profile avatars.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Mafqud uses your location to pin report locations and send nearby missing-person alerts.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

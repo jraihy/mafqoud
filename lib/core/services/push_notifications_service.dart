@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mafqud/core/navigation/root_navigator.dart';
 import 'package:mafqud/core/services/app_notifications_store.dart';
+import 'package:mafqud/core/services/auth_session.dart';
 import 'package:mafqud/features/posts/presentation/pages/post_detail_page.dart';
 import 'package:onesignal_flutter/onesignal_flutter.dart';
 
@@ -32,9 +33,14 @@ class PushNotificationsService {
   Future<void> initialize() async {
     if (_initialized || !isConfigured) return;
 
-    await OneSignal.initialize(_appId);
-    _registerListeners();
-    _initialized = true;
+    try {
+      await OneSignal.initialize(_appId);
+      _registerListeners();
+      _initialized = true;
+    } catch (error, stackTrace) {
+      debugPrint('OneSignal initialization failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
   }
 
   /// Associates the currently authenticated Supabase user with OneSignal.
@@ -152,12 +158,23 @@ class PushNotificationsService {
 
   void _onForegroundNotification(OSNotificationWillDisplayEvent event) {
     final notification = event.notification;
-    final title = notification.title?.trim();
-    if (title != null && title.isNotEmpty) {
-      AppNotificationsStore.instance.push(
-        title,
-        type: notification.additionalData?['type']?.toString() ?? 'system',
-        data: notification.additionalData ?? const {},
+    final title = notification.title?.trim() ?? '';
+    final body = notification.body?.trim() ?? '';
+    final message = title.isNotEmpty && body.isNotEmpty
+        ? '$title — $body'
+        : (title.isNotEmpty ? title : body);
+    if (message.isNotEmpty) {
+      unawaited(
+        AppNotificationsStore.instance
+            .push(
+              message,
+              type:
+                  notification.additionalData?['type']?.toString() ?? 'system',
+              data: notification.additionalData ?? const {},
+            )
+            .catchError(
+              (Object e) => debugPrint('Local notification store failed: $e'),
+            ),
       );
     }
 
@@ -172,17 +189,13 @@ class PushNotificationsService {
 
     if (type == 'post' && postId != null && postId.isNotEmpty) {
       _navigateToPost(postId);
-      return;
     }
-
-    // Keep the payload queued for future deep-link handlers (community,
-    // comment, profile, etc.) instead of silently losing it.
-    _pendingNotificationData = data;
   }
 
   void _navigateToPost(String postId) {
+    final auth = AuthSession.instance;
     final navigator = rootNavigatorKey.currentState;
-    if (navigator == null) {
+    if (navigator == null || !auth.isLoggedIn || !auth.emailVerified) {
       _pendingNotificationData = <String, dynamic>{
         'type': 'post',
         'postId': postId,

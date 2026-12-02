@@ -25,60 +25,78 @@ class PostsRepository {
     if (category != null) query = query.eq('category', category.storageValue);
     return query
         .order('created_at', ascending: false)
+        .limit(50)
         .map((rows) => rows.map(ReportPost.fromRow).toList());
   }
 
   Stream<List<ReportPost>> watchHomeFeed(Set<String> joinedCommunityIds) {
-    final controller = StreamController<List<ReportPost>>.broadcast();
+    late final StreamController<List<ReportPost>> controller;
     final publicPosts = <String, ReportPost>{};
     final communityPosts = <String, ReportPost>{};
     final subscriptions = <StreamSubscription<dynamic>>[];
 
     void emit() {
+      if (controller.isClosed) return;
       final merged = <String, ReportPost>{
         ...publicPosts,
         ...communityPosts,
       }.values.toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      controller.add(merged);
+      if (!controller.isClosed) {
+        controller.add(merged);
+      }
     }
 
-    subscriptions.add(
-      watchPublicFeed().listen((posts) {
-        publicPosts
-          ..clear()
-          ..addEntries(posts.map((post) => MapEntry(post.id, post)));
-        emit();
-      }, onError: controller.addError),
+    void handleError(Object error, StackTrace stackTrace) {
+      if (!controller.isClosed) {
+        controller.addError(error, stackTrace);
+      }
+    }
+
+    controller = StreamController<List<ReportPost>>(
+      onListen: () {
+        subscriptions.add(
+          watchPublicFeed().listen((posts) {
+            publicPosts
+              ..clear()
+              ..addEntries(posts.map((post) => MapEntry(post.id, post)));
+            emit();
+          }, onError: handleError),
+        );
+
+        final ids = joinedCommunityIds.toList();
+        for (var i = 0; i < ids.length; i += 100) {
+          final chunk = ids.skip(i).take(100).toList();
+          final subscription = _client
+              .from('posts')
+              .stream(primaryKey: ['id'])
+              .inFilter('community_id', chunk)
+              .order('created_at', ascending: false)
+              .limit(50)
+              .listen((rows) {
+                communityPosts.removeWhere(
+                  (_, post) => chunk.contains(post.communityId),
+                );
+                for (final post in rows.map(ReportPost.fromRow)) {
+                  if (post.audience == PostAudience.community) {
+                    communityPosts[post.id] = post;
+                  }
+                }
+                emit();
+              }, onError: handleError);
+          subscriptions.add(subscription);
+        }
+      },
+      onCancel: () async {
+        await Future.wait(
+          subscriptions.map((subscription) => subscription.cancel()),
+        );
+        subscriptions.clear();
+        if (!controller.isClosed) {
+          await controller.close();
+        }
+      },
     );
 
-    final ids = joinedCommunityIds.toList();
-    for (var i = 0; i < ids.length; i += 100) {
-      final chunk = ids.skip(i).take(100).toList();
-      final subscription = _client
-          .from('posts')
-          .stream(primaryKey: ['id'])
-          .inFilter('community_id', chunk)
-          .order('created_at', ascending: false)
-          .listen((rows) {
-            communityPosts.removeWhere(
-              (_, post) => chunk.contains(post.communityId),
-            );
-            for (final post in rows.map(ReportPost.fromRow)) {
-              if (post.audience == PostAudience.community) {
-                communityPosts[post.id] = post;
-              }
-            }
-            emit();
-          }, onError: controller.addError);
-      subscriptions.add(subscription);
-    }
-
-    controller.onCancel = () async {
-      await Future.wait(
-        subscriptions.map((subscription) => subscription.cancel()),
-      );
-      await controller.close();
-    };
     return controller.stream;
   }
 
@@ -88,6 +106,7 @@ class PostsRepository {
         .stream(primaryKey: ['id'])
         .eq('community_id', communityId)
         .order('created_at', ascending: false)
+        .limit(50)
         .map((rows) => rows.map(ReportPost.fromRow).toList());
   }
 
@@ -97,6 +116,7 @@ class PostsRepository {
         .stream(primaryKey: ['id'])
         .eq('owner_uid', uid)
         .order('created_at', ascending: false)
+        .limit(50)
         .map((rows) => rows.map(ReportPost.fromRow).toList());
   }
 
@@ -129,11 +149,15 @@ class PostsRepository {
   }) async {
     final payload = <String, dynamic>{
       'resolution': resolution.storageValue,
-      'resolved_at': resolution == PostResolution.open
-          ? null
-          : DateTime.now().toUtc().toIso8601String(),
+      'resolved_at': resolution.isClosed
+          ? DateTime.now().toUtc().toIso8601String()
+          : null,
     };
-    if (closingReason != null) payload['closing_reason'] = closingReason;
+    if (resolution == PostResolution.open) {
+      payload['closing_reason'] = '';
+    } else if (closingReason != null) {
+      payload['closing_reason'] = closingReason;
+    }
     await _client.from('posts').update(payload).eq('id', postId);
   }
 
@@ -142,6 +166,7 @@ class PostsRepository {
         .from('posts')
         .stream(primaryKey: ['id'])
         .eq('id', id)
+        .limit(1)
         .map((rows) => rows.isEmpty ? null : ReportPost.fromRow(rows.first));
   }
 
@@ -215,7 +240,13 @@ class PostsRepository {
         .stream(primaryKey: ['uid', 'post_id'])
         .eq('uid', uid)
         .order('saved_at', ascending: false)
-        .map((rows) => rows.map((row) => row['post_id'] as String).toList());
+        .limit(50)
+        .map(
+          (rows) => rows
+              .map((row) => row['post_id']?.toString())
+              .whereType<String>()
+              .toList(),
+        );
   }
 
   Future<void> setSaved({

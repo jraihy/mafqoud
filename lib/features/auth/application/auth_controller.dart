@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mafqud/features/auth/data/auth_repository.dart';
 import 'package:mafqud/features/auth/data/email_eligibility_repository.dart';
@@ -41,10 +42,18 @@ class AuthFormController extends AsyncNotifier<void> {
       await ref
           .read(authRepositoryProvider)
           .signIn(email: email, password: password);
+      if (!ref.mounted) return null;
       state = const AsyncData(null);
       return null;
-    } on AuthFailure catch (failure) {
-      state = AsyncError(failure, StackTrace.current);
+    } on AuthFailure catch (failure, stackTrace) {
+      if (!ref.mounted) return failure;
+      state = AsyncError(failure, stackTrace);
+      return failure;
+    } catch (error, stackTrace) {
+      debugPrint('Unexpected signIn error: $error');
+      const failure = AuthFailure('unknown');
+      if (!ref.mounted) return failure;
+      state = AsyncError(failure, stackTrace);
       return failure;
     }
   }
@@ -60,14 +69,24 @@ class AuthFormController extends AsyncNotifier<void> {
       await ref
           .read(emailEligibilityRepositoryProvider)
           .checkEligibility(email);
-    } on EmailNotEligibleException catch (e) {
+    } on EmailNotEligibleException catch (e, stackTrace) {
       final failure = AuthFailure(e.reason);
-      state = AsyncError(failure, StackTrace.current);
+      if (!ref.mounted) return failure;
+      state = AsyncError(failure, stackTrace);
       return failure;
-    } on AuthFailure catch (failure) {
-      state = AsyncError(failure, StackTrace.current);
+    } on AuthFailure catch (failure, stackTrace) {
+      if (!ref.mounted) return failure;
+      state = AsyncError(failure, stackTrace);
+      return failure;
+    } catch (error, stackTrace) {
+      debugPrint('Unexpected email eligibility error: $error');
+      const failure = AuthFailure('unknown');
+      if (!ref.mounted) return failure;
+      state = AsyncError(failure, stackTrace);
       return failure;
     }
+
+    if (!ref.mounted) return null;
 
     try {
       await ref
@@ -78,10 +97,18 @@ class AuthFormController extends AsyncNotifier<void> {
             phone: phone,
             password: password,
           );
+      if (!ref.mounted) return null;
       state = const AsyncData(null);
       return null;
-    } on AuthFailure catch (failure) {
-      state = AsyncError(failure, StackTrace.current);
+    } on AuthFailure catch (failure, stackTrace) {
+      if (!ref.mounted) return failure;
+      state = AsyncError(failure, stackTrace);
+      return failure;
+    } catch (error, stackTrace) {
+      debugPrint('Unexpected register error: $error');
+      const failure = AuthFailure('unknown');
+      if (!ref.mounted) return failure;
+      state = AsyncError(failure, stackTrace);
       return failure;
     }
   }
@@ -90,10 +117,18 @@ class AuthFormController extends AsyncNotifier<void> {
     state = const AsyncLoading();
     try {
       await ref.read(authRepositoryProvider).sendPasswordResetEmail(email);
+      if (!ref.mounted) return null;
       state = const AsyncData(null);
       return null;
-    } on AuthFailure catch (failure) {
-      state = AsyncError(failure, StackTrace.current);
+    } on AuthFailure catch (failure, stackTrace) {
+      if (!ref.mounted) return failure;
+      state = AsyncError(failure, stackTrace);
+      return failure;
+    } catch (error, stackTrace) {
+      debugPrint('Unexpected sendPasswordReset error: $error');
+      const failure = AuthFailure('unknown');
+      if (!ref.mounted) return failure;
+      state = AsyncError(failure, stackTrace);
       return failure;
     }
   }
@@ -114,12 +149,26 @@ class GoogleSignInController extends AsyncNotifier<void> {
     state = const AsyncLoading();
     try {
       await ref.read(authRepositoryProvider).signInWithGoogle();
+      if (!ref.mounted) return null;
       ref.invalidate(currentUserProfileProvider);
       state = const AsyncData(null);
       return null;
-    } on AuthFailure catch (failure) {
-      state = AsyncError(failure, StackTrace.current);
-      return failure.code == 'cancelled' ? null : failure;
+    } on AuthFailure catch (failure, stackTrace) {
+      if (!ref.mounted) {
+        return failure.code == 'cancelled' ? null : failure;
+      }
+      if (failure.code == 'cancelled') {
+        state = const AsyncData(null);
+        return null;
+      }
+      state = AsyncError(failure, stackTrace);
+      return failure;
+    } catch (error, stackTrace) {
+      debugPrint('Unexpected Google sign-in error: $error');
+      const failure = AuthFailure('unknown');
+      if (!ref.mounted) return failure;
+      state = AsyncError(failure, stackTrace);
+      return failure;
     }
   }
 }
@@ -139,11 +188,23 @@ class LinkedAccountsController extends AsyncNotifier<void> {
     state = const AsyncLoading();
     try {
       await ref.read(authRepositoryProvider).linkGoogleAccount();
+      if (!ref.mounted) return null;
       state = const AsyncData(null);
       return null;
-    } on AuthFailure catch (failure) {
-      state = AsyncError(failure, StackTrace.current);
-      return failure.code == 'cancelled' ? null : failure;
+    } on AuthFailure catch (failure, stackTrace) {
+      if (!ref.mounted) return failure;
+      if (failure.code == 'cancelled') {
+        state = const AsyncData(null);
+        return const AuthFailure('cancelled');
+      }
+      state = AsyncError(failure, stackTrace);
+      return failure;
+    } catch (error, stackTrace) {
+      debugPrint('Unexpected linkGoogle error: $error');
+      const failure = AuthFailure('unknown');
+      if (!ref.mounted) return failure;
+      state = AsyncError(failure, stackTrace);
+      return failure;
     }
   }
 
@@ -151,10 +212,18 @@ class LinkedAccountsController extends AsyncNotifier<void> {
     state = const AsyncLoading();
     try {
       await ref.read(authRepositoryProvider).unlinkGoogleAccount();
+      if (!ref.mounted) return null;
       state = const AsyncData(null);
       return null;
-    } on AuthFailure catch (failure) {
-      state = AsyncError(failure, StackTrace.current);
+    } on AuthFailure catch (failure, stackTrace) {
+      if (!ref.mounted) return failure;
+      state = AsyncError(failure, stackTrace);
+      return failure;
+    } catch (error, stackTrace) {
+      debugPrint('Unexpected unlinkGoogle error: $error');
+      const failure = AuthFailure('unknown');
+      if (!ref.mounted) return failure;
+      state = AsyncError(failure, stackTrace);
       return failure;
     }
   }
@@ -178,6 +247,7 @@ class EmailVerificationController extends AsyncNotifier<void> {
           .read(authRepositoryProvider)
           .resendVerificationEmail(email: email),
     );
+    if (!ref.mounted) return !result.hasError;
     state = result.hasError ? result : const AsyncData(null);
     return !result.hasError;
   }

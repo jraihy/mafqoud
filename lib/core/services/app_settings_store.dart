@@ -18,10 +18,10 @@ class AppSettingsStore extends ChangeNotifier {
   bool soundVibrationEnabled = true;
   bool emailDigestEnabled = false;
   bool locationEnabled = false;
-  bool darkModeEnabled = false;
+  bool darkModeEnabled = true;
   bool hideEmail = false;
   bool hidePhone = false;
-  String localeCode = 'ar';
+  String localeCode = 'en';
 
   bool _loaded = false;
   bool get isLoaded => _loaded;

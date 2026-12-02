@@ -870,7 +870,7 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
               ),
               const SizedBox(height: 16),
               ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.38),
+                constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.38),
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: _controllers.length,

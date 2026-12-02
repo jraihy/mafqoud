@@ -13,6 +13,7 @@ class CommentsRepository {
         .stream(primaryKey: ['id'])
         .eq('post_id', postId)
         .order('created_at', ascending: false)
+        .limit(100)
         .map((rows) => rows.map(PostComment.fromRow).toList());
   }
 

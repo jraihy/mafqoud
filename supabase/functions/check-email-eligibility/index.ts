@@ -1,3 +1,5 @@
+import { handlePreflight, jsonResponse } from '../_shared/cors.ts';
+
 const domainListUrl =
   'https://disposable.github.io/disposable-email-domains/domains.txt';
 const cacheDurationMs = 24 * 60 * 60 * 1000;
@@ -54,14 +56,19 @@ async function getDisposableDomains(): Promise<Set<string>> {
 }
 
 async function hasMxRecord(domain: string): Promise<boolean> {
-  const response = await fetch(
-    `https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=MX`,
-    { signal: AbortSignal.timeout(8000) },
-  );
-  if (!response.ok) return false;
-  const result = await response.json();
-  return result.Status === 0 && Array.isArray(result.Answer) &&
-    result.Answer.some((record: { type?: number }) => record.type === 15);
+  try {
+    const response = await fetch(
+      `https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=MX`,
+      { signal: AbortSignal.timeout(5000) },
+    );
+    if (!response.ok) return false;
+    const result = await response.json();
+    return result.Status === 0 && Array.isArray(result.Answer) &&
+      result.Answer.some((record: { type?: number }) => record.type === 15);
+  } catch (error) {
+    console.warn('MX record lookup failed:', error);
+    return false;
+  }
 }
 
 Deno.serve(async (request) => {
@@ -96,5 +103,3 @@ Deno.serve(async (request) => {
   }
   return jsonResponse({ eligible: true });
 });
-import { handlePreflight, jsonResponse } from '../_shared/cors.ts';
-

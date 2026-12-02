@@ -108,7 +108,7 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
           builder: (context, setInnerState) {
             return Padding(
               padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+                bottom: MediaQuery.viewInsetsOf(context).bottom + 20,
                 left: 20,
                 right: 20,
                 top: 20,
@@ -258,7 +258,7 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
         ref.watch(blockedUserIdsProvider).value ?? const <String>{};
     final filtered = posts.where((p) {
       if (blockedIds.contains(p.ownerUid)) return false;
-      if (p.resolution == PostResolution.closed &&
+      if (p.resolution.isClosed &&
           _debouncedQuery.isEmpty &&
           _statusFilter == null) {
         return false;
@@ -307,12 +307,76 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
 
   Future<void> _onSortSelected(FeedSortOption sort) async {
     if (sort == FeedSortOption.nearest && _userPosition == null) {
+      final isAr = ref.read(isArabicProvider);
       try {
+        if (!await Geolocator.isLocationServiceEnabled()) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  isAr
+                      ? 'فعّل خدمة الموقع للترتيب حسب الأقرب.'
+                      : 'Enable location services to sort by nearest.',
+                ),
+                action: SnackBarAction(
+                  label: isAr ? 'فتح الإعدادات' : 'Open Settings',
+                  onPressed: Geolocator.openLocationSettings,
+                ),
+              ),
+            );
+          }
+          return;
+        }
+        var permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) {
+          permission = await Geolocator.requestPermission();
+        }
+        if (permission == LocationPermission.denied ||
+            permission == LocationPermission.deniedForever) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  isAr
+                      ? 'يجب السماح بالوصول للموقع للترتيب حسب الأقرب.'
+                      : 'Location permission is required to sort by nearest.',
+                ),
+                action: SnackBarAction(
+                  label: isAr ? 'فتح الإعدادات' : 'Open Settings',
+                  onPressed: Geolocator.openAppSettings,
+                ),
+              ),
+            );
+          }
+          return;
+        }
         final pos =
             await Geolocator.getLastKnownPosition() ??
             await Geolocator.getCurrentPosition();
-        if (mounted) setState(() => _userPosition = pos);
-      } catch (_) {}
+        if (!mounted) return;
+        setState(() {
+          _userPosition = pos;
+          _feedSort = sort;
+        });
+        return;
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                isAr
+                    ? 'تعذر تحديد موقعك الحالي.'
+                    : 'Could not determine your current location.',
+              ),
+              action: SnackBarAction(
+                label: isAr ? 'فتح الإعدادات' : 'Open Settings',
+                onPressed: Geolocator.openAppSettings,
+              ),
+            ),
+          );
+        }
+        return;
+      }
     }
     if (mounted) setState(() => _feedSort = sort);
   }
@@ -741,9 +805,23 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
                           .value
                           ?.id;
                       if (uid != null) {
-                        await ref
-                            .read(notificationsRepositoryProvider)
-                            .markAllRead(uid);
+                        try {
+                          await ref
+                              .read(notificationsRepositoryProvider)
+                              .markAllRead(uid);
+                        } catch (_) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  isAr
+                                      ? 'تعذر تحديث الإشعارات. حاول مرة أخرى.'
+                                      : 'Couldn\'t update notifications. Try again.',
+                                ),
+                              ),
+                            );
+                          }
+                        }
                       }
                     },
             ),
@@ -866,7 +944,11 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
       borderRadius: BorderRadius.circular(18),
       onTap: () async {
         if (!item.isRead) {
-          await ref.read(notificationsRepositoryProvider).markRead(item.id);
+          try {
+            await ref.read(notificationsRepositoryProvider).markRead(item.id);
+          } catch (_) {
+            // Still navigate even if marking read fails.
+          }
         }
         final postId = item.reportId;
         if (postId != null && postId.isNotEmpty && mounted) {

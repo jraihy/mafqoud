@@ -45,6 +45,7 @@ class AddCommentController extends AsyncNotifier<void> {
             ),
           );
     });
+    if (!ref.mounted) return false;
     state = result.hasError ? result : const AsyncData(null);
     return !result.hasError;
   }
@@ -59,6 +60,7 @@ class AddCommentController extends AsyncNotifier<void> {
           .read(commentsRepositoryProvider)
           .togglePin(postId: postId, commentId: commentId, isPinned: isPinned);
     });
+    if (!ref.mounted) return false;
     return !result.hasError;
   }
 }

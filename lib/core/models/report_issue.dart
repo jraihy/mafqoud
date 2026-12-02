@@ -32,16 +32,16 @@ class ReportIssue {
 
   factory ReportIssue.fromRow(Map<String, dynamic> data) {
     return ReportIssue(
-      id: data['id'] as String,
-      reporterUid: (data['reporter_uid'] as String?) ?? '',
-      targetType: ReportTargetType.fromStorage(data['target_type'] as String?),
-      targetId: (data['target_id'] as String?) ?? '',
-      reason: (data['reason'] as String?) ?? '',
-      details: (data['details'] as String?) ?? '',
-      status: (data['status'] as String?) ?? 'pending',
-      createdAt: data['created_at'] == null
-          ? DateTime.now()
-          : DateTime.parse(data['created_at'] as String),
+      id: data['id']?.toString() ?? '',
+      reporterUid: data['reporter_uid']?.toString() ?? '',
+      targetType: ReportTargetType.fromStorage(data['target_type']?.toString()),
+      targetId: data['target_id']?.toString() ?? '',
+      reason: data['reason']?.toString() ?? '',
+      details: data['details']?.toString() ?? '',
+      status: data['status']?.toString() ?? 'pending',
+      createdAt:
+          DateTime.tryParse(data['created_at']?.toString() ?? '') ??
+          DateTime.now(),
     );
   }
 

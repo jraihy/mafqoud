@@ -10,7 +10,7 @@ class GeoPoint {
   };
 
   factory GeoPoint.fromJson(Map<String, dynamic> json) => GeoPoint(
-    (json['latitude'] as num).toDouble(),
-    (json['longitude'] as num).toDouble(),
+    (json['latitude'] as num?)?.toDouble() ?? 0.0,
+    (json['longitude'] as num?)?.toDouble() ?? 0.0,
   );
 }

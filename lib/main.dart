@@ -37,8 +37,16 @@ Future<void> main() async {
       url: SupabaseConfig.url,
       anonKey: SupabaseConfig.anonKey,
     );
-    await PushNotificationsService.instance.initialize();
     runApp(const ProviderScope(child: MafqudApp()));
+    unawaited(
+      PushNotificationsService.instance.initialize().catchError((
+        Object error,
+        StackTrace stackTrace,
+      ) {
+        debugPrint('Push notifications initialization failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }),
+    );
   } catch (error, stackTrace) {
     debugPrint('Application startup failed: $error');
     debugPrintStack(stackTrace: stackTrace);
@@ -88,6 +96,9 @@ class _MafqudAppState extends State<MafqudApp> with WidgetsBindingObserver {
             _showPasswordRecovery();
           }
         });
+    if (_auth.isLoggedIn) {
+      _syncPushRegistration();
+    }
     _onNavigatorReady();
   }
 
@@ -105,23 +116,23 @@ class _MafqudAppState extends State<MafqudApp> with WidgetsBindingObserver {
     RouteInformation routeInformation,
   ) async {
     final location = routeInformation.uri.toString();
-    _handleIncomingRoute(location);
-    return true;
+    return _handleIncomingRoute(location);
   }
 
   @override
   Future<bool> didPushRoute(String route) async {
-    _handleIncomingRoute(route);
-    return true;
+    return _handleIncomingRoute(route);
   }
 
-  void _handleIncomingRoute(String rawRoute) {
+  bool _handleIncomingRoute(String rawRoute) {
     final postId = _extractPostId(rawRoute);
-    if (postId != null && postId.isNotEmpty) {
+    if (postId == null || postId.isEmpty) return false;
+    if (_auth.isLoggedIn && _auth.emailVerified) {
       rootNavigatorKey.currentState?.push(
         MaterialPageRoute(builder: (_) => PostDetailPage(postId: postId)),
       );
     }
+    return true;
   }
 
   void _rebuild() {

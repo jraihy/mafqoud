@@ -26,14 +26,17 @@ class UpdateProfileController extends AsyncNotifier<void> {
     final currentProfile = ref.read(currentUserProfileProvider).value;
     if (authUser == null || currentProfile == null) return false;
 
+    final storageRepo = ref.read(userStorageRepositoryProvider);
+    final authRepo = ref.read(authRepositoryProvider);
     state = const AsyncLoading();
     String? uploadedPhotoUrl;
     final result = await AsyncValue.guard(() async {
       String? photoUrl = currentProfile.photoUrl;
       if (newAvatar != null) {
-        photoUrl = await ref
-            .read(userStorageRepositoryProvider)
-            .uploadAvatar(uid: authUser.id, file: newAvatar);
+        photoUrl = await storageRepo.uploadAvatar(
+          uid: authUser.id,
+          file: newAvatar,
+        );
         uploadedPhotoUrl = photoUrl;
       }
 
@@ -50,13 +53,24 @@ class UpdateProfileController extends AsyncNotifier<void> {
         photoUrl: photoUrl,
       );
 
-      final authRepo = ref.read(authRepositoryProvider);
       await authRepo.updateProfile(updated);
       await authRepo.updateAuthProfile(
         displayName: updated.fullName,
         photoUrl: photoUrl,
       );
     });
+
+    if (!ref.mounted) {
+      if (result.hasError && uploadedPhotoUrl != null) {
+        try {
+          await storageRepo.deleteByUrl(uploadedPhotoUrl!);
+        } catch (e) {
+          debugPrint('Failed to clean up uploaded avatar after dispose: $e');
+        }
+      }
+      return !result.hasError;
+    }
+
     state = result;
 
     if (!result.hasError) {
@@ -64,15 +78,20 @@ class UpdateProfileController extends AsyncNotifier<void> {
       if (newAvatar != null &&
           currentProfile.photoUrl != null &&
           currentProfile.photoUrl != uploadedPhotoUrl) {
-        await ref
-            .read(userStorageRepositoryProvider)
-            .deleteByUrl(currentProfile.photoUrl!);
+        try {
+          await storageRepo.deleteByUrl(currentProfile.photoUrl!);
+        } catch (e) {
+          debugPrint('Failed to delete previous avatar: $e');
+        }
       }
     } else if (uploadedPhotoUrl != null) {
-      await ref
-          .read(userStorageRepositoryProvider)
-          .deleteByUrl(uploadedPhotoUrl!);
+      try {
+        await storageRepo.deleteByUrl(uploadedPhotoUrl!);
+      } catch (e) {
+        debugPrint('Failed to roll back uploaded avatar: $e');
+      }
     }
+    if (!ref.mounted) return !result.hasError;
     return !result.hasError;
   }
 
@@ -80,15 +99,18 @@ class UpdateProfileController extends AsyncNotifier<void> {
     state = const AsyncLoading();
     try {
       await ref.read(authRepositoryProvider).updateEmail(email);
+      if (!ref.mounted) return null;
       state = const AsyncData(null);
       return null;
-    } on AuthFailure catch (failure) {
-      state = AsyncError(failure, StackTrace.current);
+    } on AuthFailure catch (failure, stackTrace) {
+      if (!ref.mounted) return failure;
+      state = AsyncError(failure, stackTrace);
       return failure;
-    } on Exception catch (error, stackTrace) {
+    } catch (error, stackTrace) {
       debugPrint('Profile email change request failed: $error');
       debugPrintStack(stackTrace: stackTrace);
       const failure = AuthFailure('unknown');
+      if (!ref.mounted) return failure;
       state = AsyncError(failure, stackTrace);
       return failure;
     }

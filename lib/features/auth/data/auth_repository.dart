@@ -374,7 +374,17 @@ class AuthRepository {
       if (response.status < 200 || response.status >= 300) {
         throw const AuthFailure('unknown');
       }
-      await _client.auth.signOut();
+      try {
+        await _client.auth.signOut(scope: SignOutScope.local);
+      } catch (e) {
+        debugPrint('Local signOut after deleteAccount failed: $e');
+      }
+    } on FunctionException catch (error) {
+      debugPrint('delete-account function failed: status=${error.status}');
+      if (error.status == 401 || error.status == 403) {
+        throw const AuthFailure('requires-recent-login');
+      }
+      throw const AuthFailure('unknown');
     } on AuthException catch (error) {
       throw _mapAuthError(error);
     }

@@ -428,188 +428,227 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
       ),
       builder: (sheetContext) {
-        return Consumer(
-          builder: (consumerContext, sheetRef, _) {
-            final isSubmitting = sheetRef
-                .watch(updateProfileControllerProvider)
-                .isLoading;
+        String? sheetError;
+        return StatefulBuilder(
+          builder: (statefulCtx, setSheetState) {
+            return Consumer(
+              builder: (consumerContext, sheetRef, _) {
+                final isSubmitting = sheetRef
+                    .watch(updateProfileControllerProvider)
+                    .isLoading;
 
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 24,
-                left: 24,
-                right: 24,
-                top: 12,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: scheme.onSurface.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    Text(
-                      isAr ? 'تعديل البيانات الشخصية' : 'Edit Profile Details',
-                      style: GoogleFonts.notoNaskhArabic(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        color: scheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      isAr
-                          ? 'حدّث بيانات التواصل والعمل والدراسة. تغيير البريد يتطلب التأكيد.'
-                          : 'Update your contact, work, and education details. Email changes require confirmation.',
-                      style: GoogleFonts.notoNaskhArabic(
-                        fontSize: 13,
-                        color: scheme.onSurface.withValues(alpha: 0.55),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    textField(
-                      phoneController,
-                      isAr ? 'رقم الهاتف' : 'Phone Number',
-                      Icons.phone_outlined,
-                      keyboardType: TextInputType.phone,
-                    ),
-                    const SizedBox(height: 14),
-                    textField(
-                      emailController,
-                      isAr ? 'البريد الإلكتروني' : 'Email',
-                      Icons.email_outlined,
-                      keyboardType: TextInputType.emailAddress,
-                      autocorrect: false,
-                    ),
-                    const SizedBox(height: 14),
-                    textField(
-                      professionController,
-                      isAr ? 'المهنة أو الوظيفة' : 'Profession or occupation',
-                      Icons.work_outline_rounded,
-                    ),
-                    const SizedBox(height: 14),
-                    textField(
-                      addressController,
-                      isAr ? 'العنوان' : 'Address',
-                      Icons.location_on_outlined,
-                    ),
-                    const SizedBox(height: 14),
-                    textField(
-                      educationController,
-                      isAr ? 'المؤهل الدراسي' : 'Education',
-                      Icons.school_outlined,
-                    ),
-                    const SizedBox(height: 26),
-                    ElevatedButton(
-                      onPressed: isSubmitting
-                          ? null
-                          : () async {
-                              final email = emailController.text
-                                  .trim()
-                                  .toLowerCase();
-                              final currentEmail = profile.email
-                                  .trim()
-                                  .toLowerCase();
-                              final emailChanged = email != currentEmail;
-                              if (emailChanged &&
-                                  !RegExp(
-                                    r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                                  ).hasMatch(email)) {
-                                _showSnack(
-                                  isAr
-                                      ? 'أدخل بريدًا إلكترونيًا صحيحًا.'
-                                      : 'Enter a valid email address.',
-                                  color: tokens.danger,
-                                );
-                                return;
-                              }
-
-                              final success = await sheetRef
-                                  .read(
-                                    updateProfileControllerProvider.notifier,
-                                  )
-                                  .submit(
-                                    phone: phoneController.text,
-                                    profession: professionController.text,
-                                    address: addressController.text,
-                                    education: educationController.text,
-                                  );
-                              if (!success) {
-                                _showSnack(
-                                  isAr
-                                      ? 'تعذر حفظ البيانات الشخصية.'
-                                      : 'Couldn\'t save personal details.',
-                                  color: tokens.danger,
-                                );
-                                return;
-                              }
-
-                              if (!sheetContext.mounted) return;
-                              var message = isAr
-                                  ? 'تم حفظ التعديلات.'
-                                  : 'Changes saved.';
-                              var messageColor = tokens.success;
-                              if (emailChanged) {
-                                final emailFailure = await sheetRef
-                                    .read(
-                                      updateProfileControllerProvider.notifier,
-                                    )
-                                    .requestEmailChange(email);
-                                if (emailFailure == null) {
-                                  message = isAr
-                                      ? 'تم حفظ البيانات وإرسال رابط تأكيد البريد الجديد.'
-                                      : 'Details saved; a confirmation link was sent to the new email.';
-                                } else {
-                                  message = isAr
-                                      ? 'تم حفظ باقي البيانات، لكن تعذر تغيير البريد: ${emailFailure.message(isAr)}'
-                                      : 'Other details were saved, but email change failed: ${emailFailure.message(isAr)}';
-                                  messageColor = tokens.danger;
-                                }
-                              }
-
-                              if (sheetContext.mounted) {
-                                Navigator.of(sheetContext).pop();
-                              }
-                              if (mounted) {
-                                _showSnack(message, color: messageColor);
-                              }
-                            },
-                      style: ElevatedButton.styleFrom(
-                        elevation: 0,
-                        minimumSize: const Size.fromHeight(54),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                      ),
-                      child: isSubmitting
-                          ? SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.2,
-                                color: tokens.brandOnPrimary,
-                              ),
-                            )
-                          : Text(
-                              isAr ? 'حفظ التعديلات' : 'Save Changes',
-                              style: GoogleFonts.notoNaskhArabic(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
-                              ),
+                return Padding(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.viewInsetsOf(sheetContext).bottom + 24,
+                    left: 24,
+                    right: 24,
+                    top: 12,
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: scheme.onSurface.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(4),
                             ),
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        Text(
+                          isAr ? 'تعديل البيانات الشخصية' : 'Edit Profile Details',
+                          style: GoogleFonts.notoNaskhArabic(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          isAr
+                              ? 'حدّث بيانات التواصل والعمل والدراسة. تغيير البريد يتطلب التأكيد.'
+                              : 'Update your contact, work, and education details. Email changes require confirmation.',
+                          style: GoogleFonts.notoNaskhArabic(
+                            fontSize: 13,
+                            color: scheme.onSurface.withValues(alpha: 0.55),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        textField(
+                          phoneController,
+                          isAr ? 'رقم الهاتف' : 'Phone Number',
+                          Icons.phone_outlined,
+                          keyboardType: TextInputType.phone,
+                        ),
+                        const SizedBox(height: 14),
+                        textField(
+                          emailController,
+                          isAr ? 'البريد الإلكتروني' : 'Email',
+                          Icons.email_outlined,
+                          keyboardType: TextInputType.emailAddress,
+                          autocorrect: false,
+                        ),
+                        const SizedBox(height: 14),
+                        textField(
+                          professionController,
+                          isAr ? 'المهنة أو الوظيفة' : 'Profession or occupation',
+                          Icons.work_outline_rounded,
+                        ),
+                        const SizedBox(height: 14),
+                        textField(
+                          addressController,
+                          isAr ? 'العنوان' : 'Address',
+                          Icons.location_on_outlined,
+                        ),
+                        const SizedBox(height: 14),
+                        textField(
+                          educationController,
+                          isAr ? 'المؤهل الدراسي' : 'Education',
+                          Icons.school_outlined,
+                        ),
+                        if (sheetError != null) ...[
+                          const SizedBox(height: 14),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: tokens.danger.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.error_outline_rounded,
+                                  color: tokens.danger,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    sheetError!,
+                                    style: GoogleFonts.notoNaskhArabic(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: tokens.danger,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 26),
+                        ElevatedButton(
+                          onPressed: isSubmitting
+                              ? null
+                              : () async {
+                                  final email = emailController.text
+                                      .trim()
+                                      .toLowerCase();
+                                  final currentEmail = profile.email
+                                      .trim()
+                                      .toLowerCase();
+                                  final emailChanged = email != currentEmail;
+                                  if (emailChanged &&
+                                      !RegExp(
+                                        r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                                      ).hasMatch(email)) {
+                                    setSheetState(
+                                      () => sheetError = isAr
+                                          ? 'أدخل بريدًا إلكترونيًا صحيحًا.'
+                                          : 'Enter a valid email address.',
+                                    );
+                                    return;
+                                  }
+
+                                  setSheetState(() => sheetError = null);
+
+                                  final success = await sheetRef
+                                      .read(
+                                        updateProfileControllerProvider.notifier,
+                                      )
+                                      .submit(
+                                        phone: phoneController.text,
+                                        profession: professionController.text,
+                                        address: addressController.text,
+                                        education: educationController.text,
+                                      );
+                                  if (!sheetContext.mounted) return;
+                                  if (!success) {
+                                    setSheetState(
+                                      () => sheetError = isAr
+                                          ? 'تعذر حفظ البيانات الشخصية.'
+                                          : 'Couldn\'t save personal details.',
+                                    );
+                                    return;
+                                  }
+
+                                  var message = isAr
+                                      ? 'تم حفظ التعديلات.'
+                                      : 'Changes saved.';
+                                  var messageColor = tokens.success;
+                                  if (emailChanged) {
+                                    final emailFailure = await sheetRef
+                                        .read(
+                                          updateProfileControllerProvider.notifier,
+                                        )
+                                        .requestEmailChange(email);
+                                    if (!sheetContext.mounted) return;
+                                    if (emailFailure == null) {
+                                      message = isAr
+                                          ? 'تم حفظ البيانات وإرسال رابط تأكيد البريد الجديد.'
+                                          : 'Details saved; a confirmation link was sent to the new email.';
+                                    } else {
+                                      message = isAr
+                                          ? 'تم حفظ باقي البيانات، لكن تعذر تغيير البريد: ${emailFailure.message(isAr)}'
+                                          : 'Other details were saved, but email change failed: ${emailFailure.message(isAr)}';
+                                      messageColor = tokens.danger;
+                                    }
+                                  }
+
+                                  if (sheetContext.mounted) {
+                                    Navigator.of(sheetContext).pop();
+                                  }
+                                  if (mounted) {
+                                    _showSnack(message, color: messageColor);
+                                  }
+                                },
+                          style: ElevatedButton.styleFrom(
+                            elevation: 0,
+                            minimumSize: const Size.fromHeight(54),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                          ),
+                          child: isSubmitting
+                              ? SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: tokens.brandOnPrimary,
+                                  ),
+                                )
+                              : Text(
+                                  isAr ? 'حفظ التعديلات' : 'Save Changes',
+                                  style: GoogleFonts.notoNaskhArabic(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             );
           },
         );

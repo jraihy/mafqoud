@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:mafqud/core/services/media_storage_service.dart';
+import 'package:uuid/uuid.dart';
 
 class PostImageUploadResult {
   const PostImageUploadResult(this.downloadUrl);
@@ -20,9 +21,10 @@ class StorageRepository {
     required int index,
     void Function(double progress)? onProgress,
   }) {
+    final fileId = const Uuid().v4();
     return _media.uploadImage(
       file: file,
-      path: 'post_images/$uid/$postId/$index.jpg',
+      path: 'post_images/$uid/$postId/$fileId.jpg',
       onProgress: onProgress,
     );
   }

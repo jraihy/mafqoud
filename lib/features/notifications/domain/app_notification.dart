@@ -21,13 +21,13 @@ class AppNotification {
 
   factory AppNotification.fromRow(Map<String, dynamic> d) {
     return AppNotification(
-      id: d['id'] as String,
+      id: d['id']?.toString() ?? '',
       type: d['type']?.toString() ?? 'system',
       title: d['title']?.toString() ?? '',
       body: d['body']?.toString() ?? '',
       createdAt: d['created_at'] == null
           ? null
-          : DateTime.parse(d['created_at'] as String),
+          : DateTime.tryParse(d['created_at']?.toString() ?? ''),
       isRead: d['is_read'] == true,
       reportId: d['report_id']?.toString(),
       data: d['data'] is Map

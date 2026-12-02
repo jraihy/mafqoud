@@ -57,7 +57,7 @@ class _RecipientPickerSheetState extends ConsumerState<_RecipientPickerSheet> {
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: DraggableScrollableSheet(
           initialChildSize: 0.7,

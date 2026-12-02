@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:mafqud/core/models/post_category.dart';
 import 'package:mafqud/core/models/geo_point.dart';
 import 'package:mafqud/core/models/post_status.dart';
@@ -17,6 +18,7 @@ import 'package:mafqud/core/services/geocoding_service.dart';
 import 'package:mafqud/core/theme/app_dimens.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/features/communities/application/communities_providers.dart';
+import 'package:mafqud/features/communities/domain/community.dart';
 import 'package:mafqud/features/communities/domain/community_member.dart';
 import 'package:mafqud/features/posts/application/posts_providers.dart';
 import 'package:mafqud/features/posts/presentation/widgets/recipient_picker_sheet.dart';
@@ -57,12 +59,37 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
   bool _isAudienceExpanded = false;
   bool _isStatusExpanded = false;
   String? _communityId;
-  final _communityController = TextEditingController();
   Set<String> _selectedRecipients = {};
   GeoPoint? _geoPoint;
   bool _sharePhone = false;
   bool _commentsOnly = false;
   bool _isLocating = false;
+  bool _wasPhoneEmpty = true;
+
+  bool get _hasUnsavedChanges {
+    final existing = widget.existingPost;
+    if (existing == null) {
+      return _titleController.text.trim().isNotEmpty ||
+          _descController.text.trim().isNotEmpty ||
+          _locationController.text.trim().isNotEmpty ||
+          _phoneController.text.trim().isNotEmpty ||
+          _newPhotos.isNotEmpty;
+    }
+    return _titleController.text.trim() != existing.title ||
+        _descController.text.trim() != existing.body ||
+        _locationController.text.trim() != existing.location ||
+        _phoneController.text.trim() != existing.phone ||
+        _newPhotos.isNotEmpty ||
+        _existingPhotoUrls.length != existing.imageUrls.length;
+  }
+
+  void _onPhoneChanged() {
+    final isEmpty = _phoneController.text.trim().isEmpty;
+    if (_wasPhoneEmpty && !isEmpty && !_commentsOnly && !_sharePhone) {
+      setState(() => _sharePhone = true);
+    }
+    _wasPhoneEmpty = isEmpty;
+  }
 
   @override
   void initState() {
@@ -76,7 +103,6 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
             ? PostAudience.community
             : PostAudience.public);
     _communityId = existing?.communityId ?? widget.communityId;
-    _communityController.text = _communityId ?? '';
     _selectedRecipients = {...(existing?.recipientUserIds ?? const [])};
     _geoPoint = existing?.geoPoint;
 
@@ -89,15 +115,17 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       _descController.text = existing.body;
       _existingPhotoUrls.addAll(existing.imageUrls);
     }
+    _wasPhoneEmpty = _phoneController.text.trim().isEmpty;
+    _phoneController.addListener(_onPhoneChanged);
   }
 
   @override
   void dispose() {
+    _phoneController.removeListener(_onPhoneChanged);
     _titleController.dispose();
     _locationController.dispose();
     _phoneController.dispose();
     _descController.dispose();
-    _communityController.dispose();
     super.dispose();
   }
 
@@ -119,6 +147,12 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                     ? 'يجب السماح باستخدام الموقع لإرفاق البلاغ وتنبيه القريبين.'
                     : 'Location access is required to attach the report location and alert nearby users.',
               ),
+              action: permission == LocationPermission.deniedForever
+                  ? SnackBarAction(
+                      label: isAr ? 'فتح الإعدادات' : 'Open Settings',
+                      onPressed: openAppSettings,
+                    )
+                  : null,
             ),
           );
         }
@@ -282,58 +316,75 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
     );
     if (source == null || !mounted) return;
 
-    if (source == ImageSource.gallery) {
-      final picked = await _picker.pickMultiImage(
-        maxWidth: 1600,
-        imageQuality: 85,
+    try {
+      if (source == ImageSource.gallery) {
+        final picked = await _picker.pickMultiImage(
+          maxWidth: 1600,
+          imageQuality: 85,
+        );
+        if (picked.isEmpty || !mounted) return;
+        final remaining = 10 - _existingPhotoUrls.length - _newPhotos.length;
+        if (remaining <= 0) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                isAr
+                    ? 'يمكنك إضافة 10 صور كحد أقصى.'
+                    : 'You can add up to 10 images.',
+              ),
+            ),
+          );
+          return;
+        }
+        final files = picked.take(remaining).map((f) => File(f.path)).toList();
+        setState(() => _newPhotos.addAll(files));
+        if (picked.length > remaining) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                isAr
+                    ? 'تمت إضافة أول 10 صور فقط.'
+                    : 'Only the first 10 images were added.',
+              ),
+            ),
+          );
+        }
+      } else {
+        final picked = await _picker.pickImage(
+          source: ImageSource.camera,
+          maxWidth: 1600,
+          imageQuality: 85,
+        );
+        if (picked == null || !mounted) return;
+        if (_existingPhotoUrls.length + _newPhotos.length >= 10) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                isAr
+                    ? 'يمكنك إضافة 10 صور كحد أقصى.'
+                    : 'You can add up to 10 images.',
+              ),
+            ),
+          );
+          return;
+        }
+        setState(() => _newPhotos.add(File(picked.path)));
+      }
+    } on PlatformException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'تعذر الوصول إلى الكاميرا أو الصور. تحقق من الأذونات.'
+                : 'Could not access camera or photos. Check permissions.',
+          ),
+          action: SnackBarAction(
+            label: isAr ? 'فتح الإعدادات' : 'Open Settings',
+            onPressed: openAppSettings,
+          ),
+        ),
       );
-      if (picked.isEmpty || !mounted) return;
-      final remaining = 10 - _existingPhotoUrls.length - _newPhotos.length;
-      if (remaining <= 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              isAr
-                  ? 'يمكنك إضافة 10 صور كحد أقصى.'
-                  : 'You can add up to 10 images.',
-            ),
-          ),
-        );
-        return;
-      }
-      final files = picked.take(remaining).map((f) => File(f.path)).toList();
-      setState(() => _newPhotos.addAll(files));
-      if (picked.length > remaining) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              isAr
-                  ? 'تمت إضافة أول 10 صور فقط.'
-                  : 'Only the first 10 images were added.',
-            ),
-          ),
-        );
-      }
-    } else {
-      final picked = await _picker.pickImage(
-        source: ImageSource.camera,
-        maxWidth: 1600,
-        imageQuality: 85,
-      );
-      if (picked == null || !mounted) return;
-      if (_existingPhotoUrls.length + _newPhotos.length >= 10) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              isAr
-                  ? 'يمكنك إضافة 10 صور كحد أقصى.'
-                  : 'You can add up to 10 images.',
-            ),
-          ),
-        );
-        return;
-      }
-      setState(() => _newPhotos.add(File(picked.path)));
     }
   }
 
@@ -376,8 +427,20 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       );
       return;
     }
+    if (_sharePhone && !_commentsOnly && _phoneController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'أدخل رقم الهاتف أو أوقف خيار إظهار الرقم للآخرين.'
+                : 'Enter a phone number or turn off "Show phone number to others".',
+          ),
+        ),
+      );
+      return;
+    }
     if (_audience == PostAudience.community &&
-        _communityController.text.trim().isEmpty) {
+        (_communityId == null || _communityId!.trim().isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -474,7 +537,7 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       existingImageUrls: _existingPhotoUrls,
       audience: _audience,
       communityId: _audience == PostAudience.community
-          ? _communityController.text.trim()
+          ? _communityId?.trim()
           : null,
       recipientUserIds: _audience == PostAudience.specific
           ? _selectedRecipients.toList()
@@ -519,55 +582,109 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
     final t = context.tokens;
     final isSubmitting = ref.watch(createPostControllerProvider).isLoading;
 
-    return Directionality(
-      textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(
-            widget.existingPost != null
-                ? (isAr ? 'تعديل البلاغ' : 'Edit Report')
-                : (isAr ? 'إضافة بلاغ جديد' : 'Add New Report'),
-          ),
-        ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 100),
-          children: [
-            _buildAudienceCard(isAr, t),
-            const SizedBox(height: AppSpacing.lg),
-            _buildStatusCategoryCard(isAr, t),
-            const SizedBox(height: AppSpacing.xl),
-            AppTextField(
-              label: _category == PostCategory.people
-                  ? (isAr ? 'اسم الشخص' : 'Person name')
-                  : (isAr ? 'اسم العنصر' : 'Item name'),
-              controller: _titleController,
-              prefixIcon: Icons.label_outline,
+    return PopScope(
+      canPop: !_hasUnsavedChanges || isSubmitting,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final leave = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(isAr ? 'تجاهل التغييرات؟' : 'Discard draft?'),
+            content: Text(
+              isAr
+                  ? 'لديك بيانات أو صور غير محفوظة في البلاغ. هل تريد المغادرة؟'
+                  : 'You have unsaved report details or photos. Leave anyway?',
             ),
-            const SizedBox(height: AppSpacing.md),
-            AppTextField(
-              label: isAr
-                  ? 'الموقع أو الحي (مثال: المعادي - القاهرة)'
-                  : 'Area or neighborhood (e.g. Maadi, Cairo)',
-              controller: _locationController,
-              prefixIcon: CupertinoIcons.location,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _buildGeoAttachRow(isAr, t),
-            const SizedBox(height: AppSpacing.md),
-            if (!_commentsOnly) ...[
-              AppTextField(
-                label: isAr ? 'رقم الهاتف للتواصل' : 'Contact phone',
-                controller: _phoneController,
-                prefixIcon: CupertinoIcons.phone,
-                keyboardType: TextInputType.phone,
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(isAr ? 'متابعة التعديل' : 'Keep editing'),
               ),
-              const SizedBox(height: AppSpacing.xs),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(isAr ? 'مغادرة' : 'Discard'),
+              ),
+            ],
+          ),
+        );
+        if (leave == true && mounted) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: Directionality(
+        textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(
+              widget.existingPost != null
+                  ? (isAr ? 'تعديل البلاغ' : 'Edit Report')
+                  : (isAr ? 'إضافة بلاغ جديد' : 'Add New Report'),
+            ),
+          ),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 100),
+            children: [
+              _buildAudienceCard(isAr, t),
+              const SizedBox(height: AppSpacing.lg),
+              _buildStatusCategoryCard(isAr, t),
+              const SizedBox(height: AppSpacing.xl),
+              AppTextField(
+                label: _category == PostCategory.people
+                    ? (isAr ? 'اسم الشخص' : 'Person name')
+                    : (isAr ? 'اسم العنصر' : 'Item name'),
+                controller: _titleController,
+                prefixIcon: Icons.label_outline,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AppTextField(
+                label: isAr
+                    ? 'الموقع أو الحي (مثال: المعادي - القاهرة)'
+                    : 'Area or neighborhood (e.g. Maadi, Cairo)',
+                controller: _locationController,
+                prefixIcon: CupertinoIcons.location,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _buildGeoAttachRow(isAr, t),
+              const SizedBox(height: AppSpacing.md),
+              if (!_commentsOnly) ...[
+                AppTextField(
+                  label: isAr ? 'رقم الهاتف للتواصل' : 'Contact phone',
+                  controller: _phoneController,
+                  prefixIcon: CupertinoIcons.phone,
+                  keyboardType: TextInputType.phone,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  value: _sharePhone,
+                  onChanged: (value) => setState(() => _sharePhone = value),
+                  title: Text(
+                    isAr ? 'إظهار الرقم للآخرين' : 'Show phone number to others',
+                    style: GoogleFonts.tajawal(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  subtitle: Text(
+                    isAr
+                        ? 'عند إيقافه، لن يُنشر رقمك داخل البلاغ.'
+                        : 'When off, your number is not published with this report.',
+                    style: TextStyle(fontSize: 11.5, color: t.textMuted),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+              ],
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                value: _sharePhone,
-                onChanged: (value) => setState(() => _sharePhone = value),
+                value: _commentsOnly,
+                onChanged: (value) => setState(() {
+                  _commentsOnly = value;
+                  if (value) _sharePhone = false;
+                }),
                 title: Text(
-                  isAr ? 'إظهار الرقم للآخرين' : 'Show phone number to others',
+                  isAr
+                      ? 'السماح بالتواصل عبر التعليقات فقط'
+                      : 'Allow contact via comments only',
                   style: GoogleFonts.tajawal(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -575,56 +692,32 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                 ),
                 subtitle: Text(
                   isAr
-                      ? 'عند إيقافه، لن يُنشر رقمك داخل البلاغ.'
-                      : 'When off, your number is not published with this report.',
+                      ? 'حماية رقم هاتفك واقتصار التواصل على تعليقات التطبيق.'
+                      : 'Protect your phone number and restrict contact to in-app comments.',
                   style: TextStyle(fontSize: 11.5, color: t.textMuted),
                 ),
               ),
-              const SizedBox(height: AppSpacing.xs),
+              const SizedBox(height: AppSpacing.md),
+              AppTextField(
+                label: isAr ? 'وصف تفصيلي' : 'Detailed description',
+                controller: _descController,
+                prefixIcon: Icons.description_outlined,
+                maxLines: 4,
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              _buildPhotoSection(isAr, t),
+              const SizedBox(height: AppSpacing.xxl),
+              _buildProgressBar(isSubmitting),
+              AppButton(
+                label: widget.existingPost != null
+                    ? (isAr ? 'تحديث البلاغ' : 'Update Report')
+                    : (isAr ? 'نشر البلاغ' : 'Publish Report'),
+                icon: Icons.send_rounded,
+                isLoading: isSubmitting || _isLocating,
+                onPressed: () => _submit(isAr),
+              ),
             ],
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              value: _commentsOnly,
-              onChanged: (value) => setState(() {
-                _commentsOnly = value;
-                if (value) _sharePhone = false;
-              }),
-              title: Text(
-                isAr
-                    ? 'السماح بالتواصل عبر التعليقات فقط'
-                    : 'Allow contact via comments only',
-                style: GoogleFonts.tajawal(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              subtitle: Text(
-                isAr
-                    ? 'حماية رقم هاتفك واقتصار التواصل على تعليقات التطبيق.'
-                    : 'Protect your phone number and restrict contact to in-app comments.',
-                style: TextStyle(fontSize: 11.5, color: t.textMuted),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppTextField(
-              label: isAr ? 'وصف تفصيلي' : 'Detailed description',
-              controller: _descController,
-              prefixIcon: Icons.description_outlined,
-              maxLines: 4,
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            _buildPhotoSection(isAr, t),
-            const SizedBox(height: AppSpacing.xxl),
-            _buildProgressBar(isSubmitting),
-            AppButton(
-              label: widget.existingPost != null
-                  ? (isAr ? 'تحديث البلاغ' : 'Update Report')
-                  : (isAr ? 'نشر البلاغ' : 'Publish Report'),
-              icon: Icons.send_rounded,
-              isLoading: isSubmitting || _isLocating,
-              onPressed: () => _submit(isAr),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -691,12 +784,7 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                         ),
                         if (_audience == PostAudience.community) ...[
                           const SizedBox(height: 12),
-                          AppTextField(
-                            label: isAr ? 'اسم المجتمع' : 'Community name',
-                            controller: _communityController,
-                            prefixIcon: CupertinoIcons.person_2,
-                            enabled: widget.communityId == null,
-                          ),
+                          _buildCommunityDropdown(isAr, t),
                         ],
                         const SizedBox(height: 10),
                         _audienceOption(
@@ -837,6 +925,76 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
     );
   }
 
+  Widget _buildCommunityDropdown(bool isAr, AppColorTokens t) {
+    final joinedIds =
+        ref.watch(joinedCommunityIdsProvider).value ?? const <String>{};
+    final allCommunities =
+        ref.watch(allCommunitiesStreamProvider).value ?? const <Community>[];
+    final joinedCommunities = allCommunities
+        .where(
+          (c) =>
+              joinedIds.contains(c.id) ||
+              (widget.communityId != null && c.id == widget.communityId) ||
+              (_communityId != null && c.id == _communityId),
+        )
+        .toList();
+
+    if (joinedCommunities.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: t.inputFill,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: t.borderSubtle),
+        ),
+        child: Text(
+          isAr
+              ? 'لم تنضم إلى أي مجتمع بعد. انضم لمجتمع أولًا للنشر داخله.'
+              : 'You haven\'t joined any communities yet. Join one first.',
+          style: GoogleFonts.tajawal(
+            fontSize: 12.5,
+            color: t.textMuted,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+    }
+
+    final validValue =
+        joinedCommunities.any((c) => c.id == _communityId) ? _communityId : null;
+
+    return DropdownButtonFormField<String>(
+      initialValue: validValue,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: isAr ? 'اختر المجتمع' : 'Select community',
+        prefixIcon: const Icon(CupertinoIcons.person_2),
+        filled: true,
+        fillColor: t.inputFill,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: BorderSide(color: t.borderStrong),
+        ),
+      ),
+      items: joinedCommunities
+          .map(
+            (c) => DropdownMenuItem<String>(
+              value: c.id,
+              child: Text(
+                c.name,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.tajawal(fontWeight: FontWeight.w600),
+              ),
+            ),
+          )
+          .toList(),
+      onChanged: widget.communityId != null
+          ? null
+          : (value) => setState(() => _communityId = value),
+    );
+  }
+
   Widget _buildRecipientSelector(bool isAr, AppColorTokens t) {
     final recipientsAsync = ref.watch(reachableRecipientsProvider);
     final allMembers = recipientsAsync.value ?? const <CommunityMember>[];
@@ -855,7 +1013,9 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
               initiallySelected: _selectedRecipients,
               isArabic: isAr,
             );
-            if (result != null) setState(() => _selectedRecipients = result);
+            if (result != null && mounted) {
+              setState(() => _selectedRecipients = result);
+            }
           },
           child: Container(
             padding: const EdgeInsets.all(14),
@@ -876,8 +1036,8 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                   child: Text(
                     selectedMembers.isEmpty
                         ? (isAr
-                              ? 'اختر المستلمين (افتراضيًا: كل الأعضاء)'
-                              : 'Pick recipients (default: all members)')
+                              ? 'اضغط لاختيار المستلمين (مطلوب)'
+                              : 'Tap to select recipients (required)')
                         : (isAr
                               ? 'تم اختيار ${selectedMembers.length} مستلم'
                               : '${selectedMembers.length} recipient(s) chosen'),
@@ -890,7 +1050,13 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                     ),
                   ),
                 ),
-                Icon(Icons.chevron_right_rounded, color: t.textMuted, size: 20),
+                Icon(
+                  isAr
+                      ? Icons.chevron_left_rounded
+                      : Icons.chevron_right_rounded,
+                  color: t.textMuted,
+                  size: 20,
+                ),
               ],
             ),
           ),

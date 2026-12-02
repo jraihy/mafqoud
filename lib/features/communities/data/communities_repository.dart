@@ -25,6 +25,16 @@ class CommunitiesRepository {
         .map((rows) => rows.isEmpty ? null : Community.fromRow(rows.first));
   }
 
+  Future<Community?> fetchByIdOnce(String id) async {
+    final row = await _client
+        .from('communities')
+        .select()
+        .eq('id', id)
+        .maybeSingle();
+    if (row == null) return null;
+    return Community.fromRow(row);
+  }
+
   Stream<Set<String>> watchJoinedCommunityIds(String uid) {
     return _client
         .from('community_members')
@@ -90,6 +100,14 @@ class CommunitiesRepository {
         .delete()
         .eq('community_id', communityId)
         .eq('uid', uid);
+  }
+
+  Future<void> removeMember(String communityId, String targetUid) async {
+    await _client
+        .from('community_members')
+        .delete()
+        .eq('community_id', communityId)
+        .eq('uid', targetUid);
   }
 
   Future<void> promoteToAdmin(String communityId, String uid) async {

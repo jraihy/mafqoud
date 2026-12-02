@@ -75,7 +75,8 @@ service cloud.firestore {
       allow read: if resource.data.audience == 'public' || (
         signedIn() && (
           isSuperAdmin() ||
-          resource.data.communityId is string ||
+          (resource.data.communityId is string &&
+            communityMember(resource.data.communityId, request.auth.uid)) ||
           resource.data.ownerUid == request.auth.uid ||
           (resource.data.audience == 'specific' &&
             request.auth.uid in resource.data.recipientUserIds)

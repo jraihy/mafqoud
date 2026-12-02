@@ -222,51 +222,55 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     String? enteredReason;
     if (selected != PostResolution.open) {
       final reasonController = TextEditingController();
-      final confirm = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(
-            isAr ? 'تأكيد تحديث الحالة' : 'Confirm resolution update',
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                isAr
-                    ? 'هل أنت متأكد من تغيير حالة البلاغ إلى "${selected.label(isAr)}"؟'
-                    : 'Update status to "${selected.label(isAr)}"?',
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: reasonController,
-                maxLines: 2,
-                decoration: InputDecoration(
-                  labelText: isAr
-                      ? 'ملاحظة الإغلاق أو سبب الاستعادة (اختياري)'
-                      : 'Closing note or recovery reason (optional)',
-                  hintText: isAr
-                      ? 'مثال: تم العثور عليه وتسليمه لأصحابه'
-                      : 'e.g. Found and returned to owner',
+      try {
+        final confirm = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(
+              isAr ? 'تأكيد تحديث الحالة' : 'Confirm resolution update',
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isAr
+                      ? 'هل أنت متأكد من تغيير حالة البلاغ إلى "${selected.label(isAr)}"؟'
+                      : 'Update status to "${selected.label(isAr)}"?',
                 ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: reasonController,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    labelText: isAr
+                        ? 'ملاحظة الإغلاق أو سبب الاستعادة (اختياري)'
+                        : 'Closing note or recovery reason (optional)',
+                    hintText: isAr
+                        ? 'مثال: تم العثور عليه وتسليمه لأصحابه'
+                        : 'e.g. Found and returned to owner',
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(isAr ? 'إلغاء' : 'Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(isAr ? 'تأكيد' : 'Confirm'),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(isAr ? 'إلغاء' : 'Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(isAr ? 'تأكيد' : 'Confirm'),
-            ),
-          ],
-        ),
-      );
-      if (confirm != true || !mounted) return;
-      final trimmed = reasonController.text.trim();
-      if (trimmed.isNotEmpty) enteredReason = trimmed;
+        );
+        if (confirm != true || !mounted) return;
+        final trimmed = reasonController.text.trim();
+        if (trimmed.isNotEmpty) enteredReason = trimmed;
+      } finally {
+        reasonController.dispose();
+      }
     }
 
     final success = await ref
@@ -490,20 +494,37 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                           ),
                         );
                         if (confirm != true || !mounted) return;
-                        await ref
-                            .read(moderationRepositoryProvider)
-                            .blockUser(myUid: myUid, targetUid: post.ownerUid);
-                        if (!mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              isAr
-                                  ? 'تم حظر المستخدم بنجاح.'
-                                  : 'User blocked successfully.',
+                        try {
+                          await ref
+                              .read(moderationRepositoryProvider)
+                              .blockUser(
+                                myUid: myUid,
+                                targetUid: post.ownerUid,
+                              );
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                isAr
+                                    ? 'تم حظر المستخدم بنجاح.'
+                                    : 'User blocked successfully.',
+                              ),
                             ),
-                          ),
-                        );
-                        Navigator.of(context).pop();
+                          );
+                          Navigator.of(context).pop();
+                        } catch (_) {
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                isAr
+                                    ? 'تعذر حظر المستخدم. حاول مرة أخرى.'
+                                    : 'Couldn\'t block user. Try again.',
+                              ),
+                              backgroundColor: context.tokens.danger,
+                            ),
+                          );
+                        }
                       },
                     ),
                   ],
@@ -577,25 +598,39 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                         final myUid =
                             ref.read(supabaseUserStreamProvider).value?.id ??
                             '';
-                        await ref
-                            .read(moderationRepositoryProvider)
-                            .submitReport(
-                              reporterUid: myUid,
-                              targetType: targetType,
-                              targetId: targetId,
-                              reason: r,
-                            );
-                        if (!mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              isAr
-                                  ? 'شكرًا لك، تم إرسال البلاغ وسيقوم المشرف بمراجعته.'
-                                  : 'Thanks — report submitted for review.',
+                        try {
+                          await ref
+                              .read(moderationRepositoryProvider)
+                              .submitReport(
+                                reporterUid: myUid,
+                                targetType: targetType,
+                                targetId: targetId,
+                                reason: r,
+                              );
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                isAr
+                                    ? 'شكرًا لك، تم إرسال البلاغ وسيقوم المشرف بمراجعته.'
+                                    : 'Thanks — report submitted for review.',
+                              ),
+                              backgroundColor: context.tokens.success,
                             ),
-                            backgroundColor: context.tokens.success,
-                          ),
-                        );
+                          );
+                        } catch (_) {
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                isAr
+                                    ? 'تعذر إرسال البلاغ. حاول مرة أخرى.'
+                                    : 'Couldn\'t submit report. Try again.',
+                              ),
+                              backgroundColor: context.tokens.danger,
+                            ),
+                          );
+                        }
                       },
                     ),
                   ),
@@ -624,8 +659,32 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
             child: PostCardSkeleton(),
           ),
           error: (e, _) => Center(
-            child: Text(
-              isAr ? 'حدث خطأ في تحميل البلاغ.' : 'Failed to load this report.',
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.error_outline_rounded,
+                    size: 40,
+                    color: t.statusUrgent,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    isAr
+                        ? 'حدث خطأ في تحميل البلاغ.'
+                        : 'Failed to load this report.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: () =>
+                        ref.invalidate(postByIdProvider(widget.postId)),
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(isAr ? 'إعادة المحاولة' : 'Retry'),
+                  ),
+                ],
+              ),
             ),
           ),
           data: (post) {
@@ -1354,6 +1413,27 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     );
   }
 
+  String _normalizePhoneDigits(String raw) {
+    const arabicIndic = '٠١٢٣٤٥٦٧٨٩';
+    const easternArabic = '۰۱۲۳۴۵۶۷۸۹';
+    final buffer = StringBuffer();
+    for (final rune in raw.runes) {
+      final ch = String.fromCharCode(rune);
+      final arIdx = arabicIndic.indexOf(ch);
+      if (arIdx != -1) {
+        buffer.write(arIdx);
+        continue;
+      }
+      final faIdx = easternArabic.indexOf(ch);
+      if (faIdx != -1) {
+        buffer.write(faIdx);
+        continue;
+      }
+      buffer.write(ch);
+    }
+    return buffer.toString();
+  }
+
   Widget _buildContactCard(ReportPost post, bool isAr, AppColorTokens t) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1382,12 +1462,15 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                   isAr ? 'رقم الهاتف' : 'Phone',
                   style: TextStyle(fontSize: 11, color: t.textMuted),
                 ),
-                Text(
-                  post.phone,
-                  style: GoogleFonts.tajawal(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: t.textPrimary,
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    post.phone,
+                    style: GoogleFonts.tajawal(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: t.textPrimary,
+                    ),
                   ),
                 ),
               ],
@@ -1409,10 +1492,49 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
             icon: Icon(Icons.copy_rounded, size: 18, color: t.brandPrimary),
           ),
           IconButton(
+            tooltip: isAr ? 'تواصل عبر واتساب' : 'Message on WhatsApp',
+            onPressed: () async {
+              HapticFeedback.lightImpact();
+              final normalized = _normalizePhoneDigits(post.phone);
+              final digits = normalized.replaceAll(RegExp(r'[^0-9]'), '');
+              if (digits.isEmpty) return;
+              final uri = Uri.https('wa.me', '/$digits');
+              try {
+                final launched = await launchUrl(
+                  uri,
+                  mode: LaunchMode.externalApplication,
+                );
+                if (!launched && mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        isAr ? 'تعذر فتح واتساب' : 'Could not open WhatsApp',
+                      ),
+                      backgroundColor: t.danger,
+                    ),
+                  );
+                }
+              } catch (_) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        isAr ? 'تعذر فتح واتساب' : 'Could not open WhatsApp',
+                      ),
+                      backgroundColor: t.danger,
+                    ),
+                  );
+                }
+              }
+            },
+            icon: Icon(Icons.chat_rounded, size: 19, color: t.success),
+          ),
+          IconButton(
             tooltip: isAr ? 'اتصال مباشر' : 'Call now',
             onPressed: () async {
               HapticFeedback.lightImpact();
-              final clean = post.phone.replaceAll(RegExp(r'\s+'), '');
+              final normalized = _normalizePhoneDigits(post.phone);
+              final clean = normalized.replaceAll(RegExp(r'[^0-9+]'), '');
               final uri = Uri.parse('tel:$clean');
               try {
                 final launched = await launchUrl(uri);
@@ -2125,9 +2247,9 @@ class _ImageGalleryState extends State<_ImageGallery> {
             ),
           ),
         if (widget.imageUrls.length > 1)
-          Positioned(
-            top: 12,
-            left: 12,
+          PositionedDirectional(
+            bottom: 12,
+            end: 12,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
