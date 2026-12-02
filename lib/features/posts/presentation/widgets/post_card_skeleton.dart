@@ -10,6 +10,7 @@ class PostCardSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final screenWidth = MediaQuery.sizeOf(context).width;
 
     return Container(
       decoration: BoxDecoration(
@@ -37,7 +38,7 @@ class PostCardSkeleton extends StatelessWidget {
                 children: [
                   // Title skeleton
                   AppShimmerBox(
-                    width: MediaQuery.of(context).size.width * 0.65,
+                    width: screenWidth * 0.65,
                     height: 18,
                     borderRadius: 6,
                   ),
@@ -49,7 +50,7 @@ class PostCardSkeleton extends StatelessWidget {
                       const AppShimmerCircle(size: 16),
                       const SizedBox(width: 8),
                       AppShimmerBox(
-                        width: MediaQuery.of(context).size.width * 0.35,
+                        width: screenWidth * 0.35,
                         height: 14,
                         borderRadius: 4,
                       ),

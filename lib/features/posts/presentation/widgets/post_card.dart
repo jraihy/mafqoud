@@ -33,10 +33,13 @@ class PostCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isAr = ref.watch(isArabicProvider);
     final t = context.tokens;
-    final myUid = ref.watch(supabaseUserStreamProvider).value?.id;
+    final myUid = ref.watch(
+      supabaseUserStreamProvider.select((s) => s.value?.id),
+    );
     final liked = post.likedByUser(myUid);
-    final savedIds = ref.watch(savedPostIdsProvider).value ?? const <String>[];
-    final isSaved = savedIds.contains(post.id);
+    final isSaved = ref.watch(
+      savedPostIdsProvider.select((s) => s.value?.contains(post.id) ?? false),
+    );
     final accent = post.accent(t);
 
     return GestureDetector(
@@ -329,7 +332,7 @@ class PostCard extends ConsumerWidget {
                 child: Row(
                   children: [
                     Text(
-                      isAr ? 'إبلاغ' : 'Report',
+                      isAr ? 'إبلاغ عن مخالفة' : 'Report',
                       style: GoogleFonts.tajawal(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
