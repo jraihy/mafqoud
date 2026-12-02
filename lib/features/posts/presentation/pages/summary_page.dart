@@ -7,7 +7,7 @@ import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/core/models/post_category.dart';
 import 'package:mafqud/core/models/post_status.dart';
 import 'package:mafqud/core/models/report_post.dart';
-import 'package:mafqud/core/services/app_settings_store.dart';
+import 'package:mafqud/core/providers/locale_controller.dart';
 import 'package:mafqud/features/posts/application/posts_providers.dart';
 import 'package:mafqud/features/posts/presentation/pages/post_detail_page.dart';
 
@@ -23,27 +23,9 @@ class SummaryPage extends ConsumerStatefulWidget {
 }
 
 class _SummaryPageState extends ConsumerState<SummaryPage> {
-  final _settings = AppSettingsStore.instance;
-
   _SummarySelection _selection = _SummarySelection.all;
   _TimeRange _timeRange = _TimeRange.all;
   PostCategory? _selectedCategory;
-
-  @override
-  void initState() {
-    super.initState();
-    _settings.addListener(_onDataChanged);
-  }
-
-  @override
-  void dispose() {
-    _settings.removeListener(_onDataChanged);
-    super.dispose();
-  }
-
-  void _onDataChanged() {
-    if (mounted) setState(() {});
-  }
 
   void _select(_SummarySelection selection, {PostCategory? category}) {
     HapticFeedback.selectionClick();
@@ -105,7 +87,7 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isAr = _settings.isArabic;
+    final isAr = ref.watch(isArabicProvider);
     final theme = Theme.of(context);
     final t = context.tokens;
     final postsAsync = ref.watch(publicFeedProvider);
@@ -116,8 +98,12 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
         .where((p) => p.status == PostStatus.missing)
         .length;
     final found = allPosts.where((p) => p.status == PostStatus.found).length;
-    final closed = allPosts
-        .where((p) => p.resolution == PostResolution.closed)
+    final closed = allPosts.where((p) => p.resolution.isClosed).length;
+    final activeMissing = allPosts
+        .where((p) => !p.resolution.isClosed && p.status == PostStatus.missing)
+        .length;
+    final activeFound = allPosts
+        .where((p) => !p.resolution.isClosed && p.status == PostStatus.found)
         .length;
     final filtered = _filtered(rawPosts);
 
@@ -136,6 +122,40 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
         ),
         body: postsAsync.isLoading
             ? const Center(child: CircularProgressIndicator())
+            : postsAsync.hasError
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.error_outline_rounded,
+                        size: 40,
+                        color: t.statusUrgent,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        isAr
+                            ? 'تعذر تحميل الإحصائيات. حاول مرة أخرى.'
+                            : 'Couldn\'t load summary stats. Please try again.',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.tajawal(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: t.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      FilledButton.icon(
+                        onPressed: () => ref.invalidate(publicFeedProvider),
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: Text(isAr ? 'إعادة المحاولة' : 'Retry'),
+                      ),
+                    ],
+                  ),
+                ),
+              )
             : ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
@@ -164,8 +184,8 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                   // Visual distribution chart
                   _buildDistributionChart(
                     allPosts.length,
-                    missing,
-                    found,
+                    activeMissing,
+                    activeFound,
                     closed,
                     isAr,
                     t,

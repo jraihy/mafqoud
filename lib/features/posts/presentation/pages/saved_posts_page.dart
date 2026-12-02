@@ -34,21 +34,27 @@ class SavedPostsPage extends ConsumerWidget {
             ),
           ),
           data: (ids) {
-            final posts = ids
-                .map((id) => ref.watch(postByIdProvider(id)).value)
+            if (ids.isEmpty) return _emptyState(context, isAr, t);
+            final postStates = ids
+                .map((id) => ref.watch(postByIdProvider(id)))
+                .toList();
+            final posts = postStates
+                .map((s) => s.value)
                 .whereType<ReportPost>()
                 .toList();
-            if (ids.isEmpty) return _emptyState(context, isAr, t);
             if (posts.isEmpty) {
-              return const Center(child: CircularProgressIndicator());
+              if (postStates.any((s) => s.isLoading)) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              return _emptyState(context, isAr, t);
             }
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
               children: [
                 Text(
                   isAr
-                      ? '${ids.length} بلاغ محفوظ'
-                      : '${ids.length} saved report${ids.length == 1 ? '' : 's'}',
+                      ? '${posts.length} بلاغ محفوظ'
+                      : '${posts.length} saved report${posts.length == 1 ? '' : 's'}',
                   style: TextStyle(
                     fontSize: 12.5,
                     color: t.textMuted,
