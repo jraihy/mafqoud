@@ -373,7 +373,7 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
               },
             ),
             const SizedBox(height: AppSpacing.sm),
-            _buildStrengthMeter(strength, isAr, t),
+            _buildStrengthMeter(strength, _passwordController.text.isEmpty, isAr, t),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
               label: isAr ? 'تأكيد كلمة المرور' : 'Confirm password',

@@ -57,6 +57,46 @@ create policy "Comment authors update their own comments" on public.comments
   with check (author_uid = (select auth.uid()));
 grant update (text) on public.comments to authenticated;
 
+create or replace function public.enforce_comment_update_permissions()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then
+    return new;
+  end if;
+
+  if new.text is distinct from old.text and old.author_uid <> v_uid then
+    raise exception 'Only the comment author can edit comment text'
+      using errcode = '42501';
+  end if;
+
+  if new.is_pinned is distinct from old.is_pinned then
+    if not exists (
+      select 1
+      from public.posts p
+      where p.id = old.post_id
+        and p.author_uid = v_uid
+    ) then
+      raise exception 'Only the post owner can pin or unpin comments'
+        using errcode = '42501';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_enforce_comment_update_permissions on public.comments;
+create trigger trg_enforce_comment_update_permissions
+  before update on public.comments
+  for each row
+  execute function public.enforce_comment_update_permissions();
+
 -- 4. Harden mafqud-media storage bucket limits and allowed MIME types
 update storage.buckets
 set file_size_limit = 10485760,

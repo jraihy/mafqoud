@@ -157,6 +157,36 @@ class _EmailVerificationPendingPageState
     }
   }
 
+  Future<void> _confirmLogout(bool isAr) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isAr ? 'تسجيل الخروج' : 'Log out'),
+        content: Text(
+          isAr
+              ? 'هل أنت متأكد أنك تريد تسجيل الخروج والعودة لشاشة الدخول؟'
+              : 'Are you sure you want to log out and return to sign in?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(isAr ? 'إلغاء' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(isAr ? 'تسجيل الخروج' : 'Log out'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await AuthSession.instance.logout();
+    if (!mounted) return;
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isAr = ref.watch(isArabicProvider);
