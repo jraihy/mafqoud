@@ -70,37 +70,40 @@ class ReportPost {
     final latitude = data['latitude'] as num?;
     final longitude = data['longitude'] as num?;
     return ReportPost(
-      id: data['id'] as String,
-      ownerUid: (data['owner_uid'] as String?) ?? '',
-      title: (data['title'] as String?) ?? '',
-      body: (data['body'] as String?) ?? '',
-      category: PostCategory.fromStorage(data['category'] as String?),
-      status: PostStatus.fromStorage(data['status'] as String?),
-      location: (data['location'] as String?) ?? '',
-      imageUrls: List<String>.from((data['image_urls'] as List?) ?? const []),
-      createdAt: data['created_at'] == null
-          ? DateTime.now()
-          : DateTime.parse(data['created_at'] as String),
-      phone: (data['phone'] as String?) ?? '',
-      reporterName: (data['reporter_name'] as String?) ?? '',
-      likedBy: List<String>.from((data['liked_by'] as List?) ?? const []),
+      id: data['id']?.toString() ?? '',
+      ownerUid: data['owner_uid']?.toString() ?? '',
+      title: data['title']?.toString() ?? '',
+      body: data['body']?.toString() ?? '',
+      category: PostCategory.fromStorage(data['category']?.toString()),
+      status: PostStatus.fromStorage(data['status']?.toString()),
+      location: data['location']?.toString() ?? '',
+      imageUrls:
+          (data['image_urls'] as List?)?.whereType<String>().toList() ??
+          const [],
+      createdAt:
+          DateTime.tryParse(data['created_at']?.toString() ?? '') ??
+          DateTime.now(),
+      phone: data['phone']?.toString() ?? '',
+      reporterName: data['reporter_name']?.toString() ?? '',
+      likedBy:
+          (data['liked_by'] as List?)?.whereType<String>().toList() ?? const [],
       commentsCount: (data['comments_count'] as num?)?.toInt() ?? 0,
-      communityId: data['community_id'] as String?,
-      audience: PostAudience.fromStorage(data['audience'] as String?),
-      recipientUserIds: List<String>.from(
-        (data['recipient_user_ids'] as List?) ?? const [],
-      ),
+      communityId: data['community_id']?.toString(),
+      audience: PostAudience.fromStorage(data['audience']?.toString()),
+      recipientUserIds:
+          (data['recipient_user_ids'] as List?)?.whereType<String>().toList() ??
+          const [],
       geoPoint: latitude != null && longitude != null
           ? GeoPoint(latitude.toDouble(), longitude.toDouble())
           : null,
-      resolution: PostResolution.fromStorage(data['resolution'] as String?),
+      resolution: PostResolution.fromStorage(data['resolution']?.toString()),
       resolvedAt: data['resolved_at'] == null
           ? null
-          : DateTime.parse(data['resolved_at'] as String),
+          : DateTime.tryParse(data['resolved_at']?.toString() ?? ''),
       isAuthorVerified: (data['is_author_verified'] as bool?) ?? false,
       commentsOnly: (data['comments_only'] as bool?) ?? false,
       viewsCount: (data['views_count'] as num?)?.toInt() ?? 0,
-      closingReason: (data['closing_reason'] as String?) ?? '',
+      closingReason: data['closing_reason']?.toString() ?? '',
     );
   }
 

@@ -13,6 +13,7 @@ class NotificationsRepository {
         .stream(primaryKey: ['id'])
         .eq('user_id', uid)
         .order('created_at', ascending: false)
+        .limit(50)
         .map((rows) => rows.map(AppNotification.fromRow).toList());
   }
 

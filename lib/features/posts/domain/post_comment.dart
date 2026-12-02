@@ -19,13 +19,13 @@ class PostComment {
 
   factory PostComment.fromRow(Map<String, dynamic> data) {
     return PostComment(
-      id: data['id'] as String,
-      authorUid: (data['author_uid'] as String?) ?? '',
-      authorName: (data['author_name'] as String?) ?? '',
-      text: (data['text'] as String?) ?? '',
-      createdAt: data['created_at'] == null
-          ? DateTime.now()
-          : DateTime.parse(data['created_at'] as String),
+      id: data['id']?.toString() ?? '',
+      authorUid: data['author_uid']?.toString() ?? '',
+      authorName: data['author_name']?.toString() ?? '',
+      text: data['text']?.toString() ?? '',
+      createdAt:
+          DateTime.tryParse(data['created_at']?.toString() ?? '') ??
+          DateTime.now(),
       isClue: (data['is_clue'] as bool?) ?? false,
       isPinned: (data['is_pinned'] as bool?) ?? false,
     );

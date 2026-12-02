@@ -64,7 +64,12 @@ class ModerationRepository {
         .from('blocked_users')
         .stream(primaryKey: ['uid', 'blocked_uid'])
         .eq('uid', myUid)
-        .map((rows) => rows.map((row) => row['blocked_uid'] as String).toSet());
+        .map(
+          (rows) => rows
+              .map((row) => row['blocked_uid']?.toString())
+              .whereType<String>()
+              .toSet(),
+        );
   }
 }
 
@@ -74,6 +79,6 @@ final moderationRepositoryProvider = Provider<ModerationRepository>((ref) {
 
 final blockedUserIdsProvider = StreamProvider<Set<String>>((ref) {
   final uid = ref.watch(supabaseUserStreamProvider).value?.id;
-  if (uid == null) return const Stream.empty();
+  if (uid == null) return Stream.value(const <String>{});
   return ref.watch(moderationRepositoryProvider).watchBlockedUserIds(uid);
 });

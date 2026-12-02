@@ -9,7 +9,7 @@ final notificationsRepositoryProvider = Provider<NotificationsRepository>(
 
 final notificationsProvider = StreamProvider<List<AppNotification>>((ref) {
   final uid = ref.watch(supabaseUserStreamProvider).value?.id;
-  if (uid == null) return const Stream.empty();
+  if (uid == null) return Stream.value(const <AppNotification>[]);
   return ref.watch(notificationsRepositoryProvider).watchForUser(uid);
 });
 

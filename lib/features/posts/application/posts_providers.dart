@@ -34,7 +34,8 @@ final publicFeedProvider = StreamProvider<List<ReportPost>>((ref) {
 /// caches identical searches automatically. Returns `null` for an
 /// empty query so callers can distinguish "no query yet" from
 /// "searched and found nothing".
-final searchResultsProvider = FutureProvider.family<List<ReportPost>?, String>((
+final searchResultsProvider =
+    FutureProvider.autoDispose.family<List<ReportPost>?, String>((
   ref,
   query,
 ) async {
@@ -110,7 +111,7 @@ final postByIdProvider = StreamProvider.autoDispose.family<ReportPost?, String>(
 
 final myPostsProvider = StreamProvider<List<ReportPost>>((ref) {
   final authUser = ref.watch(supabaseUserStreamProvider).value;
-  if (authUser == null) return const Stream.empty();
+  if (authUser == null) return Stream.value(const <ReportPost>[]);
   return ref.watch(postsRepositoryProvider).watchOwnedBy(authUser.id);
 });
 
@@ -118,7 +119,7 @@ final myPostsProvider = StreamProvider<List<ReportPost>>((ref) {
 /// report is a quiet follow-up action and never notifies its owner.
 final savedPostIdsProvider = StreamProvider<List<String>>((ref) {
   final uid = ref.watch(supabaseUserStreamProvider).value?.id;
-  if (uid == null) return const Stream.empty();
+  if (uid == null) return Stream.value(const <String>[]);
   return ref.watch(postsRepositoryProvider).watchSavedPostIds(uid);
 });
 
@@ -133,11 +134,13 @@ class SavePostController extends AsyncNotifier<void> {
     final uid = ref.read(supabaseUserStreamProvider).value?.id;
     if (uid == null) return;
     state = const AsyncLoading();
-    state = await AsyncValue.guard(
+    final result = await AsyncValue.guard(
       () => ref
           .read(postsRepositoryProvider)
           .setSaved(uid: uid, postId: postId, saved: !currentlySaved),
     );
+    if (!ref.mounted) return;
+    state = result;
   }
 }
 
@@ -152,9 +155,14 @@ class LikeController extends AsyncNotifier<void> {
     final uid = ref.read(supabaseUserStreamProvider).value?.id;
     if (uid == null) return;
     final currentlyLiked = post.likedByUser(uid);
-    await ref
-        .read(postsRepositoryProvider)
-        .setLiked(postId: post.id, uid: uid, liked: !currentlyLiked);
+    state = const AsyncLoading();
+    final result = await AsyncValue.guard(
+      () => ref
+          .read(postsRepositoryProvider)
+          .setLiked(postId: post.id, uid: uid, liked: !currentlyLiked),
+    );
+    if (!ref.mounted) return;
+    state = result;
   }
 }
 
@@ -172,6 +180,7 @@ class DeletePostController extends AsyncNotifier<void> {
       await ref.read(postsRepositoryProvider).deletePost(post.id);
       await ref.read(storageRepositoryProvider).deleteAll(post.imageUrls);
     });
+    if (!ref.mounted) return false;
     state = result;
     return !result.hasError;
   }
@@ -200,6 +209,7 @@ class PostResolutionController extends AsyncNotifier<void> {
             closingReason: closingReason,
           ),
     );
+    if (!ref.mounted) return false;
     state = result;
     return !result.hasError;
   }
@@ -283,6 +293,7 @@ class CreatePostController extends AsyncNotifier<void> {
             file: draft.newImageFiles[i],
             index: draft.existingImageUrls.length + i,
             onProgress: (p) {
+              if (!ref.mounted) return;
               final overallCount = draft.newImageFiles.length;
               uploadProgress.value = overallCount == 0
                   ? 1
@@ -336,13 +347,17 @@ class CreatePostController extends AsyncNotifier<void> {
         } else {
           await postsRepo.createPostWithId(post);
         }
-        uploadProgress.value = 1;
+        if (ref.mounted) {
+          uploadProgress.value = 1;
+        }
       } catch (error, stackTrace) {
         if (uploadedUrls.isNotEmpty) await storageRepo.deleteAll(uploadedUrls);
         Error.throwWithStackTrace(error, stackTrace);
       }
     });
 
+    if (!ref.mounted) return false;
+    state = result;
     return !result.hasError;
   }
 }
