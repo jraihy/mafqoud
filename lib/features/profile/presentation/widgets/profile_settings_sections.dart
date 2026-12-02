@@ -687,7 +687,7 @@ class _ProfileNearbyAlertsSectionState
               action: SnackBarAction(
                 label: isAr ? 'فتح الإعدادات' : 'Open Settings',
                 textColor: Colors.white,
-                onPressed: openAppSettings,
+                onPressed: Geolocator.openAppSettings,
               ),
             ),
           );

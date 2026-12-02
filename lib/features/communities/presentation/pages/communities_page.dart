@@ -659,7 +659,6 @@ class _CommunityCardState extends ConsumerState<_CommunityCard> {
     final theme = Theme.of(context);
     final softFill = theme.colorScheme.onSurface.withValues(alpha: 0.045);
     final isAr = ref.watch(isArabicProvider);
-    final membersAsync = ref.watch(communityMembersProvider(c.id));
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -801,56 +800,7 @@ class _CommunityCardState extends ConsumerState<_CommunityCard> {
                             height: 1.55,
                           ),
                         ),
-                        membersAsync.when(
-                          loading: () => const SizedBox.shrink(),
-                          error: (_, _) => const SizedBox.shrink(),
-                          data: (members) {
-                            final admins = members
-                                .where((m) => c.isAdmin(m.uid))
-                                .toList();
-                            if (admins.isEmpty) return const SizedBox.shrink();
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 10),
-                              child: Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: admins.map((a) {
-                                  return Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: t.brandPrimary.withValues(
-                                        alpha: 0.1,
-                                      ),
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.shield_outlined,
-                                          size: 11,
-                                          color: t.brandPrimary,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          a.displayName,
-                                          style: GoogleFonts.cairo(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            color: t.brandPrimary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                            );
-                          },
-                        ),
+                        _ExpandedAdminBadges(community: c),
                       ],
                     ),
                   )
