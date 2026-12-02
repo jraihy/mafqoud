@@ -27,6 +27,7 @@ class UpdateProfileController extends AsyncNotifier<void> {
     if (authUser == null || currentProfile == null) return false;
 
     final storageRepo = ref.read(userStorageRepositoryProvider);
+    final authRepo = ref.read(authRepositoryProvider);
     state = const AsyncLoading();
     String? uploadedPhotoUrl;
     final result = await AsyncValue.guard(() async {
@@ -52,7 +53,6 @@ class UpdateProfileController extends AsyncNotifier<void> {
         photoUrl: photoUrl,
       );
 
-      final authRepo = ref.read(authRepositoryProvider);
       await authRepo.updateProfile(updated);
       await authRepo.updateAuthProfile(
         displayName: updated.fullName,

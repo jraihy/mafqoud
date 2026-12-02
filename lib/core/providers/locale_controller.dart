@@ -7,7 +7,10 @@ class LocaleController extends Notifier<Locale> {
 
   @override
   Locale build() {
-    void sync() => state = Locale(_settings.localeCode);
+    void sync() {
+      if (!ref.mounted) return;
+      state = Locale(_settings.localeCode);
+    }
     _settings.addListener(sync);
     ref.onDispose(() => _settings.removeListener(sync));
     return Locale(_settings.localeCode);

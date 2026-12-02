@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/communities/data/communities_repository.dart';
@@ -57,8 +58,9 @@ class CreateCommunityController extends AsyncNotifier<void> {
     }
 
     state = const AsyncLoading();
+    final repo = ref.read(communitiesRepositoryProvider);
+    final storageRepo = ref.read(communityStorageRepositoryProvider);
     final result = await AsyncValue.guard(() async {
-      final repo = ref.read(communitiesRepositoryProvider);
       final id = repo.newCommunityId();
 
       String? imageUrl;
@@ -82,9 +84,10 @@ class CreateCommunityController extends AsyncNotifier<void> {
         );
 
         if (coverImage != null) {
-          imageUrl = await ref
-              .read(communityStorageRepositoryProvider)
-              .uploadCoverImage(communityId: id, file: coverImage);
+          imageUrl = await storageRepo.uploadCoverImage(
+            communityId: id,
+            file: coverImage,
+          );
           await repo.updateImage(id, imageUrl);
         }
 
@@ -101,24 +104,28 @@ class CreateCommunityController extends AsyncNotifier<void> {
         );
       } catch (error, stackTrace) {
         try {
-          await _deleteCommunityArtifacts(repo, id, imageUrl);
-        } catch (_) {}
+          await _deleteCommunityArtifacts(repo, storageRepo, id, imageUrl);
+        } catch (cleanupError) {
+          debugPrint('Community rollback cleanup failed: $cleanupError');
+        }
         Error.throwWithStackTrace(error, stackTrace);
       }
     });
 
+    if (!ref.mounted) return !result.hasError;
     state = result.hasError ? result : const AsyncData(null);
     return !result.hasError;
   }
 
   Future<void> _deleteCommunityArtifacts(
     CommunitiesRepository repo,
+    CommunityStorageRepository storageRepo,
     String id,
     String? imageUrl,
   ) async {
     await repo.delete(id);
     if (imageUrl != null) {
-      await ref.read(communityStorageRepositoryProvider).deleteByUrl(imageUrl);
+      await storageRepo.deleteByUrl(imageUrl);
     }
   }
 }
@@ -136,19 +143,17 @@ class CommunityRulesController extends AsyncNotifier<void> {
     final uid = ref.read(supabaseUserStreamProvider).value?.id;
     if (uid == null) return false;
 
+    final repo = ref.read(communitiesRepositoryProvider);
     // Security check: Verify user is creator or admin of THIS specific community
-    final community = await ref
-        .read(communitiesRepositoryProvider)
-        .watchById(communityId)
-        .first;
+    final community = await repo.fetchByIdOnce(communityId);
+    if (!ref.mounted) return false;
     if (community == null || !community.isAdmin(uid)) return false;
 
     state = const AsyncLoading();
     final result = await AsyncValue.guard(() async {
-      await ref
-          .read(communitiesRepositoryProvider)
-          .updateRules(communityId, rules);
+      await repo.updateRules(communityId, rules);
     });
+    if (!ref.mounted) return !result.hasError;
     state = result.hasError ? result : const AsyncData(null);
     return !result.hasError;
   }
@@ -168,17 +173,19 @@ class DeleteCommunityController extends AsyncNotifier<void> {
     String? imageUrl,
   }) async {
     state = const AsyncLoading();
+    final repo = ref.read(communitiesRepositoryProvider);
+    final storageRepo = ref.read(communityStorageRepositoryProvider);
     final result = await AsyncValue.guard(() async {
-      final repo = ref.read(communitiesRepositoryProvider);
       await repo.delete(communityId);
       if (imageUrl != null && imageUrl.isNotEmpty) {
         try {
-          await ref
-              .read(communityStorageRepositoryProvider)
-              .deleteByUrl(imageUrl);
-        } catch (_) {}
+          await storageRepo.deleteByUrl(imageUrl);
+        } catch (cleanupError) {
+          debugPrint('Community cover cleanup failed: $cleanupError');
+        }
       }
     });
+    if (!ref.mounted) return !result.hasError;
     state = result.hasError ? result : const AsyncData(null);
     return !result.hasError;
   }
@@ -201,8 +208,8 @@ class JoinLeaveController extends AsyncNotifier<void> {
     if (authUser == null) return;
 
     state = const AsyncLoading();
+    final repo = ref.read(communitiesRepositoryProvider);
     final result = await AsyncValue.guard(() async {
-      final repo = ref.read(communitiesRepositoryProvider);
       if (currentlyJoined) {
         await repo.leave(communityId, authUser.id);
       } else {
@@ -220,6 +227,7 @@ class JoinLeaveController extends AsyncNotifier<void> {
         );
       }
     });
+    if (!ref.mounted) return;
     state = result.hasError ? result : const AsyncData(null);
   }
 }

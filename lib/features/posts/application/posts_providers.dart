@@ -176,11 +176,19 @@ class DeletePostController extends AsyncNotifier<void> {
 
   Future<bool> delete(ReportPost post) async {
     state = const AsyncLoading();
+    final postsRepo = ref.read(postsRepositoryProvider);
+    final storageRepo = ref.read(storageRepositoryProvider);
     final result = await AsyncValue.guard(() async {
-      await ref.read(postsRepositoryProvider).deletePost(post.id);
-      await ref.read(storageRepositoryProvider).deleteAll(post.imageUrls);
+      await postsRepo.deletePost(post.id);
+      if (post.imageUrls.isNotEmpty) {
+        try {
+          await storageRepo.deleteAll(post.imageUrls);
+        } catch (cleanupError) {
+          debugPrint('Post media cleanup after delete failed: $cleanupError');
+        }
+      }
     });
-    if (!ref.mounted) return false;
+    if (!ref.mounted) return !result.hasError;
     state = result;
     return !result.hasError;
   }
@@ -261,12 +269,13 @@ class CreatePostController extends AsyncNotifier<void> {
   /// Upload progress across all pending images, 0..1. Watched by the
   /// submit button to show a real progress indicator instead of a
   /// generic spinner during potentially slow multi-image uploads.
-  late final ValueNotifier<double> uploadProgress;
+  late ValueNotifier<double> uploadProgress;
 
   @override
   Future<void> build() async {
-    uploadProgress = ValueNotifier(0);
-    ref.onDispose(uploadProgress.dispose);
+    final notifier = ValueNotifier<double>(0);
+    uploadProgress = notifier;
+    ref.onDispose(notifier.dispose);
   }
 
   Future<bool> submit(PostDraft draft, {ReportPost? existingPost}) async {
@@ -277,11 +286,13 @@ class CreatePostController extends AsyncNotifier<void> {
     }
 
     state = const AsyncLoading();
-    uploadProgress.value = 0;
+    final progressNotifier = uploadProgress;
+    progressNotifier.value = 0;
+    final postsRepo = ref.read(postsRepositoryProvider);
+    final storageRepo = ref.read(storageRepositoryProvider);
+    final profile = ref.read(currentUserProfileProvider).value;
 
     final result = await AsyncValue.guard(() async {
-      final postsRepo = ref.read(postsRepositoryProvider);
-      final storageRepo = ref.read(storageRepositoryProvider);
       final postId = existingPost?.id ?? postsRepo.newPostId();
       final uploadedUrls = <String>[];
 
@@ -295,7 +306,7 @@ class CreatePostController extends AsyncNotifier<void> {
             onProgress: (p) {
               if (!ref.mounted) return;
               final overallCount = draft.newImageFiles.length;
-              uploadProgress.value = overallCount == 0
+              progressNotifier.value = overallCount == 0
                   ? 1
                   : (i + p) / overallCount;
             },
@@ -303,7 +314,6 @@ class CreatePostController extends AsyncNotifier<void> {
           uploadedUrls.add(url);
         }
 
-        final profile = ref.read(currentUserProfileProvider).value;
         final isVerified = profile?.isVerified ?? false;
         final authorName =
             (profile?.fullName != null && profile!.fullName.isNotEmpty)
@@ -343,15 +353,27 @@ class CreatePostController extends AsyncNotifier<void> {
           final removedUrls = existingPost.imageUrls
               .where((url) => !post.imageUrls.contains(url))
               .toList();
-          if (removedUrls.isNotEmpty) await storageRepo.deleteAll(removedUrls);
+          if (removedUrls.isNotEmpty) {
+            try {
+              await storageRepo.deleteAll(removedUrls);
+            } catch (cleanupError) {
+              debugPrint('Removed post image cleanup failed: $cleanupError');
+            }
+          }
         } else {
           await postsRepo.createPostWithId(post);
         }
         if (ref.mounted) {
-          uploadProgress.value = 1;
+          progressNotifier.value = 1;
         }
       } catch (error, stackTrace) {
-        if (uploadedUrls.isNotEmpty) await storageRepo.deleteAll(uploadedUrls);
+        if (uploadedUrls.isNotEmpty) {
+          try {
+            await storageRepo.deleteAll(uploadedUrls);
+          } catch (rollbackError) {
+            debugPrint('Uploaded post image rollback failed: $rollbackError');
+          }
+        }
         Error.throwWithStackTrace(error, stackTrace);
       }
     });
