@@ -474,10 +474,11 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
 
   Widget _buildStrengthMeter(
     _PasswordStrength strength,
+    bool isEmpty,
     bool isAr,
     AppColorTokens t,
   ) {
-    if (_passwordController.text.isEmpty) return const SizedBox(height: 4);
+    if (isEmpty) return const SizedBox(height: 4);
 
     final activeSegments = switch (strength) {
       _PasswordStrength.weak => 1,

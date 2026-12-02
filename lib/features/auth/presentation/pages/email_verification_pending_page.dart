@@ -24,6 +24,13 @@ class _EmailVerificationPendingPageState
     extends ConsumerState<EmailVerificationPendingPage> {
   bool _isChecking = false;
   int _resendCooldown = 0;
+  String _currentEmail = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _currentEmail = widget.email?.trim() ?? '';
+  }
 
   Future<void> _checkNow(bool isAr) async {
     HapticFeedback.selectionClick();
@@ -246,7 +253,7 @@ class _EmailVerificationPendingPageState
                       ],
                     ),
                     TextButton(
-                      onPressed: () => AuthSession.instance.logout(),
+                      onPressed: () => _confirmLogout(isAr),
                       child: Text(
                         isAr ? 'تسجيل الخروج' : 'Log out',
                         style: TextStyle(color: t.textMuted),

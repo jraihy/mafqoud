@@ -39,17 +39,13 @@ class AppUser {
   final String role;
   final bool isSuperAdmin;
 
-  bool get isSuperUser =>
-      isSuperAdmin ||
-      role == 'super_admin' ||
-      email.trim().toLowerCase() == 'm4ohamed@gmail.com';
+  bool get isSuperUser => isSuperAdmin || role == 'super_admin';
 
   factory AppUser.fromRow(Map<String, dynamic> data) {
     final email = (data['email'] as String?)?.trim() ?? '';
     final role = (data['role'] as String?)?.trim() ?? 'user';
     final isSuper =
-        (data['is_super_admin'] as bool?) ??
-        (role == 'super_admin' || email.toLowerCase() == 'm4ohamed@gmail.com');
+        (data['is_super_admin'] as bool?) ?? (role == 'super_admin');
     final latitude = data['home_latitude'] as num?;
     final longitude = data['home_longitude'] as num?;
 
