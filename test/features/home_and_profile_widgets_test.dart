@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mafqud/core/models/post_category.dart';
 import 'package:mafqud/core/models/post_status.dart';
@@ -55,8 +56,7 @@ void main() {
       );
 
       expect(find.text('3'), findsOneWidget);
-      final appIcon = tester.widget<Image>(find.byType(Image));
-      expect((appIcon.image as AssetImage).assetName, 'assets/icons/app_icon.png');
+      expect(find.byType(SvgPicture), findsOneWidget);
       expect(find.byIcon(CupertinoIcons.search), findsNothing);
       await tester.tap(find.byIcon(CupertinoIcons.bell));
       expect(tapped, isTrue);
@@ -214,6 +214,49 @@ void main() {
       await tester.tap(find.text('الأحدث أولاً').last);
       await tester.pumpAndSettle();
       expect(sortOption, FeedSortOption.newest);
+    });
+
+    testWidgets('English feed header keeps the view toggle reachable', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      var gridToggled = false;
+      await tester.pumpWidget(
+        _wrap(
+          SizedBox(
+            width: 320,
+            child: HomeFeedHeader(
+              isAr: false,
+              totalVisibleCount: 12,
+              currentSort: FeedSortOption.activeFirst,
+              isGridView: false,
+              onSortChanged: (_) {},
+              currentStatus: null,
+              currentCategory: null,
+              onStatusChanged: (_) {},
+              onCategoryChanged: (_) {},
+              onToggleViewMode: () => gridToggled = true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final toggle = find.byIcon(Icons.grid_view_rounded);
+      expect(toggle, findsOneWidget);
+      final toggleButton = find.ancestor(
+        of: toggle,
+        matching: find.byType(IconButton),
+      );
+      expect(tester.getSize(toggleButton).width, greaterThanOrEqualTo(44));
+
+      await tester.tap(toggleButton);
+      expect(gridToggled, isTrue);
     });
 
     testWidgets('HomeBottomNav switches tabs and triggers middle add button', (

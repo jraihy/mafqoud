@@ -54,6 +54,8 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
   late PostStatus _status;
   late PostCategory _category;
   late PostAudience _audience;
+  bool _isAudienceExpanded = false;
+  bool _isStatusExpanded = false;
   String? _communityId;
   final _communityController = TextEditingController();
   Set<String> _selectedRecipients = {};
@@ -654,51 +656,135 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            isAr ? 'نطاق نشر البلاغ' : 'Report visibility',
-            style: GoogleFonts.tajawal(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-            ),
+          _buildDisclosureHeader(
+            title: isAr ? 'نطاق نشر البلاغ' : 'Report visibility',
+            summary: _audienceSummary(isAr),
+            expanded: _isAudienceExpanded,
+            onTap: () =>
+                setState(() => _isAudienceExpanded = !_isAudienceExpanded),
+            t: t,
           ),
-          const SizedBox(height: 12),
-          _audienceOption(
-            PostAudience.public,
-            isAr ? 'العام' : 'Public',
-            Icons.public_rounded,
-            isAr,
-            t,
+          AnimatedSize(
+            duration: AppMotion.base,
+            curve: Curves.easeInOut,
+            alignment: Alignment.topCenter,
+            child: _isAudienceExpanded
+                ? Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.sm),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _audienceOption(
+                          PostAudience.public,
+                          isAr ? 'العام' : 'Public',
+                          Icons.public_rounded,
+                          isAr,
+                          t,
+                        ),
+                        const SizedBox(height: 10),
+                        _audienceOption(
+                          PostAudience.community,
+                          isAr ? 'مجتمع معين' : 'Specific community',
+                          CupertinoIcons.person_2,
+                          isAr,
+                          t,
+                        ),
+                        if (_audience == PostAudience.community) ...[
+                          const SizedBox(height: 12),
+                          AppTextField(
+                            label: isAr ? 'اسم المجتمع' : 'Community name',
+                            controller: _communityController,
+                            prefixIcon: CupertinoIcons.person_2,
+                            enabled: widget.communityId == null,
+                          ),
+                        ],
+                        const SizedBox(height: 10),
+                        _audienceOption(
+                          PostAudience.specific,
+                          isAr ? 'أعضاء محددون' : 'Specific members',
+                          CupertinoIcons.person_crop_circle,
+                          isAr,
+                          t,
+                        ),
+                        if (_audience == PostAudience.specific) ...[
+                          const SizedBox(height: 12),
+                          _buildRecipientSelector(isAr, t),
+                        ],
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
           ),
-          const SizedBox(height: 10),
-          _audienceOption(
-            PostAudience.community,
-            isAr ? 'مجتمع معين' : 'Specific community',
-            CupertinoIcons.person_2,
-            isAr,
-            t,
-          ),
-          if (_audience == PostAudience.community) ...[
-            const SizedBox(height: 12),
-            AppTextField(
-              label: isAr ? 'اسم المجتمع' : 'Community name',
-              controller: _communityController,
-              prefixIcon: CupertinoIcons.person_2,
-              enabled: widget.communityId == null,
-            ),
-          ],
-          const SizedBox(height: 10),
-          _audienceOption(
-            PostAudience.specific,
-            isAr ? 'أعضاء محددون' : 'Specific members',
-            CupertinoIcons.person_crop_circle,
-            isAr,
-            t,
-          ),
-          if (_audience == PostAudience.specific) ...[
-            const SizedBox(height: 12),
-            _buildRecipientSelector(isAr, t),
-          ],
         ],
+      ),
+    );
+  }
+
+  String _audienceSummary(bool isAr) {
+    switch (_audience) {
+      case PostAudience.public:
+        return isAr ? 'عام' : 'Public';
+      case PostAudience.community:
+        return isAr ? 'داخل مجتمع محدد' : 'Within a community';
+      case PostAudience.specific:
+        final count = _selectedRecipients.length;
+        return isAr ? 'أعضاء محددون ($count)' : 'Specific members ($count)';
+    }
+  }
+
+  Widget _buildDisclosureHeader({
+    required String title,
+    required String summary,
+    required bool expanded,
+    required VoidCallback onTap,
+    required AppColorTokens t,
+  }) {
+    return Semantics(
+      button: true,
+      expanded: expanded,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: GoogleFonts.tajawal(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: t.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      summary,
+                      style: GoogleFonts.tajawal(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: t.brandPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                expanded
+                    ? Icons.keyboard_arrow_up_rounded
+                    : Icons.keyboard_arrow_down_rounded,
+                color: t.textMuted,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -853,25 +939,39 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            isAr ? 'حالة البلاغ' : 'Report Status',
-            style: GoogleFonts.tajawal(
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              color: t.textPrimary,
-            ),
+          _buildDisclosureHeader(
+            title: isAr ? 'حالة البلاغ' : 'Report status',
+            summary: _status.label(isAr),
+            expanded: _isStatusExpanded,
+            onTap: () => setState(() => _isStatusExpanded = !_isStatusExpanded),
+            t: t,
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _statusChip(PostStatus.missing, t.statusUrgent, isAr),
-              ),
-              const SizedBox(width: 10),
-              Expanded(child: _statusChip(PostStatus.found, t.success, isAr)),
-            ],
+          AnimatedSize(
+            duration: AppMotion.base,
+            curve: Curves.easeInOut,
+            alignment: Alignment.topCenter,
+            child: _isStatusExpanded
+                ? Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.sm),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _statusChip(
+                            PostStatus.missing,
+                            t.statusUrgent,
+                            isAr,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _statusChip(PostStatus.found, t.success, isAr),
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
           ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.md),
           Text(
             isAr ? 'نوع العنصر' : 'Category',
             style: GoogleFonts.tajawal(

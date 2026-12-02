@@ -1,0 +1,29 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mafqud/core/theme/app_theme.dart';
+import 'package:mafqud/features/posts/presentation/widgets/home/home_app_bar.dart';
+
+void main() {
+  testWidgets('home app bar renders the transparent vector logo', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(
+          appBar: HomeAppBar(
+            isAr: true,
+            unreadNotificationsCount: 0,
+            onNotificationTap: () {},
+            isProfileTab: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

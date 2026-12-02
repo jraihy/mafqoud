@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mafqud/core/constants/app_strings.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
@@ -44,12 +45,12 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
       titleSpacing: 20,
       title: Row(
         children: [
-          Image.asset(
-            'assets/icons/app_icon.png',
+          SvgPicture.asset(
+            'assets/icons/app_icon.svg',
             width: 38,
             height: 38,
             fit: BoxFit.contain,
-            semanticLabel: isAr ? 'أيقونة تطبيق مفقود' : 'Mafqud app icon',
+            semanticsLabel: isAr ? 'أيقونة تطبيق مفقود' : 'Mafqud app icon',
           ),
           const SizedBox(width: 12),
           Column(
