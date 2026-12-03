@@ -677,7 +677,7 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
             ],
           ),
         );
-        if (leave == true && mounted) {
+        if (leave == true && context.mounted) {
           Navigator.of(context).pop();
         }
       },
