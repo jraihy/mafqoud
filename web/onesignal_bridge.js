@@ -14,7 +14,16 @@
 
     appId = id;
     oneSignalPromise = new Promise((resolve, reject) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        oneSignalPromise = undefined;
+        reject(new Error('OneSignal SDK load timed out (blocked or offline).'));
+      }, 8000);
       window.OneSignalDeferred.push(async (OneSignal) => {
+        if (settled) return;
+        clearTimeout(timer);
         try {
           await OneSignal.init({
             appId,
@@ -28,8 +37,10 @@
               window.location.assign(`/post/${encodeURIComponent(postId)}`);
             }
           });
+          settled = true;
           resolve(OneSignal);
         } catch (error) {
+          settled = true;
           oneSignalPromise = undefined;
           reject(error);
         }

@@ -24,6 +24,7 @@ class PostAuthorAvatar extends StatelessWidget {
         child: Image.network(
           url,
           fit: BoxFit.cover,
+          cacheWidth: (radius * 2 * 3).round(),
           loadingBuilder: (context, child, progress) {
             if (progress == null) return child;
             return _placeholder();
