@@ -38,12 +38,6 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
   bool _acceptedTerms = false;
 
   @override
-  void initState() {
-    super.initState();
-    _passwordController.addListener(() => setState(() {}));
-  }
-
-  @override
   void dispose() {
     _pageController.dispose();
     _firstNameController.dispose();
@@ -55,8 +49,7 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
     super.dispose();
   }
 
-  _PasswordStrength get _strength {
-    final value = _passwordController.text;
+  _PasswordStrength _strengthFor(String value) {
     if (value.length < 6) return _PasswordStrength.weak;
     final hasUpper = value.contains(RegExp(r'[A-Z]'));
     final hasDigit = value.contains(RegExp(r'[0-9]'));
@@ -95,6 +88,7 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
   }
 
   Future<void> _submit(bool isAr) async {
+    if (ref.read(authFormControllerProvider).isLoading) return;
     FocusScope.of(context).unfocus();
     if (!(_step2Key.currentState?.validate() ?? false)) return;
     if (!_acceptedTerms) {
@@ -132,8 +126,9 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
       return;
     }
 
-    if (!ref.read(authRepositoryProvider).hasActiveSession) {
-      await Navigator.of(context).push(
+    final repo = ref.read(authRepositoryProvider);
+    if (!repo.hasActiveSession || !repo.emailVerified) {
+      await Navigator.of(context).pushReplacement(
         MaterialPageRoute(
           builder: (_) =>
               EmailVerificationPendingPage(email: _emailController.text.trim()),
@@ -142,7 +137,7 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
       return;
     }
 
-    await Navigator.of(context).push(
+    await Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) =>
             MafqudProfileSetupPage(fullName: fullName, onCompleted: () {}),
@@ -159,34 +154,43 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
 
     return Directionality(
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        body: Stack(
-          children: [
-            const Positioned.fill(child: AnimatedBlobBackdrop()),
-            SafeArea(
-              child: Column(
-                children: [
-                  _buildHeader(isAr, t),
-                  Expanded(
-                    child: PageView(
-                      controller: _pageController,
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: [
-                        _buildStep1(isAr, t),
-                        _buildStep2(isAr, t, isLoading),
-                      ],
+      child: PopScope(
+        canPop: _step == 0 && !isLoading,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop || isLoading) return;
+          if (_step == 1) {
+            _backToStep1();
+          }
+        },
+        child: Scaffold(
+          body: Stack(
+            children: [
+              const Positioned.fill(child: AnimatedBlobBackdrop()),
+              SafeArea(
+                child: Column(
+                  children: [
+                    _buildHeader(isAr, t, isLoading),
+                    Expanded(
+                      child: PageView(
+                        controller: _pageController,
+                        physics: const NeverScrollableScrollPhysics(),
+                        children: [
+                          _buildStep1(isAr, t),
+                          _buildStep2(isAr, t, isLoading),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildHeader(bool isAr, AppColorTokens t) {
+  Widget _buildHeader(bool isAr, AppColorTokens t, bool isLoading) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
       child: Column(
@@ -195,13 +199,15 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
           Row(
             children: [
               IconButton(
-                onPressed: () {
-                  if (_step == 1) {
-                    _backToStep1();
-                  } else {
-                    Navigator.of(context).maybePop();
-                  }
-                },
+                onPressed: isLoading
+                    ? null
+                    : () {
+                        if (_step == 1) {
+                          _backToStep1();
+                        } else {
+                          Navigator.of(context).maybePop();
+                        }
+                      },
                 icon: Icon(
                   isAr ? Icons.arrow_forward_rounded : Icons.arrow_back_rounded,
                 ),
@@ -319,11 +325,12 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
               keyboardType: TextInputType.phone,
               textInputAction: TextInputAction.done,
               validator: (value) {
-                final phone = value?.trim() ?? '';
-                if (phone.isEmpty) {
+                final raw = value?.trim() ?? '';
+                if (raw.isEmpty) {
                   return isAr ? 'أدخل رقم الهاتف' : 'Enter phone number';
                 }
-                if (phone.length < 8) {
+                final normalized = raw.replaceAll(RegExp(r'[\s\-()]'), '');
+                if (!RegExp(r'^\+?[0-9]{8,15}$').hasMatch(normalized)) {
                   return isAr ? 'رقم هاتف غير صالح' : 'Invalid phone number';
                 }
                 return null;
@@ -344,7 +351,6 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
   }
 
   Widget _buildStep2(bool isAr, AppColorTokens t, bool isLoading) {
-    final strength = _strength;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       child: Form(
@@ -357,6 +363,7 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
               controller: _passwordController,
               prefixIcon: Icons.lock_outline,
               obscureText: true,
+              enabled: !isLoading,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.newPassword],
               validator: (value) {
@@ -373,15 +380,27 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
               },
             ),
             const SizedBox(height: AppSpacing.sm),
-            _buildStrengthMeter(strength, _passwordController.text.isEmpty, isAr, t),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _passwordController,
+              builder: (context, value, _) {
+                final text = value.text;
+                return _buildStrengthMeter(
+                  _strengthFor(text),
+                  text.isEmpty,
+                  isAr,
+                  t,
+                );
+              },
+            ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
               label: isAr ? 'تأكيد كلمة المرور' : 'Confirm password',
               controller: _confirmPasswordController,
               prefixIcon: Icons.lock_person_outlined,
               obscureText: true,
+              enabled: !isLoading,
               textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) => _submit(isAr),
+              onFieldSubmitted: isLoading ? null : (_) => _submit(isAr),
               validator: (value) {
                 if (value != _passwordController.text) {
                   return isAr
@@ -399,8 +418,9 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
                 children: [
                   Checkbox(
                     value: _acceptedTerms,
-                    onChanged: (v) =>
-                        setState(() => _acceptedTerms = v ?? false),
+                    onChanged: isLoading
+                        ? null
+                        : (v) => setState(() => _acceptedTerms = v ?? false),
                   ),
                   const SizedBox(width: 4),
                   Expanded(
@@ -504,7 +524,7 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
             final isActive = index < activeSegments;
             return Expanded(
               child: Container(
-                margin: EdgeInsets.only(right: index == 2 ? 0 : 6),
+                margin: EdgeInsetsDirectional.only(end: index == 2 ? 0 : 6),
                 height: 4,
                 decoration: BoxDecoration(
                   color: isActive ? color : t.borderStrong,

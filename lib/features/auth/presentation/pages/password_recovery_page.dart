@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mafqud/core/providers/locale_controller.dart';
+import 'package:mafqud/core/services/auth_session.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/auth/domain/auth_failure.dart';
 
@@ -16,6 +17,7 @@ class _PasswordRecoveryPageState extends ConsumerState<PasswordRecoveryPage> {
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
   bool _isSaving = false;
+  bool _isCancelling = false;
 
   @override
   void dispose() {
@@ -25,6 +27,7 @@ class _PasswordRecoveryPageState extends ConsumerState<PasswordRecoveryPage> {
   }
 
   Future<void> _submit(bool isArabic) async {
+    if (_isSaving || _isCancelling) return;
     final password = _passwordController.text;
     if (password.length < 6 || password != _confirmController.text) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -57,48 +60,89 @@ class _PasswordRecoveryPageState extends ConsumerState<PasswordRecoveryPage> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(failure.message(isArabic))));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(const AuthFailure('unknown').message(isArabic)),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
   }
 
+  Future<void> _cancel() async {
+    if (_isSaving || _isCancelling) return;
+    setState(() => _isCancelling = true);
+    try {
+      await AuthSession.instance.logout();
+    } catch (_) {
+      // Best-effort sign-out before closing recovery flow.
+    }
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
   @override
   Widget build(BuildContext context) {
     final isArabic = ref.watch(isArabicProvider);
+    final isBusy = _isSaving || _isCancelling;
+
     return Directionality(
       textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(
-            isArabic ? 'تعيين كلمة مرور جديدة' : 'Set a new password',
+      child: PopScope(
+        canPop: false,
+        child: Scaffold(
+          appBar: AppBar(
+            automaticallyImplyLeading: false,
+            title: Text(
+              isArabic ? 'تعيين كلمة مرور جديدة' : 'Set a new password',
+            ),
+            actions: [
+              TextButton(
+                onPressed: isBusy ? null : _cancel,
+                child: Text(isArabic ? 'إلغاء' : 'Cancel'),
+              ),
+            ],
           ),
-        ),
-        body: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            TextField(
-              controller: _passwordController,
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: isArabic ? 'كلمة المرور الجديدة' : 'New password',
+          body: ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              TextField(
+                controller: _passwordController,
+                enabled: !isBusy,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: InputDecoration(
+                  labelText: isArabic ? 'كلمة المرور الجديدة' : 'New password',
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _confirmController,
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: isArabic ? 'تأكيد كلمة المرور' : 'Confirm password',
+              const SizedBox(height: 16),
+              TextField(
+                controller: _confirmController,
+                enabled: !isBusy,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: InputDecoration(
+                  labelText: isArabic ? 'تأكيد كلمة المرور' : 'Confirm password',
+                ),
               ),
-            ),
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: _isSaving ? null : () => _submit(isArabic),
-              child: _isSaving
-                  ? const CircularProgressIndicator()
-                  : Text(isArabic ? 'حفظ كلمة المرور' : 'Save password'),
-            ),
-          ],
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: isBusy ? null : () => _submit(isArabic),
+                child: _isSaving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(isArabic ? 'حفظ كلمة المرور' : 'Save password'),
+              ),
+            ],
+          ),
         ),
       ),
     );

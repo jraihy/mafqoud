@@ -82,6 +82,7 @@ class _MafqudAppState extends State<MafqudApp> with WidgetsBindingObserver {
   String? _pushInitializedForUid;
   late final StreamSubscription<AuthState> _authRouteSubscription;
   bool _passwordRecoveryPending = false;
+  bool _isRecoveryPageOpen = false;
 
   @override
   void initState() {
@@ -91,7 +92,8 @@ class _MafqudAppState extends State<MafqudApp> with WidgetsBindingObserver {
     _auth.addListener(_onAuthChanged);
     _authRouteSubscription = Supabase.instance.client.auth.onAuthStateChange
         .listen((state) {
-          if (state.event == AuthChangeEvent.passwordRecovery) {
+          if (state.event == AuthChangeEvent.passwordRecovery &&
+              !_isRecoveryPageOpen) {
             _passwordRecoveryPending = true;
             _showPasswordRecovery();
           }
@@ -150,13 +152,18 @@ class _MafqudAppState extends State<MafqudApp> with WidgetsBindingObserver {
 
   void _showPasswordRecovery() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_passwordRecoveryPending) return;
+      if (!mounted || !_passwordRecoveryPending || _isRecoveryPageOpen) return;
       final navigator = rootNavigatorKey.currentState;
       if (navigator == null) return;
       _passwordRecoveryPending = false;
-      navigator.push(
-        MaterialPageRoute(builder: (_) => const PasswordRecoveryPage()),
-      );
+      _isRecoveryPageOpen = true;
+      navigator
+          .push(
+            MaterialPageRoute(builder: (_) => const PasswordRecoveryPage()),
+          )
+          .whenComplete(() {
+            _isRecoveryPageOpen = false;
+          });
     });
   }
 

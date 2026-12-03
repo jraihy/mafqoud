@@ -7,6 +7,7 @@ import 'package:mafqud/core/theme/app_color_tokens.dart';
 import 'package:mafqud/core/theme/app_dimens.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
+import 'package:mafqud/features/auth/domain/auth_failure.dart';
 import 'package:mafqud/features/auth/presentation/pages/register_page.dart';
 import 'package:mafqud/shared/widgets/animated_blob_backdrop.dart';
 import 'package:mafqud/shared/widgets/app_button.dart';
@@ -32,6 +33,10 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
   }
 
   Future<void> _submit(bool isAr) async {
+    if (ref.read(authFormControllerProvider).isLoading ||
+        ref.read(googleSignInControllerProvider).isLoading) {
+      return;
+    }
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
@@ -50,111 +55,13 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
   }
 
   Future<void> _openForgotPassword(bool isAr) async {
-    final controller = TextEditingController(text: _emailController.text);
-    final t = context.tokens;
-    bool? sent;
-
-    try {
-      sent = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) {
-          String? errorText;
-          bool isSending = false;
-
-          return StatefulBuilder(
-            builder: (ctx, setDialogState) {
-              return AlertDialog(
-                title: Text(
-                  isAr ? 'استعادة كلمة المرور' : 'Reset your password',
-                ),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      isAr
-                          ? 'أدخل بريدك الإلكتروني وسنرسل لك رابط إعادة التعيين.'
-                          : 'Enter your email and we\'ll send a reset link.',
-                      style: TextStyle(fontSize: 13, color: t.textSecondary),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    AppTextField(
-                      label: isAr ? 'البريد الإلكتروني' : 'Email address',
-                      controller: controller,
-                      prefixIcon: Icons.email_outlined,
-                      keyboardType: TextInputType.emailAddress,
-                      onChanged: (_) {
-                        if (errorText != null) {
-                          setDialogState(() => errorText = null);
-                        }
-                      },
-                    ),
-                    if (errorText != null) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        errorText!,
-                        style: TextStyle(fontSize: 12, color: t.danger),
-                      ),
-                    ],
-                  ],
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: isSending
-                        ? null
-                        : () => Navigator.pop(dialogContext),
-                    child: Text(isAr ? 'إلغاء' : 'Cancel'),
-                  ),
-                  FilledButton(
-                    onPressed: isSending
-                        ? null
-                        : () async {
-                            final email = controller.text.trim();
-                            if (email.isEmpty ||
-                                !RegExp(
-                                  r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                                ).hasMatch(email)) {
-                              setDialogState(
-                                () => errorText = isAr
-                                    ? 'أدخل بريداً إلكترونياً صالحاً'
-                                    : 'Enter a valid email address',
-                              );
-                              return;
-                            }
-                            setDialogState(() {
-                              errorText = null;
-                              isSending = true;
-                            });
-                            final failure = await ref
-                                .read(authFormControllerProvider.notifier)
-                                .sendPasswordReset(email);
-                            if (!dialogContext.mounted) return;
-                            if (failure == null) {
-                              Navigator.pop(dialogContext, true);
-                            } else {
-                              setDialogState(() {
-                                isSending = false;
-                                errorText = failure.message(isAr);
-                              });
-                            }
-                          },
-                    child: isSending
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(isAr ? 'إرسال' : 'Send'),
-                  ),
-                ],
-              );
-            },
-          );
-        },
-      );
-    } finally {
-      controller.dispose();
-    }
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ForgotPasswordDialog(
+        initialEmail: _emailController.text,
+        isAr: isAr,
+      ),
+    );
 
     if (!mounted || sent != true) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -172,8 +79,9 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
   Widget build(BuildContext context) {
     final isAr = ref.watch(isArabicProvider);
     final t = context.tokens;
-    final authState = ref.watch(authFormControllerProvider);
-    final isLoading = authState.isLoading;
+    final isEmailLoading = ref.watch(authFormControllerProvider).isLoading;
+    final isGoogleLoading = ref.watch(googleSignInControllerProvider).isLoading;
+    final isAnyLoading = isEmailLoading || isGoogleLoading;
 
     return Directionality(
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
@@ -184,116 +92,131 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
             SafeArea(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildLoginHero(isAr, t),
-                      const SizedBox(height: AppSpacing.xl),
-                      AppTextField(
-                        label: isAr ? 'البريد الإلكتروني' : 'Email address',
-                        controller: _emailController,
-                        prefixIcon: Icons.email_outlined,
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.email],
-                        validator: (value) {
-                          final email = value?.trim() ?? '';
-                          if (email.isEmpty) {
-                            return isAr
-                                ? 'أدخل البريد الإلكتروني'
-                                : 'Enter your email';
-                          }
-                          if (!RegExp(
-                            r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                          ).hasMatch(email)) {
-                            return isAr
-                                ? 'بريد إلكتروني غير صالح'
-                                : 'Invalid email address';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      AppTextField(
-                        label: isAr ? 'كلمة المرور' : 'Password',
-                        controller: _passwordController,
-                        prefixIcon: Icons.lock_outline,
-                        obscureText: true,
-                        textInputAction: TextInputAction.done,
-                        autofillHints: const [AutofillHints.password],
-                        onFieldSubmitted: (_) => _submit(isAr),
-                        validator: (value) {
-                          if ((value ?? '').isEmpty) {
-                            return isAr
-                                ? 'أدخل كلمة المرور'
-                                : 'Enter your password';
-                          }
-                          return null;
-                        },
-                      ),
-                      Align(
-                        alignment: isAr
-                            ? Alignment.centerLeft
-                            : Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: isLoading
-                              ? null
-                              : () => _openForgotPassword(isAr),
-                          child: Text(
-                            isAr ? 'هل نسيت كلمة المرور؟' : 'Forgot password?',
-                          ),
+                child: AutofillGroup(
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildLoginHero(isAr, t),
+                        const SizedBox(height: AppSpacing.xl),
+                        _LtrEmailField(
+                          label: isAr ? 'البريد الإلكتروني' : 'Email address',
+                          controller: _emailController,
+                          enabled: !isAnyLoading,
+                          textInputAction: TextInputAction.next,
+                          validator: (value) {
+                            final email = value?.trim() ?? '';
+                            if (email.isEmpty) {
+                              return isAr
+                                  ? 'أدخل البريد الإلكتروني'
+                                  : 'Enter your email';
+                            }
+                            if (!RegExp(
+                              r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                            ).hasMatch(email)) {
+                              return isAr
+                                  ? 'بريد إلكتروني غير صالح'
+                                  : 'Invalid email address';
+                            }
+                            return null;
+                          },
                         ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      AppButton(
-                        label: isAr ? 'تسجيل الدخول' : 'Log In',
-                        icon: Icons.arrow_forward_rounded,
-                        isLoading: isLoading,
-                        onPressed: () => _submit(isAr),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      Row(
-                        children: [
-                          Expanded(child: Divider(color: t.borderSubtle)),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                        const SizedBox(height: AppSpacing.md),
+                        AppTextField(
+                          label: isAr ? 'كلمة المرور' : 'Password',
+                          controller: _passwordController,
+                          prefixIcon: Icons.lock_outline,
+                          obscureText: true,
+                          enabled: !isAnyLoading,
+                          textInputAction: TextInputAction.done,
+                          autofillHints: const [AutofillHints.password],
+                          onFieldSubmitted: isAnyLoading
+                              ? null
+                              : (_) => _submit(isAr),
+                          validator: (value) {
+                            if ((value ?? '').isEmpty) {
+                              return isAr
+                                  ? 'أدخل كلمة المرور'
+                                  : 'Enter your password';
+                            }
+                            return null;
+                          },
+                        ),
+                        Align(
+                          alignment: isAr
+                              ? Alignment.centerLeft
+                              : Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: isAnyLoading
+                                ? null
+                                : () => _openForgotPassword(isAr),
                             child: Text(
-                              isAr ? 'أو' : 'OR',
-                              style: TextStyle(
-                                color: t.textMuted,
-                                fontSize: 12,
-                              ),
+                              isAr ? 'هل نسيت كلمة المرور؟' : 'Forgot password?',
                             ),
                           ),
-                          Expanded(child: Divider(color: t.borderSubtle)),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      _buildGoogleButton(isAr, t),
-                      const SizedBox(height: AppSpacing.xxl),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            isAr ? 'ليس لديك حساب؟' : 'Don\'t have an account?',
-                            style: TextStyle(color: t.textMuted, fontSize: 13),
-                          ),
-                          TextButton(
-                            onPressed: isLoading
-                                ? null
-                                : () => Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          const MafqudRegisterPage(),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        AppButton(
+                          label: isAr ? 'تسجيل الدخول' : 'Log In',
+                          icon: Icons.arrow_forward_rounded,
+                          isLoading: isEmailLoading,
+                          onPressed: isAnyLoading ? null : () => _submit(isAr),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        Row(
+                          children: [
+                            Expanded(child: Divider(color: t.borderSubtle)),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              child: Text(
+                                isAr ? 'أو' : 'OR',
+                                style: TextStyle(
+                                  color: t.textMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            Expanded(child: Divider(color: t.borderSubtle)),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        _buildGoogleButton(
+                          isAr,
+                          t,
+                          isGoogleLoading: isGoogleLoading,
+                          isDisabled: isAnyLoading,
+                        ),
+                        const SizedBox(height: AppSpacing.xxl),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              isAr
+                                  ? 'ليس لديك حساب؟'
+                                  : 'Don\'t have an account?',
+                              style: TextStyle(
+                                color: t.textMuted,
+                                fontSize: 13,
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: isAnyLoading
+                                  ? null
+                                  : () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            const MafqudRegisterPage(),
+                                      ),
                                     ),
-                                  ),
-                            child: Text(isAr ? 'إنشاء حساب' : 'Create one'),
-                          ),
-                        ],
-                      ),
-                    ],
+                              child: Text(isAr ? 'إنشاء حساب' : 'Create one'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -367,47 +290,59 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
     );
   }
 
-  Widget _buildGoogleButton(bool isAr, AppColorTokens t) {
-    final isGoogleLoading = ref.watch(googleSignInControllerProvider).isLoading;
+  Widget _buildGoogleButton(
+    bool isAr,
+    AppColorTokens t, {
+    required bool isGoogleLoading,
+    required bool isDisabled,
+  }) {
     return GestureDetector(
-      onTap: isGoogleLoading ? null : () => _signInWithGoogle(isAr),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          color: t.surfaceCard,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: t.borderStrong),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (isGoogleLoading)
-              SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.2,
+      onTap: isDisabled ? null : () => _signInWithGoogle(isAr),
+      child: AnimatedOpacity(
+        duration: AppMotion.fast,
+        opacity: isDisabled && !isGoogleLoading ? 0.5 : 1.0,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            color: t.surfaceCard,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: t.borderStrong),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (isGoogleLoading)
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: t.textPrimary,
+                  ),
+                )
+              else
+                const Icon(Icons.g_mobiledata_rounded, size: 24),
+              const SizedBox(width: 8),
+              Text(
+                isAr ? 'المتابعة باستخدام Google' : 'Continue with Google',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
                   color: t.textPrimary,
                 ),
-              )
-            else
-              const Icon(Icons.g_mobiledata_rounded, size: 24),
-            const SizedBox(width: 8),
-            Text(
-              isAr ? 'المتابعة باستخدام Google' : 'Continue with Google',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 14,
-                color: t.textPrimary,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
   Future<void> _signInWithGoogle(bool isAr) async {
+    if (ref.read(authFormControllerProvider).isLoading ||
+        ref.read(googleSignInControllerProvider).isLoading) {
+      return;
+    }
     HapticFeedback.mediumImpact();
     final failure = await ref
         .read(googleSignInControllerProvider.notifier)
@@ -416,5 +351,220 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(failure.message(isAr))));
+  }
+}
+
+class _LtrEmailField extends StatefulWidget {
+  const _LtrEmailField({
+    required this.label,
+    required this.controller,
+    this.enabled = true,
+    this.textInputAction,
+    this.validator,
+    this.onChanged,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final bool enabled;
+  final TextInputAction? textInputAction;
+  final String? Function(String?)? validator;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  State<_LtrEmailField> createState() => _LtrEmailFieldState();
+}
+
+class _LtrEmailFieldState extends State<_LtrEmailField> {
+  final _focusNode = FocusNode();
+  bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(() {
+      if (mounted) setState(() => _focused = _focusNode.hasFocus);
+    });
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: _focused
+            ? [
+                BoxShadow(
+                  color: t.brandPrimary.withValues(alpha: 0.14),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : null,
+      ),
+      child: TextFormField(
+        controller: widget.controller,
+        focusNode: _focusNode,
+        enabled: widget.enabled,
+        textDirection: TextDirection.ltr,
+        autocorrect: false,
+        enableSuggestions: false,
+        keyboardType: TextInputType.emailAddress,
+        textInputAction: widget.textInputAction,
+        autofillHints: const [AutofillHints.email],
+        validator: widget.validator,
+        onChanged: widget.onChanged,
+        style: TextStyle(
+          fontSize: 14.5,
+          color: t.textPrimary,
+          fontWeight: FontWeight.w600,
+        ),
+        decoration: InputDecoration(
+          labelText: widget.label,
+          filled: true,
+          fillColor: _focused ? t.inputFillFocused : t.inputFill,
+          prefixIcon: Icon(
+            Icons.email_outlined,
+            color: _focused ? t.brandPrimary : t.textMuted,
+            size: 20,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ForgotPasswordDialog extends ConsumerStatefulWidget {
+  const _ForgotPasswordDialog({
+    required this.initialEmail,
+    required this.isAr,
+  });
+
+  final String initialEmail;
+  final bool isAr;
+
+  @override
+  ConsumerState<_ForgotPasswordDialog> createState() =>
+      _ForgotPasswordDialogState();
+}
+
+class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
+  late final TextEditingController _controller;
+  String? _errorText;
+  bool _isSending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_isSending) return;
+    final email = _controller.text.trim();
+    if (email.isEmpty ||
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      setState(
+        () => _errorText = widget.isAr
+            ? 'أدخل بريداً إلكترونياً صالحاً'
+            : 'Enter a valid email address',
+      );
+      return;
+    }
+    setState(() {
+      _errorText = null;
+      _isSending = true;
+    });
+    try {
+      await ref.read(authRepositoryProvider).sendPasswordResetEmail(email);
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } on AuthFailure catch (failure) {
+      if (!mounted) return;
+      setState(() {
+        _isSending = false;
+        _errorText = failure.message(widget.isAr);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isSending = false;
+        _errorText = const AuthFailure('unknown').message(widget.isAr);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final isAr = widget.isAr;
+
+    return PopScope(
+      canPop: !_isSending,
+      child: AlertDialog(
+        title: Text(isAr ? 'استعادة كلمة المرور' : 'Reset your password'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              isAr
+                  ? 'أدخل بريدك الإلكتروني وسنرسل لك رابط إعادة التعيين.'
+                  : 'Enter your email and we\'ll send a reset link.',
+              style: TextStyle(fontSize: 13, color: t.textSecondary),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            _LtrEmailField(
+              label: isAr ? 'البريد الإلكتروني' : 'Email address',
+              controller: _controller,
+              enabled: !_isSending,
+              textInputAction: TextInputAction.done,
+              onChanged: (_) {
+                if (_errorText != null) {
+                  setState(() => _errorText = null);
+                }
+              },
+            ),
+            if (_errorText != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                _errorText!,
+                style: TextStyle(fontSize: 12, color: t.danger),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: _isSending ? null : () => Navigator.pop(context),
+            child: Text(isAr ? 'إلغاء' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: _isSending ? null : _send,
+            child: _isSending
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(isAr ? 'إرسال' : 'Send'),
+          ),
+        ],
+      ),
+    );
   }
 }
