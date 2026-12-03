@@ -606,10 +606,12 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                                           ? 'تم حفظ البيانات وإرسال رابط تأكيد البريد الجديد.'
                                           : 'Details saved; a confirmation link was sent to the new email.';
                                     } else {
-                                      message = isAr
-                                          ? 'تم حفظ باقي البيانات، لكن تعذر تغيير البريد: ${emailFailure.message(isAr)}'
-                                          : 'Other details were saved, but email change failed: ${emailFailure.message(isAr)}';
-                                      messageColor = tokens.danger;
+                                      setSheetState(
+                                        () => sheetError = isAr
+                                            ? 'تم حفظ باقي البيانات، لكن تعذر تغيير البريد: ${emailFailure.message(isAr)}'
+                                            : 'Other details were saved, but email change failed: ${emailFailure.message(isAr)}',
+                                      );
+                                      return;
                                     }
                                   }
 

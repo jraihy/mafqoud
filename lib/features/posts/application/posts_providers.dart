@@ -110,37 +110,58 @@ final postByIdProvider = StreamProvider.autoDispose.family<ReportPost?, String>(
 );
 
 final myPostsProvider = StreamProvider<List<ReportPost>>((ref) {
-  final authUser = ref.watch(supabaseUserStreamProvider).value;
-  if (authUser == null) return Stream.value(const <ReportPost>[]);
-  return ref.watch(postsRepositoryProvider).watchOwnedBy(authUser.id);
+  final uid = ref.watch(
+    supabaseUserStreamProvider.select((s) => s.value?.id),
+  );
+  if (uid == null) return Stream.value(const <ReportPost>[]);
+  return ref.watch(postsRepositoryProvider).watchOwnedBy(uid);
 });
 
 /// The user’s private reading list. It stays separate from likes: saving a
 /// report is a quiet follow-up action and never notifies its owner.
 final savedPostIdsProvider = StreamProvider<List<String>>((ref) {
-  final uid = ref.watch(supabaseUserStreamProvider).value?.id;
+  final uid = ref.watch(
+    supabaseUserStreamProvider.select((s) => s.value?.id),
+  );
   if (uid == null) return Stream.value(const <String>[]);
   return ref.watch(postsRepositoryProvider).watchSavedPostIds(uid);
 });
 
+/// Batched lookup for the user's saved posts, avoiding N+1 realtime streams.
+final savedPostsProvider = FutureProvider.autoDispose<List<ReportPost>>((
+  ref,
+) async {
+  final ids = await ref.watch(savedPostIdsProvider.future);
+  if (ids.isEmpty) return const <ReportPost>[];
+  return ref.read(postsRepositoryProvider).fetchByIds(ids);
+});
+
 class SavePostController extends AsyncNotifier<void> {
+  final Set<String> _inFlight = <String>{};
+
   @override
   Future<void> build() async {}
 
-  Future<void> toggle({
+  Future<bool> toggle({
     required String postId,
     required bool currentlySaved,
   }) async {
     final uid = ref.read(supabaseUserStreamProvider).value?.id;
-    if (uid == null) return;
-    state = const AsyncLoading();
-    final result = await AsyncValue.guard(
-      () => ref
-          .read(postsRepositoryProvider)
-          .setSaved(uid: uid, postId: postId, saved: !currentlySaved),
-    );
-    if (!ref.mounted) return;
-    state = result;
+    if (uid == null) return false;
+    if (!_inFlight.add(postId)) return true;
+    try {
+      state = const AsyncLoading();
+      final result = await AsyncValue.guard(
+        () => ref
+            .read(postsRepositoryProvider)
+            .setSaved(uid: uid, postId: postId, saved: !currentlySaved),
+      );
+      if (!ref.mounted) return !result.hasError;
+      state = result;
+      return !result.hasError;
+    } finally {
+      _inFlight.remove(postId);
+    }
   }
 }
 
@@ -148,21 +169,29 @@ final savePostControllerProvider =
     AsyncNotifierProvider<SavePostController, void>(SavePostController.new);
 
 class LikeController extends AsyncNotifier<void> {
+  final Set<String> _inFlight = <String>{};
+
   @override
   Future<void> build() async {}
 
-  Future<void> toggle(ReportPost post) async {
+  Future<bool> toggle(ReportPost post) async {
     final uid = ref.read(supabaseUserStreamProvider).value?.id;
-    if (uid == null) return;
-    final currentlyLiked = post.likedByUser(uid);
-    state = const AsyncLoading();
-    final result = await AsyncValue.guard(
-      () => ref
-          .read(postsRepositoryProvider)
-          .setLiked(postId: post.id, uid: uid, liked: !currentlyLiked),
-    );
-    if (!ref.mounted) return;
-    state = result;
+    if (uid == null) return false;
+    if (!_inFlight.add(post.id)) return true;
+    try {
+      final currentlyLiked = post.likedByUser(uid);
+      state = const AsyncLoading();
+      final result = await AsyncValue.guard(
+        () => ref
+            .read(postsRepositoryProvider)
+            .setLiked(postId: post.id, uid: uid, liked: !currentlyLiked),
+      );
+      if (!ref.mounted) return !result.hasError;
+      state = result;
+      return !result.hasError;
+    } finally {
+      _inFlight.remove(post.id);
+    }
   }
 }
 
@@ -339,7 +368,7 @@ class CreatePostController extends AsyncNotifier<void> {
               : null,
           audience: draft.audience,
           recipientUserIds: draft.recipientUserIds,
-          geoPoint: draft.geoPoint ?? existingPost?.geoPoint,
+          geoPoint: draft.geoPoint,
           isAuthorVerified: isVerified,
           commentsOnly: draft.commentsOnly,
           viewsCount: existingPost?.viewsCount ?? 0,

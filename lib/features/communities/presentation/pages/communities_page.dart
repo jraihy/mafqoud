@@ -43,173 +43,11 @@ class _MafqudCommunitiesPageState extends ConsumerState<MafqudCommunitiesPage> {
   // ── Create-community bottom sheet ─────────────────────────────────────────
   Future<void> _openCreateSheet(bool isAr) async {
     HapticFeedback.mediumImpact();
-    final nameController = TextEditingController();
-    final descController = TextEditingController();
-    File? coverImage;
-    final picker = ImagePicker();
-
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (sheetCtx, setInner) {
-            final isSubmitting = ref
-                .watch(createCommunityControllerProvider)
-                .isLoading;
-
-            return Container(
-              decoration: BoxDecoration(
-                color: context.tokens.surfaceBase,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(28),
-                ),
-              ),
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + 24,
-                left: _kPad,
-                right: _kPad,
-                top: 20,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Handle bar
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 20),
-                      decoration: BoxDecoration(
-                        color: context.tokens.borderSubtle,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-
-                  Text(
-                    isAr ? 'إنشاء مجتمع جديد' : 'Create New Community',
-                    style: GoogleFonts.tajawal(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w900,
-                      color: context.tokens.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    isAr
-                        ? 'أنشئ مجتمعك المحلي وادعُ الآخرين للمشاركة.'
-                        : 'Create your local community and invite others.',
-                    style: GoogleFonts.cairo(
-                      fontSize: 13,
-                      color: context.tokens.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Cover image picker
-                  GestureDetector(
-                    onTap: () async {
-                      final picked = await picker.pickImage(
-                        source: ImageSource.gallery,
-                        maxWidth: 1600,
-                        imageQuality: 85,
-                      );
-                      if (picked != null) {
-                        setInner(() => coverImage = File(picked.path));
-                      }
-                    },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      height: 130,
-                      decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.045),
-                        borderRadius: BorderRadius.circular(_kRadius),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: coverImage == null
-                          ? Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  CupertinoIcons.photo_camera,
-                                  color: context.tokens.brandPrimary,
-                                  size: 30,
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  isAr
-                                      ? 'اضغط لإضافة صورة'
-                                      : 'Tap to add an image',
-                                  style: GoogleFonts.cairo(
-                                    color: context.tokens.textMuted,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            )
-                          : Image.file(
-                              coverImage!,
-                              width: double.infinity,
-                              height: 130,
-                              fit: BoxFit.cover,
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  AppTextField(
-                    label: isAr ? 'اسم المجتمع' : 'Community name',
-                    controller: nameController,
-                    prefixIcon: Icons.group_outlined,
-                  ),
-                  const SizedBox(height: 12),
-                  AppTextField(
-                    label: isAr ? 'وصف مختصر' : 'Short description',
-                    controller: descController,
-                    prefixIcon: Icons.description_outlined,
-                    maxLines: 2,
-                  ),
-                  const SizedBox(height: 20),
-
-                  AppButton(
-                    label: isAr ? 'إنشاء المجتمع' : 'Create Community',
-                    icon: Icons.groups_rounded,
-                    isLoading: isSubmitting,
-                    onPressed: () async {
-                      final name = nameController.text.trim();
-                      if (name.isEmpty) return;
-                      final success = await ref
-                          .read(createCommunityControllerProvider.notifier)
-                          .submit(
-                            name: name,
-                            description: descController.text.trim(),
-                            coverImage: coverImage,
-                          );
-                      if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                      if (!success && mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              isAr
-                                  ? 'تعذر إنشاء المجتمع.'
-                                  : "Couldn't create the community.",
-                            ),
-                          ),
-                        );
-                      }
-                    },
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _CreateCommunitySheet(isAr: isAr),
     );
   }
 
@@ -231,7 +69,13 @@ class _MafqudCommunitiesPageState extends ConsumerState<MafqudCommunitiesPage> {
           strokeWidth: 2.5,
         ),
       ),
-      error: (e, _) => _ErrorState(isAr: isAr),
+      error: (e, _) => _ErrorState(
+        isAr: isAr,
+        onRetry: () {
+          ref.invalidate(allCommunitiesStreamProvider);
+          ref.invalidate(joinedCommunityIdsProvider);
+        },
+      ),
       data: (all) {
         final query = _searchQuery.trim().toLowerCase();
         final filtered = query.isEmpty
@@ -347,14 +191,14 @@ class _MafqudCommunitiesPageState extends ConsumerState<MafqudCommunitiesPage> {
             const SizedBox(height: 22),
 
             // ── Joined strip ────────────────────────────────────────────
-            if (joined.isNotEmpty && _searchQuery.isEmpty) ...[
+            if (joined.isNotEmpty && query.isEmpty) ...[
               _SectionHeader(
                 title: isAr ? 'مجتمعاتي' : 'My Communities',
                 count: joined.length,
               ),
               const SizedBox(height: 10),
               SizedBox(
-                height: 84,
+                height: 96,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
@@ -378,6 +222,7 @@ class _MafqudCommunitiesPageState extends ConsumerState<MafqudCommunitiesPage> {
             else
               ...filtered.map(
                 (c) => _CommunityCard(
+                  key: ValueKey(c.id),
                   community: c,
                   joined:
                       joinedIds.contains(c.id) ||
@@ -528,15 +373,18 @@ class _JoinedChip extends StatelessWidget {
                 ),
               ],
             ),
-            Text(
-              community.name,
-              style: GoogleFonts.tajawal(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: t.textOnBrand,
+            Flexible(
+              child: Text(
+                community.name,
+                style: GoogleFonts.tajawal(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: t.textOnBrand,
+                  height: 1.25,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
@@ -612,24 +460,283 @@ class _EmptyState extends StatelessWidget {
 }
 
 class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.isAr});
+  const _ErrorState({required this.isAr, required this.onRetry});
 
   final bool isAr;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.cloud_off_rounded, size: 48, color: t.textMuted),
-          const SizedBox(height: 12),
-          Text(
-            isAr ? 'تعذر تحميل المجتمعات.' : "Couldn't load communities.",
-            style: GoogleFonts.cairo(fontSize: 15, color: t.textMuted),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.cloud_off_rounded, size: 48, color: t.textMuted),
+            const SizedBox(height: 12),
+            Text(
+              isAr ? 'تعذر تحميل المجتمعات.' : "Couldn't load communities.",
+              textAlign: TextAlign.center,
+              style: GoogleFonts.cairo(fontSize: 15, color: t.textMuted),
+            ),
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: Text(isAr ? 'إعادة المحاولة' : 'Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CreateCommunitySheet extends ConsumerStatefulWidget {
+  const _CreateCommunitySheet({required this.isAr});
+
+  final bool isAr;
+
+  @override
+  ConsumerState<_CreateCommunitySheet> createState() =>
+      _CreateCommunitySheetState();
+}
+
+class _CreateCommunitySheetState extends ConsumerState<_CreateCommunitySheet> {
+  static const int _maxNameLength = 80;
+  static const int _maxDescLength = 1000;
+
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _descController = TextEditingController();
+  final _picker = ImagePicker();
+  File? _coverImage;
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _descController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickCoverImage() async {
+    try {
+      final picked = await _picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        imageQuality: 85,
+      );
+      if (!mounted) return;
+      if (picked != null) {
+        setState(() {
+          _coverImage = File(picked.path);
+          _errorText = null;
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorText = widget.isAr
+            ? 'تعذر اختيار الصورة. حاول مرة أخرى.'
+            : "Couldn't select the image. Please try again.";
+      });
+    }
+  }
+
+  Future<void> _submit() async {
+    if (ref.read(createCommunityControllerProvider).isLoading) return;
+    setState(() => _errorText = null);
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    final name = _nameController.text.trim();
+    final desc = _descController.text.trim();
+    final success = await ref
+        .read(createCommunityControllerProvider.notifier)
+        .submit(name: name, description: desc, coverImage: _coverImage);
+
+    if (!mounted) return;
+    if (success) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() {
+        _errorText = widget.isAr
+            ? 'تعذر إنشاء المجتمع. حاول مرة أخرى.'
+            : "Couldn't create the community. Please try again.";
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext sheetCtx) {
+    final isAr = widget.isAr;
+    final t = sheetCtx.tokens;
+    final isSubmitting = ref
+        .watch(createCommunityControllerProvider)
+        .isLoading;
+
+    return Directionality(
+      textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
+      child: Container(
+        decoration: BoxDecoration(
+          color: t.surfaceBase,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + 24,
+          left: _kPad,
+          right: _kPad,
+          top: 20,
+        ),
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Handle bar
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 20),
+                    decoration: BoxDecoration(
+                      color: t.borderSubtle,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+
+                Text(
+                  isAr ? 'إنشاء مجتمع جديد' : 'Create New Community',
+                  style: GoogleFonts.tajawal(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                    color: t.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  isAr
+                      ? 'أنشئ مجتمعك المحلي وادعُ الآخرين للمشاركة.'
+                      : 'Create your local community and invite others.',
+                  style: GoogleFonts.cairo(fontSize: 13, color: t.textMuted),
+                ),
+                const SizedBox(height: 20),
+
+                // Cover image picker
+                GestureDetector(
+                  onTap: isSubmitting ? null : _pickCoverImage,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    height: 130,
+                    decoration: BoxDecoration(
+                      color: Theme.of(
+                        sheetCtx,
+                      ).colorScheme.onSurface.withValues(alpha: 0.045),
+                      borderRadius: BorderRadius.circular(_kRadius),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: _coverImage == null
+                        ? Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                CupertinoIcons.photo_camera,
+                                color: t.brandPrimary,
+                                size: 30,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                isAr
+                                    ? 'اضغط لإضافة صورة'
+                                    : 'Tap to add an image',
+                                style: GoogleFonts.cairo(
+                                  color: t.textMuted,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          )
+                        : Image.file(
+                            _coverImage!,
+                            width: double.infinity,
+                            height: 130,
+                            fit: BoxFit.cover,
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                AppTextField(
+                  label: isAr ? 'اسم المجتمع' : 'Community name',
+                  controller: _nameController,
+                  prefixIcon: Icons.group_outlined,
+                  enabled: !isSubmitting,
+                  helperText:
+                      '${_nameController.text.trim().length}/$_maxNameLength',
+                  onChanged: (_) => setState(() {}),
+                  validator: (value) {
+                    final clean = value?.trim() ?? '';
+                    if (clean.isEmpty) {
+                      return isAr
+                          ? 'يرجى إدخال اسم المجتمع.'
+                          : 'Please enter a community name.';
+                    }
+                    if (clean.length > _maxNameLength) {
+                      return isAr
+                          ? 'الحد الأقصى لاسم المجتمع $_maxNameLength حرفًا.'
+                          : 'Community name must be at most $_maxNameLength characters.';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                AppTextField(
+                  label: isAr ? 'وصف مختصر' : 'Short description',
+                  controller: _descController,
+                  prefixIcon: Icons.description_outlined,
+                  maxLines: 2,
+                  enabled: !isSubmitting,
+                  helperText:
+                      '${_descController.text.trim().length}/$_maxDescLength',
+                  onChanged: (_) => setState(() {}),
+                  validator: (value) {
+                    final clean = value?.trim() ?? '';
+                    if (clean.length > _maxDescLength) {
+                      return isAr
+                          ? 'الحد الأقصى للوصف $_maxDescLength حرفًا.'
+                          : 'Description must be at most $_maxDescLength characters.';
+                    }
+                    return null;
+                  },
+                ),
+                if (_errorText != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _errorText!,
+                    style: GoogleFonts.cairo(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: t.danger,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 20),
+
+                AppButton(
+                  label: isAr ? 'إنشاء المجتمع' : 'Create Community',
+                  icon: Icons.groups_rounded,
+                  isLoading: isSubmitting,
+                  onPressed: isSubmitting ? null : _submit,
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -640,7 +747,11 @@ class _ErrorState extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _CommunityCard extends ConsumerStatefulWidget {
-  const _CommunityCard({required this.community, required this.joined});
+  const _CommunityCard({
+    required this.community,
+    required this.joined,
+    super.key,
+  });
 
   final Community community;
   final bool joined;
@@ -884,38 +995,74 @@ class _ActionButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
     final isAr = ref.watch(isArabicProvider);
+    final isBusy = ref.watch(joinLeaveControllerProvider).isLoading;
+    final isThisJoining =
+        !joined &&
+        isBusy &&
+        ref.read(joinLeaveControllerProvider.notifier).isPending(community.id);
+    final disabled = !joined && isBusy;
 
     return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        if (joined) {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => CommunityDetailPage(communityId: community.id),
-            ),
-          );
-        } else {
-          ref
-              .read(joinLeaveControllerProvider.notifier)
-              .toggle(communityId: community.id, currentlyJoined: false);
-        }
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: joined
-              ? t.brandPrimary.withValues(alpha: 0.1)
-              : t.brandPrimary,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          joined ? (isAr ? 'دخول' : 'Enter') : (isAr ? 'انضمام' : 'Join'),
-          style: GoogleFonts.tajawal(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: joined ? t.brandPrimary : t.textOnBrand,
+      onTap: disabled
+          ? null
+          : () async {
+              HapticFeedback.selectionClick();
+              if (joined) {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        CommunityDetailPage(communityId: community.id),
+                  ),
+                );
+              } else {
+                final messenger = ScaffoldMessenger.of(context);
+                final success = await ref
+                    .read(joinLeaveControllerProvider.notifier)
+                    .toggle(communityId: community.id, currentlyJoined: false);
+                if (!success && context.mounted) {
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        isAr
+                            ? 'تعذر الانضمام إلى المجتمع. حاول مرة أخرى.'
+                            : "Couldn't join the community. Please try again.",
+                      ),
+                    ),
+                  );
+                }
+              }
+            },
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 150),
+        opacity: disabled && !isThisJoining ? 0.55 : 1.0,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: BoxDecoration(
+            color: joined
+                ? t.brandPrimary.withValues(alpha: 0.1)
+                : t.brandPrimary,
+            borderRadius: BorderRadius.circular(20),
           ),
+          child: isThisJoining
+              ? SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: t.textOnBrand,
+                  ),
+                )
+              : Text(
+                  joined
+                      ? (isAr ? 'دخول' : 'Enter')
+                      : (isAr ? 'انضمام' : 'Join'),
+                  style: GoogleFonts.tajawal(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: joined ? t.brandPrimary : t.textOnBrand,
+                  ),
+                ),
         ),
       ),
     );

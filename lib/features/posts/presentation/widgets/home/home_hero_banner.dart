@@ -129,7 +129,7 @@ class HomeHeroBanner extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: _QuickStatPill(
-                  label: isAr ? 'تم العثور عليها' : 'Found / Resolved',
+                  label: isAr ? 'بلاغات موجودات' : 'Found Reports',
                   count: '$foundCount',
                   icon: Icons.check_circle_outline_rounded,
                   accentColor: t.success,

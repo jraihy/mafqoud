@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:mafqud/core/models/report_post.dart';
 import 'package:mafqud/core/providers/locale_controller.dart';
 import 'package:mafqud/core/theme/app_color_tokens.dart';
 import 'package:mafqud/core/theme/app_dimens.dart';
@@ -18,7 +17,7 @@ class SavedPostsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isAr = ref.watch(isArabicProvider);
     final t = context.tokens;
-    final savedIds = ref.watch(savedPostIdsProvider);
+    final savedPostsAsync = ref.watch(savedPostsProvider);
 
     return Directionality(
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
@@ -26,46 +25,95 @@ class SavedPostsPage extends ConsumerWidget {
         appBar: AppBar(
           title: Text(isAr ? 'البلاغات المحفوظة' : 'Saved reports'),
         ),
-        body: savedIds.when(
+        body: savedPostsAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (err, stack) => Center(
-            child: Text(
-              isAr ? 'تعذر تحميل المحفوظات.' : 'Couldn’t load saved reports.',
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.error_outline_rounded,
+                    size: 40,
+                    color: t.statusUrgent,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    isAr
+                        ? 'تعذر تحميل المحفوظات.'
+                        : 'Couldn’t load saved reports.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: () {
+                      ref.invalidate(savedPostIdsProvider);
+                      ref.invalidate(savedPostsProvider);
+                    },
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(isAr ? 'إعادة المحاولة' : 'Retry'),
+                  ),
+                ],
+              ),
             ),
           ),
-          data: (ids) {
-            if (ids.isEmpty) return _emptyState(context, isAr, t);
-            final postStates = ids
-                .map((id) => ref.watch(postByIdProvider(id)))
-                .toList();
-            final posts = postStates
-                .map((s) => s.value)
-                .whereType<ReportPost>()
-                .toList();
-            if (posts.isEmpty) {
-              if (postStates.any((s) => s.isLoading)) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              return _emptyState(context, isAr, t);
-            }
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-              children: [
-                Text(
-                  isAr
-                      ? '${posts.length} بلاغ محفوظ'
-                      : '${posts.length} saved report${posts.length == 1 ? '' : 's'}',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: t.textMuted,
-                    fontWeight: FontWeight.w700,
+          data: (posts) {
+            if (posts.isEmpty) return _emptyState(context, isAr, t);
+            return RefreshIndicator(
+              onRefresh: () async {
+                ref.invalidate(savedPostIdsProvider);
+                final _ = await ref.refresh(savedPostsProvider.future);
+              },
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                children: [
+                  Text(
+                    isAr
+                        ? '${posts.length} بلاغ محفوظ'
+                        : '${posts.length} saved report${posts.length == 1 ? '' : 's'}',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: t.textMuted,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                ...posts.map(
-                  (post) => PostCard(post: post, heroTagPrefix: 'saved-page'),
-                ),
-              ],
+                  const SizedBox(height: AppSpacing.md),
+                  ...posts.map(
+                    (post) => PostCard(
+                      key: ValueKey(post.id),
+                      post: post,
+                      heroTagPrefix: 'saved-page',
+                      onSaveChanged: (removedPost, isNowSaved) {
+                        if (isNowSaved) return;
+                        final messenger = ScaffoldMessenger.of(context);
+                        messenger.clearSnackBars();
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              isAr
+                                  ? 'تمت إزالة البلاغ من المحفوظات.'
+                                  : 'Removed from saved reports.',
+                            ),
+                            action: SnackBarAction(
+                              label: isAr ? 'تراجع' : 'Undo',
+                              onPressed: () {
+                                ref
+                                    .read(savePostControllerProvider.notifier)
+                                    .toggle(
+                                      postId: removedPost.id,
+                                      currentlySaved: false,
+                                    );
+                              },
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
             );
           },
         ),

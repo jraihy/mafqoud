@@ -29,13 +29,33 @@ class AuthSession extends ChangeNotifier {
 
   Future<bool> refreshEmailVerified() async {
     if (Supabase.instance.client.auth.currentUser == null) return false;
-    final response = await Supabase.instance.client.auth.getUser();
-    emailVerified = response.user?.emailConfirmedAt != null;
-    notifyListeners();
-    return emailVerified;
+    try {
+      final response = await Supabase.instance.client.auth.getUser();
+      final user = response.user;
+      isLoggedIn = user != null;
+      currentUid = user?.id;
+      emailVerified = user?.emailConfirmedAt != null;
+      notifyListeners();
+      return emailVerified;
+    } catch (error) {
+      debugPrint('AuthSession.refreshEmailVerified failed: $error');
+      rethrow;
+    }
   }
 
-  Future<void> logout() => Supabase.instance.client.auth.signOut();
+  Future<void> logout() async {
+    try {
+      await Supabase.instance.client.auth.signOut();
+    } catch (error) {
+      debugPrint('AuthSession.logout failed: $error');
+      try {
+        await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
+      } catch (localError) {
+        debugPrint('AuthSession.logout local fallback failed: $localError');
+        rethrow;
+      }
+    }
+  }
 
   @override
   void dispose() {

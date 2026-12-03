@@ -22,19 +22,33 @@ class UpdateProfileController extends AsyncNotifier<void> {
     String? education,
     File? newAvatar,
   }) async {
-    final authUser = ref.read(supabaseUserStreamProvider).value;
-    final currentProfile = ref.read(currentUserProfileProvider).value;
-    if (authUser == null || currentProfile == null) return false;
-
     final storageRepo = ref.read(userStorageRepositoryProvider);
     final authRepo = ref.read(authRepositoryProvider);
+
+    String? uid;
+    try {
+      final streamUser = await ref.read(supabaseUserStreamProvider.future);
+      uid = streamUser?.id ?? authRepo.currentUser?.id;
+    } catch (_) {
+      uid = authRepo.currentUser?.id;
+    }
+    if (!ref.mounted) return false;
+    if (uid == null) return false;
+
+    final currentProfile = await ref
+        .read(currentUserProfileProvider.future)
+        .catchError((_) => null);
+    if (!ref.mounted) return false;
+    if (currentProfile == null) return false;
+
+    final resolvedUid = uid;
     state = const AsyncLoading();
     String? uploadedPhotoUrl;
     final result = await AsyncValue.guard(() async {
       String? photoUrl = currentProfile.photoUrl;
       if (newAvatar != null) {
         photoUrl = await storageRepo.uploadAvatar(
-          uid: authUser.id,
+          uid: resolvedUid,
           file: newAvatar,
         );
         uploadedPhotoUrl = photoUrl;

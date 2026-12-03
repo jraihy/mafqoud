@@ -57,6 +57,14 @@ class _AppTextFieldState extends State<AppTextField> {
   }
 
   @override
+  void didUpdateWidget(covariant AppTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.obscureText != widget.obscureText) {
+      _obscured = widget.obscureText;
+    }
+  }
+
+  @override
   void dispose() {
     _focusNode.dispose();
     super.dispose();
@@ -100,6 +108,13 @@ class _AppTextFieldState extends State<AppTextField> {
           suffixIcon: widget.obscureText
               ? IconButton(
                   splashRadius: 20,
+                  tooltip: _obscured
+                      ? (Localizations.maybeLocaleOf(context)?.languageCode == 'ar'
+                            ? 'إظهار كلمة المرور'
+                            : 'Show password')
+                      : (Localizations.maybeLocaleOf(context)?.languageCode == 'ar'
+                            ? 'إخفاء كلمة المرور'
+                            : 'Hide password'),
                   icon: Icon(
                     _obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined,
                     color: t.textMuted,

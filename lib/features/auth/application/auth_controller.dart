@@ -5,6 +5,7 @@ import 'package:mafqud/features/auth/data/email_eligibility_repository.dart';
 import 'package:mafqud/features/auth/domain/app_user.dart';
 import 'package:mafqud/features/auth/domain/auth_failure.dart';
 import 'package:mafqud/features/auth/domain/auth_user.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show OtpType;
 
 final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => AuthRepository(),
@@ -37,6 +38,7 @@ class AuthFormController extends AsyncNotifier<void> {
     required String email,
     required String password,
   }) async {
+    if (state.isLoading) return null;
     state = const AsyncLoading();
     try {
       await ref
@@ -64,6 +66,7 @@ class AuthFormController extends AsyncNotifier<void> {
     required String phone,
     required String password,
   }) async {
+    if (state.isLoading) return null;
     state = const AsyncLoading();
     try {
       await ref
@@ -146,11 +149,11 @@ class GoogleSignInController extends AsyncNotifier<void> {
   Future<void> build() async {}
 
   Future<AuthFailure?> signIn() async {
+    if (state.isLoading) return null;
     state = const AsyncLoading();
     try {
       await ref.read(authRepositoryProvider).signInWithGoogle();
       if (!ref.mounted) return null;
-      ref.invalidate(currentUserProfileProvider);
       state = const AsyncData(null);
       return null;
     } on AuthFailure catch (failure, stackTrace) {
@@ -192,10 +195,12 @@ class LinkedAccountsController extends AsyncNotifier<void> {
       state = const AsyncData(null);
       return null;
     } on AuthFailure catch (failure, stackTrace) {
-      if (!ref.mounted) return failure;
+      if (!ref.mounted) {
+        return failure.code == 'cancelled' ? null : failure;
+      }
       if (failure.code == 'cancelled') {
         state = const AsyncData(null);
-        return const AuthFailure('cancelled');
+        return null;
       }
       state = AsyncError(failure, stackTrace);
       return failure;
@@ -240,12 +245,16 @@ class EmailVerificationController extends AsyncNotifier<void> {
   @override
   Future<void> build() async {}
 
-  Future<bool> resend({String? email}) async {
+  Future<bool> resend({
+    String? email,
+    OtpType type = OtpType.signup,
+  }) async {
+    if (state.isLoading) return false;
     state = const AsyncLoading();
     final result = await AsyncValue.guard(
       () => ref
           .read(authRepositoryProvider)
-          .resendVerificationEmail(email: email),
+          .resendVerificationEmail(email: email, type: type),
     );
     if (!ref.mounted) return !result.hasError;
     state = result.hasError ? result : const AsyncData(null);

@@ -31,6 +31,10 @@ class AuthFailure implements Exception {
         return isArabic
             ? 'كلمة المرور ضعيفة جدًا.'
             : 'That password is too weak.';
+      case 'same-password':
+        return isArabic
+            ? 'يجب أن تختلف كلمة المرور الجديدة عن كلمة المرور الحالية.'
+            : 'Your new password must be different from your current password.';
       case 'too-many-requests':
         return isArabic
             ? 'محاولات كثيرة جدًا. حاول مرة أخرى بعد قليل.'

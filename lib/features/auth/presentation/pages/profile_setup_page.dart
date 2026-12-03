@@ -32,15 +32,28 @@ class _MafqudProfileSetupPageState
   bool _isUploading = false;
   final _picker = ImagePicker();
 
-  Future<void> _pickImage(ImageSource source) async {
-    final picked = await _picker.pickImage(
-      source: source,
-      maxWidth: 1024,
-      maxHeight: 1024,
-      imageQuality: 85,
-    );
-    if (picked == null || !mounted) return;
-    setState(() => _pickedImage = File(picked.path));
+  Future<void> _pickImage(ImageSource source, bool isAr) async {
+    try {
+      final picked = await _picker.pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+      if (picked == null || !mounted) return;
+      setState(() => _pickedImage = File(picked.path));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'تعذر اختيار الصورة. تأكد من صلاحيات الكاميرا أو المعرض.'
+                : 'Could not pick the image. Please check camera or gallery permissions.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _showPickOptions(bool isAr) async {
@@ -114,10 +127,11 @@ class _MafqudProfileSetupPageState
         );
       },
     );
-    if (source != null) await _pickImage(source);
+    if (source != null) await _pickImage(source, isAr);
   }
 
   Future<void> _finish(bool isAr, {bool skipPhoto = false}) async {
+    if (_isUploading) return;
     if (_pickedImage == null && !skipPhoto) return;
     HapticFeedback.mediumImpact();
     setState(() => _isUploading = true);
@@ -155,161 +169,209 @@ class _MafqudProfileSetupPageState
 
     return Directionality(
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        appBar: AppBar(elevation: 0, automaticallyImplyLeading: !hasImage),
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-            child: Column(
-              children: [
-                const Spacer(flex: 1),
-                Text(
-                  isAr ? 'صورة الملف الشخصي' : 'Profile Picture',
-                  style: GoogleFonts.tajawal(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w900,
-                    color: t.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (widget.fullName.isNotEmpty) ...[
-                  Text(
-                    isAr
-                        ? 'مرحباً ${widget.fullName}'
-                        : 'Hello ${widget.fullName}',
-                    style: GoogleFonts.tajawal(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: t.brandPrimary,
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop || _isUploading) return;
+          _finish(isAr, skipPhoto: true);
+        },
+        child: Scaffold(
+          appBar: AppBar(elevation: 0, automaticallyImplyLeading: !hasImage),
+          body: SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: (constraints.maxHeight - 32).clamp(
+                        0.0,
+                        double.infinity,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                ],
-                Text(
-                  isAr
-                      ? 'أضف صورة شخصية ليتعرّف عليك الآخرون بسهولة.'
-                      : 'Add a profile photo so others can recognize you easily.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.6,
-                    color: t.textMuted,
-                  ),
-                ),
-                const SizedBox(height: 36),
-                GestureDetector(
-                  onTap: _isUploading ? null : () => _showPickOptions(isAr),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      AnimatedContainer(
-                        duration: AppMotion.base,
-                        width: 160,
-                        height: 160,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: t.brandPrimary.withValues(alpha: 0.12),
-                          border: Border.all(
-                            color: hasImage
-                                ? t.success
-                                : t.brandPrimary.withValues(alpha: 0.35),
-                            width: 3,
-                          ),
-                          image: hasImage
-                              ? DecorationImage(
-                                  image: FileImage(_pickedImage!),
-                                  fit: BoxFit.cover,
-                                )
-                              : null,
-                          boxShadow: [
-                            BoxShadow(
-                              color: t.brandPrimary.withValues(alpha: 0.18),
-                              blurRadius: 24,
-                              offset: const Offset(0, 10),
+                    child: IntrinsicHeight(
+                      child: Column(
+                        children: [
+                          const Spacer(flex: 1),
+                          Text(
+                            isAr ? 'صورة الملف الشخصي' : 'Profile Picture',
+                            style: GoogleFonts.tajawal(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w900,
+                              color: t.textPrimary,
                             ),
-                          ],
-                        ),
-                        child: hasImage
-                            ? null
-                            : Icon(
-                                Icons.person_rounded,
-                                size: 72,
+                          ),
+                          const SizedBox(height: 8),
+                          if (widget.fullName.isNotEmpty) ...[
+                            Text(
+                              isAr
+                                  ? 'مرحباً ${widget.fullName}'
+                                  : 'Hello ${widget.fullName}',
+                              style: GoogleFonts.tajawal(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
                                 color: t.brandPrimary,
                               ),
-                      ),
-                      if (_isUploading)
-                        Container(
-                          width: 160,
-                          height: 160,
-                          decoration: BoxDecoration(
-                            color: t.scrim,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              color: t.brandOnPrimary,
+                            ),
+                            const SizedBox(height: 6),
+                          ],
+                          Text(
+                            isAr
+                                ? 'أضف صورة شخصية ليتعرّف عليك الآخرون بسهولة.'
+                                : 'Add a profile photo so others can recognize you easily.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 14,
+                              height: 1.6,
+                              color: t.textMuted,
                             ),
                           ),
-                        ),
-                      Positioned(
-                        bottom: 6,
-                        left: 10,
-                        child: Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: t.brandPrimary,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: t.surfaceCard, width: 3),
+                          const SizedBox(height: 36),
+                          Semantics(
+                            button: true,
+                            label: isAr
+                                ? 'اختيار صورة الملف الشخصي'
+                                : 'Choose profile photo',
+                            child: GestureDetector(
+                              onTap: _isUploading
+                                  ? null
+                                  : () => _showPickOptions(isAr),
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  AnimatedContainer(
+                                    duration: AppMotion.base,
+                                    width: 160,
+                                    height: 160,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: t.brandPrimary.withValues(
+                                        alpha: 0.12,
+                                      ),
+                                      border: Border.all(
+                                        color: hasImage
+                                            ? t.success
+                                            : t.brandPrimary.withValues(
+                                                alpha: 0.35,
+                                              ),
+                                        width: 3,
+                                      ),
+                                      image: hasImage
+                                          ? DecorationImage(
+                                              image: FileImage(_pickedImage!),
+                                              fit: BoxFit.cover,
+                                            )
+                                          : null,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: t.brandPrimary.withValues(
+                                            alpha: 0.18,
+                                          ),
+                                          blurRadius: 24,
+                                          offset: const Offset(0, 10),
+                                        ),
+                                      ],
+                                    ),
+                                    child: hasImage
+                                        ? null
+                                        : Icon(
+                                            Icons.person_rounded,
+                                            size: 72,
+                                            color: t.brandPrimary,
+                                          ),
+                                  ),
+                                  if (_isUploading)
+                                    Container(
+                                      width: 160,
+                                      height: 160,
+                                      decoration: BoxDecoration(
+                                        color: t.scrim,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Center(
+                                        child: CircularProgressIndicator(
+                                          color: t.brandOnPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                  PositionedDirectional(
+                                    bottom: 6,
+                                    end: 10,
+                                    child: Container(
+                                      width: 42,
+                                      height: 42,
+                                      decoration: BoxDecoration(
+                                        color: t.brandPrimary,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: t.surfaceCard,
+                                          width: 3,
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        Icons.camera_alt_rounded,
+                                        color: t.brandOnPrimary,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                          child: Icon(
-                            Icons.camera_alt_rounded,
-                            color: t.brandOnPrimary,
-                            size: 20,
+                          const SizedBox(height: 28),
+                          OutlinedButton.icon(
+                            onPressed: _isUploading
+                                ? null
+                                : () => _showPickOptions(isAr),
+                            icon: Icon(
+                              hasImage
+                                  ? Icons.refresh_rounded
+                                  : Icons.upload_rounded,
+                            ),
+                            label: Text(
+                              hasImage
+                                  ? (isAr ? 'تغيير الصورة' : 'Change Photo')
+                                  : (isAr ? 'رفع صورة' : 'Upload Photo'),
+                              style: GoogleFonts.tajawal(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
-                        ),
+                          const Spacer(flex: 2),
+                          AnimatedSlide(
+                            duration: AppMotion.slow,
+                            offset: hasImage
+                                ? Offset.zero
+                                : const Offset(0, 0.4),
+                            curve: Curves.easeOutCubic,
+                            child: AnimatedOpacity(
+                              duration: AppMotion.base,
+                              opacity: hasImage ? 1 : 0,
+                              child: hasImage
+                                  ? AppButton(
+                                      label: isAr
+                                          ? 'الصفحة الرئيسية'
+                                          : 'Go to Home',
+                                      isLoading: _isUploading,
+                                      onPressed: () => _finish(isAr),
+                                    )
+                                  : const SizedBox(height: 52),
+                            ),
+                          ),
+                          if (!hasImage)
+                            TextButton(
+                              onPressed: _isUploading
+                                  ? null
+                                  : () => _finish(isAr, skipPhoto: true),
+                              child: Text(isAr ? 'تخطي الآن' : 'Skip for now'),
+                            ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 28),
-                OutlinedButton.icon(
-                  onPressed: _isUploading ? null : () => _showPickOptions(isAr),
-                  icon: Icon(
-                    hasImage ? Icons.refresh_rounded : Icons.upload_rounded,
-                  ),
-                  label: Text(
-                    hasImage
-                        ? (isAr ? 'تغيير الصورة' : 'Change Photo')
-                        : (isAr ? 'رفع صورة' : 'Upload Photo'),
-                    style: GoogleFonts.tajawal(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                const Spacer(flex: 2),
-                AnimatedSlide(
-                  duration: AppMotion.slow,
-                  offset: hasImage ? Offset.zero : const Offset(0, 0.4),
-                  curve: Curves.easeOutCubic,
-                  child: AnimatedOpacity(
-                    duration: AppMotion.base,
-                    opacity: hasImage ? 1 : 0,
-                    child: hasImage
-                        ? AppButton(
-                            label: isAr ? 'الصفحة الرئيسية' : 'Go to Home',
-                            isLoading: _isUploading,
-                            onPressed: () => _finish(isAr),
-                          )
-                        : const SizedBox(height: 52),
-                  ),
-                ),
-                if (!hasImage)
-                  TextButton(
-                    onPressed: _isUploading
-                        ? null
-                        : () => _finish(isAr, skipPhoto: true),
-                    child: Text(isAr ? 'تخطي الآن' : 'Skip for now'),
-                  ),
-              ],
+                );
+              },
             ),
           ),
         ),

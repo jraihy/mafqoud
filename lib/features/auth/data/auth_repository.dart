@@ -1,5 +1,8 @@
+import 'dart:io' show SocketException;
+
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:http/http.dart' show ClientException;
 import 'package:mafqud/core/models/geo_point.dart';
 import 'package:mafqud/core/services/supabase_config.dart';
 import 'package:mafqud/features/auth/domain/app_user.dart';
@@ -71,6 +74,10 @@ class AuthRepository {
       return await _fetchOrCreateProfile(user);
     } on AuthException catch (error) {
       throw _mapAuthError(error);
+    } on SocketException {
+      throw const AuthFailure('network-request-failed');
+    } on ClientException {
+      throw const AuthFailure('network-request-failed');
     }
   }
 
@@ -90,6 +97,9 @@ class AuthRepository {
       );
       final user = response.user;
       if (user == null) throw const AuthFailure('unknown');
+      if (user.identities != null && user.identities!.isEmpty) {
+        throw const AuthFailure('email-already-in-use');
+      }
       return AppUser(
         uid: user.id,
         fullName: fullName.trim(),
@@ -98,6 +108,10 @@ class AuthRepository {
       );
     } on AuthException catch (error) {
       throw _mapAuthError(error);
+    } on SocketException {
+      throw const AuthFailure('network-request-failed');
+    } on ClientException {
+      throw const AuthFailure('network-request-failed');
     }
   }
 
@@ -127,6 +141,10 @@ class AuthRepository {
       throw _mapGoogleSignInError(error);
     } on AuthException catch (error) {
       throw _mapGoogleAuthError(error);
+    } on SocketException {
+      throw const AuthFailure('network-request-failed');
+    } on ClientException {
+      throw const AuthFailure('network-request-failed');
     }
   }
 
@@ -140,10 +158,19 @@ class AuthRepository {
         provider: OAuthProvider.google,
         idToken: idToken,
       );
+      try {
+        await _client.auth.refreshSession();
+      } catch (error) {
+        debugPrint('Post-link refreshSession failed (ignored): $error');
+      }
     } on GoogleSignInException catch (error) {
       throw _mapGoogleSignInError(error);
     } on AuthException catch (error) {
       throw _mapGoogleAuthError(error);
+    } on SocketException {
+      throw const AuthFailure('network-request-failed');
+    } on ClientException {
+      throw const AuthFailure('network-request-failed');
     }
   }
 
@@ -162,8 +189,17 @@ class AuthRepository {
     if (identities.length <= 1) throw const AuthFailure('last-sign-in-method');
     try {
       await _client.auth.unlinkIdentity(googleIdentity);
+      try {
+        await _client.auth.refreshSession();
+      } catch (error) {
+        debugPrint('Post-unlink refreshSession failed (ignored): $error');
+      }
     } on AuthException catch (error) {
       throw _mapAuthError(error);
+    } on SocketException {
+      throw const AuthFailure('network-request-failed');
+    } on ClientException {
+      throw const AuthFailure('network-request-failed');
     }
   }
 
@@ -179,17 +215,28 @@ class AuthRepository {
       ) ??
       false;
 
-  Future<void> resendVerificationEmail({String? email}) async {
-    final targetEmail = email ?? _client.auth.currentUser?.email;
-    if (targetEmail == null || targetEmail.isEmpty) return;
+  Future<void> resendVerificationEmail({
+    String? email,
+    OtpType type = OtpType.signup,
+  }) async {
+    final targetEmail = (email ?? _client.auth.currentUser?.email)
+        ?.trim()
+        .toLowerCase();
+    if (targetEmail == null || targetEmail.isEmpty) {
+      throw const AuthFailure('unknown');
+    }
     try {
       await _client.auth.resend(
-        type: OtpType.signup,
+        type: type,
         email: targetEmail,
         emailRedirectTo: SupabaseConfig.authRedirectUrl,
       );
     } on AuthException catch (error) {
       throw _mapAuthError(error);
+    } on SocketException {
+      throw const AuthFailure('network-request-failed');
+    } on ClientException {
+      throw const AuthFailure('network-request-failed');
     }
   }
 
@@ -200,6 +247,10 @@ class AuthRepository {
       return response.user?.emailConfirmedAt != null;
     } on AuthException catch (error) {
       throw _mapAuthError(error);
+    } on SocketException {
+      throw const AuthFailure('network-request-failed');
+    } on ClientException {
+      throw const AuthFailure('network-request-failed');
     }
   }
 
@@ -211,10 +262,21 @@ class AuthRepository {
       );
     } on AuthException catch (error) {
       throw _mapAuthError(error);
+    } on SocketException {
+      throw const AuthFailure('network-request-failed');
+    } on ClientException {
+      throw const AuthFailure('network-request-failed');
     }
   }
 
-  Future<void> signOut() => _client.auth.signOut();
+  Future<void> signOut() async {
+    try {
+      await _googleSignIn.signOut();
+    } catch (error) {
+      debugPrint('Google signOut failed (ignored): $error');
+    }
+    await _client.auth.signOut();
+  }
 
   Future<AppUser?> fetchProfile(String uid) async {
     if (_client.auth.currentUser?.id != uid) return null;
@@ -286,40 +348,54 @@ class AuthRepository {
   }
 
   Future<AppUser> _fetchOrCreateProfile(User user) async {
-    final row = await _client
-        .from('profiles')
-        .select()
-        .eq('id', user.id)
-        .maybeSingle();
-    if (row != null) return AppUser.fromRow(row);
+    try {
+      final row = await _client
+          .from('profiles')
+          .select()
+          .eq('id', user.id)
+          .maybeSingle();
+      if (row != null) return AppUser.fromRow(row);
 
-    final metadata = user.userMetadata ?? const <String, dynamic>{};
-    final fullName =
-        (metadata['full_name'] as String?)?.trim() ??
-        (metadata['name'] as String?)?.trim() ??
-        '';
-    final photoUrl =
-        metadata['avatar_url'] as String? ?? metadata['picture'] as String?;
-    final profile = AppUser(
-      uid: user.id,
-      fullName: fullName,
-      email: user.email ?? '',
-      photoUrl: photoUrl,
-    );
-    await _client.from('profiles').insert({
-      'id': profile.uid,
-      'full_name': profile.fullName,
-      'email': profile.email,
-      'photo_url': profile.photoUrl,
-      'nearby_alerts_enabled': profile.nearbyAlertsEnabled,
-      'notify_radius_km': profile.notifyRadiusKm,
-    });
-    final created = await _client
-        .from('profiles')
-        .select()
-        .eq('id', user.id)
-        .single();
-    return AppUser.fromRow(created);
+      final metadata = user.userMetadata ?? const <String, dynamic>{};
+      final fullName =
+          (metadata['full_name'] as String?)?.trim() ??
+          (metadata['name'] as String?)?.trim() ??
+          '';
+      final phone = (metadata['phone'] as String?)?.trim() ?? '';
+      final photoUrl =
+          metadata['avatar_url'] as String? ?? metadata['picture'] as String?;
+      final profile = AppUser(
+        uid: user.id,
+        fullName: fullName,
+        email: user.email ?? '',
+        phone: phone,
+        photoUrl: photoUrl,
+      );
+      await _client.from('profiles').upsert({
+        'id': profile.uid,
+        'full_name': profile.fullName,
+        'email': profile.email,
+        'phone': profile.phone,
+        'photo_url': profile.photoUrl,
+        'nearby_alerts_enabled': profile.nearbyAlertsEnabled,
+        'notify_radius_km': profile.notifyRadiusKm,
+      }, onConflict: 'id');
+      final created = await _client
+          .from('profiles')
+          .select()
+          .eq('id', user.id)
+          .single();
+      return AppUser.fromRow(created);
+    } on PostgrestException catch (error) {
+      debugPrint(
+        'Profile fetch/create failed: code=${error.code}, message=${error.message}',
+      );
+      throw const AuthFailure('unknown');
+    } on SocketException {
+      throw const AuthFailure('network-request-failed');
+    } on ClientException {
+      throw const AuthFailure('network-request-failed');
+    }
   }
 
   Future<void> updateEmail(String newEmail) async {
@@ -331,6 +407,10 @@ class AuthRepository {
       );
     } on AuthException catch (error) {
       throw _mapAuthError(error);
+    } on SocketException {
+      throw const AuthFailure('network-request-failed');
+    } on ClientException {
+      throw const AuthFailure('network-request-failed');
     }
   }
 
@@ -348,21 +428,34 @@ class AuthRepository {
       await _client.auth.updateUser(UserAttributes(password: newPassword));
     } on AuthException catch (error) {
       throw _mapAuthError(error);
+    } on SocketException {
+      throw const AuthFailure('network-request-failed');
+    } on ClientException {
+      throw const AuthFailure('network-request-failed');
     }
   }
 
   Future<void> completePasswordRecovery(String newPassword) async {
-    if (_client.auth.currentUser == null) throw const AuthFailure('unknown');
+    if (_client.auth.currentUser == null) {
+      throw const AuthFailure('requires-recent-login');
+    }
     try {
       await _client.auth.updateUser(UserAttributes(password: newPassword));
     } on AuthException catch (error) {
       throw _mapAuthError(error);
+    } on SocketException {
+      throw const AuthFailure('network-request-failed');
+    } on ClientException {
+      throw const AuthFailure('network-request-failed');
     }
   }
 
   Future<void> deleteAccount({String? password}) async {
     final user = _client.auth.currentUser;
     if (user == null) throw const AuthFailure('unknown');
+    if (hasPasswordLinked && (password == null || password.isEmpty)) {
+      throw const AuthFailure('invalid-credential');
+    }
     try {
       if (password != null && password.isNotEmpty && user.email != null) {
         await _client.auth.signInWithPassword(
@@ -387,10 +480,17 @@ class AuthRepository {
       throw const AuthFailure('unknown');
     } on AuthException catch (error) {
       throw _mapAuthError(error);
+    } on SocketException {
+      throw const AuthFailure('network-request-failed');
+    } on ClientException {
+      throw const AuthFailure('network-request-failed');
     }
   }
 
   AuthFailure _mapAuthError(AuthException error) {
+    if (error is AuthRetryableFetchException) {
+      return const AuthFailure('network-request-failed');
+    }
     final code = error.code ?? '';
     debugPrint('Supabase auth failed: code=$code, status=${error.statusCode}');
     switch (code) {
@@ -398,9 +498,12 @@ class AuthRepository {
       case 'invalid_grant':
         return const AuthFailure('invalid-credential');
       case 'email_exists':
+      case 'user_already_exists':
         return const AuthFailure('email-already-in-use');
       case 'weak_password':
         return const AuthFailure('weak-password');
+      case 'same_password':
+        return const AuthFailure('same-password');
       case 'email_not_confirmed':
         return const AuthFailure('email-not-verified');
       case 'user_banned':

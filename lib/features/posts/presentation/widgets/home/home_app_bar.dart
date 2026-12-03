@@ -136,9 +136,9 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                         : t.textSecondary,
                   ),
                   if (unreadNotificationsCount > 0)
-                    Positioned(
+                    PositionedDirectional(
                       top: 3,
-                      right: 3,
+                      end: 3,
                       child: IgnorePointer(
                         child: Container(
                           constraints: const BoxConstraints(

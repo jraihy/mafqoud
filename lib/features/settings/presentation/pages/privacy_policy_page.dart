@@ -1,14 +1,43 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:mafqud/core/providers/locale_controller.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
-import 'package:mafqud/core/services/app_settings_store.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-class PrivacyPolicyPage extends StatelessWidget {
+class PrivacyPolicyPage extends ConsumerWidget {
   const PrivacyPolicyPage({super.key});
 
+  static const _contactEmail = 'mahmoudeljraihy@gmail.com';
+
+  Future<void> _openContactEmail(BuildContext context, bool isAr) async {
+    final uri = Uri(scheme: 'mailto', path: _contactEmail);
+    var launched = false;
+    try {
+      launched = await launchUrl(uri);
+    } catch (_) {
+      launched = false;
+    }
+    if (launched) return;
+    await Clipboard.setData(const ClipboardData(text: _contactEmail));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'تم نسخ البريد الإلكتروني: $_contactEmail'
+                : 'Email copied: $_contactEmail',
+          ),
+        ),
+      );
+  }
+
   @override
-  Widget build(BuildContext context) {
-    final isAr = AppSettingsStore.instance.isArabic;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isAr = ref.watch(isArabicProvider);
 
     final sections = isAr
         ? const [
@@ -120,16 +149,16 @@ class PrivacyPolicyPage extends StatelessWidget {
             ),
           ];
 
-    return Directionality(
-      textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(
-            isAr ? 'سياسة الخصوصية' : 'Privacy Policy',
-            style: GoogleFonts.tajawal(fontWeight: FontWeight.w800),
-          ),
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          isAr ? 'سياسة الخصوصية' : 'Privacy Policy',
+          style: GoogleFonts.tajawal(fontWeight: FontWeight.w800),
         ),
-        body: ListView(
+      ),
+      body: SafeArea(
+        top: false,
+        child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             Container(
@@ -182,8 +211,12 @@ class PrivacyPolicyPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            ...sections.map(
-              (section) => Padding(
+            ...sections.map((section) {
+              final hasContactEmail = section.$2.contains(_contactEmail);
+              final parts = hasContactEmail
+                  ? section.$2.split(_contactEmail)
+                  : const <String>[];
+              return Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Container(
                   width: double.infinity,
@@ -201,23 +234,77 @@ class PrivacyPolicyPage extends StatelessWidget {
                         style: GoogleFonts.tajawal(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          color: context.tokens.brandPrimaryDark,
+                          color: context.tokens.brandPrimary,
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        section.$2,
-                        style: GoogleFonts.tajawal(
-                          fontSize: 13,
-                          height: 1.75,
-                          color: context.tokens.textSecondary,
+                      if (hasContactEmail && parts.length == 2) ...[
+                        Text(
+                          parts[0].trimRight(),
+                          style: GoogleFonts.tajawal(
+                            fontSize: 13,
+                            height: 1.75,
+                            color: context.tokens.textSecondary,
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 6),
+                        InkWell(
+                          onTap: () => _openContactEmail(context, isAr),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Directionality(
+                              textDirection: TextDirection.ltr,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.email_outlined,
+                                    size: 16,
+                                    color: context.tokens.brandPrimary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    _contactEmail,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: context.tokens.brandPrimary,
+                                      decoration: TextDecoration.underline,
+                                      decorationColor:
+                                          context.tokens.brandPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (parts[1].trim().isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            parts[1].trimLeft(),
+                            style: GoogleFonts.tajawal(
+                              fontSize: 13,
+                              height: 1.75,
+                              color: context.tokens.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ] else
+                        Text(
+                          section.$2,
+                          style: GoogleFonts.tajawal(
+                            fontSize: 13,
+                            height: 1.75,
+                            color: context.tokens.textSecondary,
+                          ),
+                        ),
                     ],
                   ),
                 ),
-              ),
-            ),
+              );
+            }),
           ],
         ),
       ),

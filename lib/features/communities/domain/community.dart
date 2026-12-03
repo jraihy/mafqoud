@@ -48,17 +48,20 @@ class Community {
 
   factory Community.fromRow(Map<String, dynamic> data) {
     return Community(
-      id: data['id'] as String,
+      id: data['id']?.toString() ?? '',
       name: (data['name'] as String?) ?? '',
       description: (data['description'] as String?) ?? '',
       creatorUid: (data['creator_uid'] as String?) ?? '',
-      adminUids: List<String>.from((data['admin_uids'] as List?) ?? const []),
+      adminUids:
+          (data['admin_uids'] as List?)?.whereType<String>().toList() ??
+          const [],
       memberCount: (data['member_count'] as num?)?.toInt() ?? 0,
-      createdAt: data['created_at'] == null
-          ? DateTime.now()
-          : DateTime.parse(data['created_at'] as String),
+      createdAt:
+          DateTime.tryParse(data['created_at']?.toString() ?? '') ??
+          DateTime.now(),
       imageUrl: data['image_url'] as String?,
-      rules: List<String>.from((data['rules'] as List?) ?? const []),
+      rules:
+          (data['rules'] as List?)?.whereType<String>().toList() ?? const [],
     );
   }
 

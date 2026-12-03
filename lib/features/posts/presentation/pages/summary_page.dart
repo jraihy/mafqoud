@@ -11,7 +11,7 @@ import 'package:mafqud/core/providers/locale_controller.dart';
 import 'package:mafqud/features/posts/application/posts_providers.dart';
 import 'package:mafqud/features/posts/presentation/pages/post_detail_page.dart';
 
-enum _SummarySelection { all, missing, found, category }
+enum _SummarySelection { all, missing, found, closed, category }
 
 enum _TimeRange { all, today, thisWeek, thisMonth }
 
@@ -59,10 +59,18 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
         return timeFiltered;
       case _SummarySelection.missing:
         return timeFiltered
-            .where((p) => p.status == PostStatus.missing)
+            .where(
+              (p) => !p.resolution.isClosed && p.status == PostStatus.missing,
+            )
             .toList();
       case _SummarySelection.found:
-        return timeFiltered.where((p) => p.status == PostStatus.found).toList();
+        return timeFiltered
+            .where(
+              (p) => !p.resolution.isClosed && p.status == PostStatus.found,
+            )
+            .toList();
+      case _SummarySelection.closed:
+        return timeFiltered.where((p) => p.resolution.isClosed).toList();
       case _SummarySelection.category:
         return timeFiltered
             .where((p) => p.category == _selectedCategory)
@@ -75,9 +83,11 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
       case _SummarySelection.all:
         return isAr ? 'كل البلاغات' : 'All Reports';
       case _SummarySelection.missing:
-        return isAr ? 'بلاغات مفقودة' : 'Missing Reports';
+        return isAr ? 'مفقودات نشطة' : 'Active Missing';
       case _SummarySelection.found:
-        return isAr ? 'بلاغات موجودة' : 'Found Reports';
+        return isAr ? 'موجودات نشطة' : 'Active Found';
+      case _SummarySelection.closed:
+        return isAr ? 'بلاغات مكتملة / مغلقة' : 'Resolved / Closed';
       case _SummarySelection.category:
         return isAr
             ? 'فئة: ${_selectedCategory?.label(isAr) ?? ''}'
@@ -94,10 +104,6 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
     final rawPosts = postsAsync.value ?? const <ReportPost>[];
     final allPosts = _applyTimeFilter(rawPosts);
 
-    final missing = allPosts
-        .where((p) => p.status == PostStatus.missing)
-        .length;
-    final found = allPosts.where((p) => p.status == PostStatus.found).length;
     final closed = allPosts.where((p) => p.resolution.isClosed).length;
     final activeMissing = allPosts
         .where((p) => !p.resolution.isClosed && p.status == PostStatus.missing)
@@ -120,9 +126,9 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
           elevation: 0,
           surfaceTintColor: theme.cardTheme.color ?? theme.colorScheme.surface,
         ),
-        body: postsAsync.isLoading
+        body: postsAsync.isLoading && !postsAsync.hasValue
             ? const Center(child: CircularProgressIndicator())
-            : postsAsync.hasError
+            : postsAsync.hasError && !postsAsync.hasValue
             ? Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
@@ -192,8 +198,8 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                   ),
                   const SizedBox(height: 16),
                   _buildSummaryCard(
-                    label: isAr ? 'بلاغات مفقودة' : 'Missing Reports',
-                    value: _countLabel(missing, isAr),
+                    label: isAr ? 'مفقودات نشطة' : 'Active Missing',
+                    value: _countLabel(activeMissing, isAr),
                     color: t.statusUrgent,
                     icon: Icons.search_outlined,
                     selected: _selection == _SummarySelection.missing,
@@ -201,12 +207,21 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                   ),
                   const SizedBox(height: 12),
                   _buildSummaryCard(
-                    label: isAr ? 'بلاغات موجودة' : 'Found Reports',
-                    value: _countLabel(found, isAr),
+                    label: isAr ? 'موجودات نشطة' : 'Active Found',
+                    value: _countLabel(activeFound, isAr),
                     color: t.success,
                     icon: Icons.check_circle_outline,
                     selected: _selection == _SummarySelection.found,
                     onTap: () => _select(_SummarySelection.found),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildSummaryCard(
+                    label: isAr ? 'بلاغات مكتملة / مغلقة' : 'Resolved / Closed',
+                    value: _countLabel(closed, isAr),
+                    color: t.textMuted,
+                    icon: Icons.task_alt_rounded,
+                    selected: _selection == _SummarySelection.closed,
+                    onTap: () => _select(_SummarySelection.closed),
                   ),
                   const SizedBox(height: 12),
                   Align(
@@ -313,7 +328,7 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
         children: chips.map((chip) {
           final isSelected = _timeRange == chip.$1;
           return Padding(
-            padding: const EdgeInsets.only(left: 8),
+            padding: const EdgeInsetsDirectional.only(start: 8),
             child: ChoiceChip(
               selected: isSelected,
               label: Text(chip.$2),
@@ -366,12 +381,16 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                 color: t.brandPrimary,
               ),
               const SizedBox(width: 8),
-              Text(
-                isAr ? 'توزيع نسب الحالات' : 'Cases Status Distribution',
-                style: GoogleFonts.tajawal(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: t.textPrimary,
+              Expanded(
+                child: Text(
+                  isAr ? 'توزيع نسب الحالات' : 'Cases Status Distribution',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.tajawal(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: t.textPrimary,
+                  ),
                 ),
               ),
             ],
@@ -390,29 +409,32 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                   foundColor: t.success,
                   closedColor: t.textMuted,
                   backgroundColor: t.surfaceElevated,
+                  textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
                 ),
                 child: const SizedBox.expand(),
               ),
             ),
           ),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceAround,
             children: [
               _chartLegend(
                 t.statusUrgent,
-                isAr ? 'مفقود' : 'Missing',
+                isAr ? 'مفقود نشط' : 'Active Missing',
                 '${(missingRatio * 100).toStringAsFixed(0)}%',
               ),
               _chartLegend(
                 t.success,
-                isAr ? 'تم العثور' : 'Found',
+                isAr ? 'موجود نشط' : 'Active Found',
                 '${(foundRatio * 100).toStringAsFixed(0)}%',
               ),
               if (closed > 0)
                 _chartLegend(
                   t.textMuted,
-                  isAr ? 'مغلق' : 'Closed',
+                  isAr ? 'مكتمل / مغلق' : 'Resolved / Closed',
                   '${(closedRatio * 100).toStringAsFixed(0)}%',
                 ),
             ],
@@ -740,6 +762,7 @@ class _StatusBarPainter extends CustomPainter {
     required this.foundColor,
     required this.closedColor,
     required this.backgroundColor,
+    required this.textDirection,
   });
 
   final double missingRatio;
@@ -749,6 +772,7 @@ class _StatusBarPainter extends CustomPainter {
   final Color foundColor;
   final Color closedColor;
   final Color backgroundColor;
+  final TextDirection textDirection;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -759,36 +783,33 @@ class _StatusBarPainter extends CustomPainter {
     final bgPaint = Paint()..color = backgroundColor;
     canvas.drawRect(Offset.zero & size, bgPaint);
 
-    double currentX = 0;
+    final isRtl = textDirection == TextDirection.rtl;
+    double cursor = isRtl ? size.width : 0;
 
-    if (missingRatio > 0) {
-      final w = size.width * missingRatio;
+    void drawSegment(double ratio, Color color) {
+      if (ratio <= 0) return;
+      final w = size.width * ratio;
+      final left = isRtl ? cursor - w : cursor;
       canvas.drawRect(
-        Rect.fromLTWH(currentX, 0, w, size.height),
-        Paint()..color = missingColor,
+        Rect.fromLTWH(left, 0, w, size.height),
+        Paint()..color = color,
       );
-      currentX += w;
+      cursor = isRtl ? cursor - w : cursor + w;
     }
-    if (foundRatio > 0) {
-      final w = size.width * foundRatio;
-      canvas.drawRect(
-        Rect.fromLTWH(currentX, 0, w, size.height),
-        Paint()..color = foundColor,
-      );
-      currentX += w;
-    }
-    if (closedRatio > 0) {
-      final w = size.width * closedRatio;
-      canvas.drawRect(
-        Rect.fromLTWH(currentX, 0, w, size.height),
-        Paint()..color = closedColor,
-      );
-    }
+
+    drawSegment(missingRatio, missingColor);
+    drawSegment(foundRatio, foundColor);
+    drawSegment(closedRatio, closedColor);
   }
 
   @override
   bool shouldRepaint(covariant _StatusBarPainter oldDelegate) =>
       oldDelegate.missingRatio != missingRatio ||
       oldDelegate.foundRatio != foundRatio ||
-      oldDelegate.closedRatio != closedRatio;
+      oldDelegate.closedRatio != closedRatio ||
+      oldDelegate.missingColor != missingColor ||
+      oldDelegate.foundColor != foundColor ||
+      oldDelegate.closedColor != closedColor ||
+      oldDelegate.backgroundColor != backgroundColor ||
+      oldDelegate.textDirection != textDirection;
 }

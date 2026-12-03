@@ -352,7 +352,9 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
         }
         final pos =
             await Geolocator.getLastKnownPosition() ??
-            await Geolocator.getCurrentPosition();
+            await Geolocator.getCurrentPosition().timeout(
+              const Duration(seconds: 10),
+            );
         if (!mounted) return;
         setState(() {
           _userPosition = pos;
@@ -429,18 +431,21 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
   Widget _buildHomeTab(bool isAr) {
     final query = _debouncedQuery.trim();
 
+    Widget feedBody;
     if (query.isEmpty) {
       final postsAsync = ref.watch(publicFeedProvider);
-      return RefreshIndicator(
-        onRefresh: () async => ref.invalidate(publicFeedProvider),
+      feedBody = RefreshIndicator(
+        onRefresh: () async {
+          final _ = await ref.refresh(publicFeedProvider.future);
+        },
         child: postsAsync.when(
           loading: () => ListView(
             physics: const BouncingScrollPhysics(
               parent: AlwaysScrollableScrollPhysics(),
             ),
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 110),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
             children: const [
-              SizedBox(height: 12),
+              SizedBox(height: 8),
               PostCardSkeleton(),
               SizedBox(height: 16),
               PostCardSkeleton(),
@@ -448,9 +453,15 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
               PostCardSkeleton(),
             ],
           ),
-          error: (e, _) => _buildLoadError(
-            isAr,
-            onRetry: () => ref.invalidate(publicFeedProvider),
+          error: (e, _) => ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
+            children: [
+              _buildLoadError(
+                isAr,
+                onRetry: () => ref.invalidate(publicFeedProvider),
+              ),
+            ],
           ),
           data: (posts) {
             final visible = _applyChipFilters(posts);
@@ -458,7 +469,7 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
               physics: const BouncingScrollPhysics(
                 parent: AlwaysScrollableScrollPhysics(),
               ),
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 110),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
               children: [
                 // Soft Editorial Hero Banner with Interactive Stats
                 HomeHeroBanner(
@@ -470,16 +481,6 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
                   onReportNowTap: () => _showPostTypeSheet(isAr),
                 ),
                 const SizedBox(height: 18),
-
-                // Compact search
-                HomeSearchAndFilters(
-                  isAr: isAr,
-                  searchController: _searchController,
-                  searchQuery: _searchQuery,
-                  onSearchChanged: _onSearchChanged,
-                  onClearSearch: _clearSearch,
-                ),
-                const SizedBox(height: 20),
 
                 // Feed Section Header with Sort & Grid Toggle
                 HomeFeedHeader(
@@ -506,103 +507,103 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
           },
         ),
       );
+    } else {
+      // Search query active
+      final searchAsync = ref.watch(searchResultsProvider(query));
+      feedBody = RefreshIndicator(
+        onRefresh: () async {
+          final _ = await ref.refresh(searchResultsProvider(query).future);
+        },
+        child: searchAsync.when(
+          loading: () => ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+            children: const [
+              SizedBox(height: 8),
+              PostCardSkeleton(),
+              SizedBox(height: 14),
+              PostCardSkeleton(),
+            ],
+          ),
+          error: (e, _) => ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+            children: [
+              _buildLoadError(
+                isAr,
+                onRetry: () => ref.invalidate(searchResultsProvider(query)),
+              ),
+            ],
+          ),
+          data: (results) {
+            final visible = _applyChipFilters(results ?? const []);
+            return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.travel_explore_rounded,
+                      size: 16,
+                      color: context.tokens.brandPrimary,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        isAr
+                            ? 'نتائج البحث عن "$query"'
+                            : 'Search results for "$query"',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: context.tokens.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                HomeFeedHeader(
+                  isAr: isAr,
+                  totalVisibleCount: visible.length,
+                  currentSort: _feedSort,
+                  isGridView: _isGridView,
+                  onSortChanged: _onSortSelected,
+                  currentStatus: _statusFilter,
+                  currentCategory: _categoryFilter,
+                  onStatusChanged: (status) =>
+                      setState(() => _statusFilter = status),
+                  onCategoryChanged: (category) =>
+                      setState(() => _categoryFilter = category),
+                  onToggleViewMode: () =>
+                      setState(() => _isGridView = !_isGridView),
+                ),
+                const SizedBox(height: 12),
+                _buildPostsFeed(visible, isAr),
+              ],
+            );
+          },
+        ),
+      );
     }
 
-    // Search query active
-    final searchAsync = ref.watch(searchResultsProvider(query));
-    return RefreshIndicator(
-      onRefresh: () async => ref.invalidate(searchResultsProvider(query)),
-      child: searchAsync.when(
-        loading: () => ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 100),
-          children: [
-            HomeSearchAndFilters(
-              isAr: isAr,
-              searchController: _searchController,
-              searchQuery: _searchQuery,
-              onSearchChanged: _onSearchChanged,
-              onClearSearch: _clearSearch,
-            ),
-            const SizedBox(height: 16),
-            const PostCardSkeleton(),
-            const SizedBox(height: 14),
-            const PostCardSkeleton(),
-          ],
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
+          child: HomeSearchAndFilters(
+            isAr: isAr,
+            searchController: _searchController,
+            searchQuery: _searchQuery,
+            onSearchChanged: _onSearchChanged,
+            onClearSearch: _clearSearch,
+          ),
         ),
-        error: (e, _) => ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 100),
-          children: [
-            HomeSearchAndFilters(
-              isAr: isAr,
-              searchController: _searchController,
-              searchQuery: _searchQuery,
-              onSearchChanged: _onSearchChanged,
-              onClearSearch: _clearSearch,
-            ),
-            _buildLoadError(
-              isAr,
-              onRetry: () => ref.invalidate(searchResultsProvider(query)),
-            ),
-          ],
-        ),
-        data: (results) {
-          final visible = _applyChipFilters(results ?? const []);
-          return ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 100),
-            children: [
-              HomeSearchAndFilters(
-                isAr: isAr,
-                searchController: _searchController,
-                searchQuery: _searchQuery,
-                onSearchChanged: _onSearchChanged,
-                onClearSearch: _clearSearch,
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Icon(
-                    Icons.travel_explore_rounded,
-                    size: 16,
-                    color: context.tokens.brandPrimary,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    isAr
-                        ? 'نتائج البحث عن "$query"'
-                        : 'Search results for "$query"',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: context.tokens.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              HomeFeedHeader(
-                isAr: isAr,
-                totalVisibleCount: visible.length,
-                currentSort: _feedSort,
-                isGridView: _isGridView,
-                onSortChanged: _onSortSelected,
-                currentStatus: _statusFilter,
-                currentCategory: _categoryFilter,
-                onStatusChanged: (status) =>
-                    setState(() => _statusFilter = status),
-                onCategoryChanged: (category) =>
-                    setState(() => _categoryFilter = category),
-                onToggleViewMode: () =>
-                    setState(() => _isGridView = !_isGridView),
-              ),
-              const SizedBox(height: 12),
-              _buildPostsFeed(visible, isAr),
-            ],
-          );
-        },
-      ),
+        Expanded(child: feedBody),
+      ],
     );
   }
 
@@ -707,6 +708,7 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
             const SizedBox(height: 16),
             OutlinedButton.icon(
               onPressed: () {
+                _searchDebounceTimer?.cancel();
                 setState(() {
                   _searchController.clear();
                   _searchQuery = '';

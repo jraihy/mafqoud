@@ -59,6 +59,7 @@ class CompactPostCard extends StatelessWidget {
                     Image.network(
                       post.imageUrls.first,
                       fit: BoxFit.cover,
+                      cacheWidth: 400,
                       errorBuilder: (context, error, stackTrace) => Container(
                         color: t.surfaceElevated,
                         child: Icon(post.category.icon, color: accent, size: 36),
@@ -70,10 +71,9 @@ class CompactPostCard extends StatelessWidget {
                       child: Icon(post.category.icon, color: accent, size: 38),
                     ),
                   // Status Pill
-                  Positioned(
+                  PositionedDirectional(
                     top: 8,
-                    right: isAr ? 8 : null,
-                    left: isAr ? null : 8,
+                    start: 8,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
@@ -143,17 +143,22 @@ class CompactPostCard extends StatelessWidget {
                       ],
                     ),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          timeAgoLabel(post.createdAt, isArabic: isAr),
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: t.textMuted,
-                            fontWeight: FontWeight.w500,
+                        Expanded(
+                          child: Text(
+                            timeAgoLabel(post.createdAt, isArabic: isAr),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: t.textMuted,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 6),
                         Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
                               Icons.favorite_rounded,

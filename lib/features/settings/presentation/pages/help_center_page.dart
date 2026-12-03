@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:mafqud/core/providers/locale_controller.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
-import 'package:mafqud/core/services/app_settings_store.dart';
 
-class HelpCenterPage extends StatelessWidget {
+class HelpCenterPage extends ConsumerWidget {
   const HelpCenterPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final isAr = AppSettingsStore.instance.isArabic;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isAr = ref.watch(isArabicProvider);
     final faqs = isAr
         ? const [
             (
@@ -55,16 +56,16 @@ class HelpCenterPage extends StatelessWidget {
             ),
           ];
 
-    return Directionality(
-      textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(
-            isAr ? 'مركز المساعدة' : 'Help Center',
-            style: GoogleFonts.tajawal(fontWeight: FontWeight.w800),
-          ),
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          isAr ? 'مركز المساعدة' : 'Help Center',
+          style: GoogleFonts.tajawal(fontWeight: FontWeight.w800),
         ),
-        body: ListView(
+      ),
+      body: SafeArea(
+        top: false,
+        child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             Container(
@@ -94,8 +95,12 @@ class HelpCenterPage extends StatelessWidget {
             const SizedBox(height: 16),
             ...faqs.map(
               (faq) => Card(
+                clipBehavior: Clip.antiAlias,
                 margin: const EdgeInsets.only(bottom: 10),
                 child: ExpansionTile(
+                  shape: const Border(),
+                  collapsedShape: const Border(),
+                  expandedAlignment: AlignmentDirectional.centerStart,
                   tilePadding: const EdgeInsets.symmetric(horizontal: 14),
                   childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
                   title: Text(

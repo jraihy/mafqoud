@@ -31,41 +31,72 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: 'unauthorized' }, 401);
   }
 
+  const RECENT_LOGIN_WINDOW_MS = 15 * 60 * 1000;
+  const lastSignInMs = user.last_sign_in_at
+    ? Date.parse(user.last_sign_in_at)
+    : Number.NaN;
+  if (
+    !Number.isFinite(lastSignInMs) ||
+    Date.now() - lastSignInMs > RECENT_LOGIN_WINDOW_MS
+  ) {
+    return jsonResponse({ error: 'requires_recent_login' }, 401);
+  }
+
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // Best-effort purge of user-owned storage objects before deleting the auth user
+  const { error } = await adminClient.auth.admin.deleteUser(user.id);
+  if (error) {
+    console.error('Supabase account deletion failed:', error.message);
+    return jsonResponse({ error: 'account_deletion_failed' }, 500);
+  }
+
+  // Best-effort purge of user-owned storage objects after deleting the auth user
   try {
     const bucket = adminClient.storage.from('mafqud-media');
     const pathsToRemove: string[] = [`user_avatars/${user.id}.jpg`];
 
-    const { data: postEntries, error: listError } = await bucket.list(
-      `post_images/${user.id}`,
-      { limit: 1000 },
-    );
-    if (listError) {
-      console.warn('Could not list user post images during deletion:', listError.message);
-    } else if (postEntries && postEntries.length > 0) {
-      for (const entry of postEntries) {
-        if (!entry.name) continue;
-        if (entry.id === null) {
-          const { data: nested, error: nestedError } = await bucket.list(
-            `post_images/${user.id}/${entry.name}`,
-            { limit: 1000 },
-          );
-          if (nestedError) {
-            console.warn('Could not list nested post images:', nestedError.message);
-            continue;
-          }
-          for (const child of nested ?? []) {
-            if (child.name) {
-              pathsToRemove.push(`post_images/${user.id}/${entry.name}/${child.name}`);
-            }
-          }
-        } else {
-          pathsToRemove.push(`post_images/${user.id}/${entry.name}`);
+    const listAll = async (prefix: string) => {
+      const pageSize = 1000;
+      const allEntries: Array<{ name?: string; id: string | null }> = [];
+      let offset = 0;
+      while (true) {
+        const { data, error: listError } = await bucket.list(prefix, {
+          limit: pageSize,
+          offset,
+        });
+        if (listError) {
+          console.warn(`Could not list ${prefix} during deletion:`, listError.message);
+          break;
         }
+        if (!data || data.length === 0) break;
+        allEntries.push(...data);
+        if (data.length < pageSize) break;
+        offset += data.length;
+      }
+      return allEntries;
+    };
+
+    const avatarEntries = await listAll(`user_avatars/${user.id}`);
+    for (const entry of avatarEntries) {
+      if (entry.name && entry.id !== null) {
+        pathsToRemove.push(`user_avatars/${user.id}/${entry.name}`);
+      }
+    }
+
+    const postEntries = await listAll(`post_images/${user.id}`);
+    for (const entry of postEntries) {
+      if (!entry.name) continue;
+      if (entry.id === null) {
+        const nested = await listAll(`post_images/${user.id}/${entry.name}`);
+        for (const child of nested) {
+          if (child.name && child.id !== null) {
+            pathsToRemove.push(`post_images/${user.id}/${entry.name}/${child.name}`);
+          }
+        }
+      } else {
+        pathsToRemove.push(`post_images/${user.id}/${entry.name}`);
       }
     }
 
@@ -78,12 +109,6 @@ Deno.serve(async (request) => {
     }
   } catch (storageError) {
     console.warn('Best-effort media cleanup failed:', storageError);
-  }
-
-  const { error } = await adminClient.auth.admin.deleteUser(user.id);
-  if (error) {
-    console.error('Supabase account deletion failed:', error.message);
-    return jsonResponse({ error: 'account_deletion_failed' }, 500);
   }
 
   return jsonResponse({ deleted: true });

@@ -19,10 +19,16 @@ import 'package:mafqud/core/models/report_issue.dart';
 import 'package:mafqud/features/posts/data/moderation_repository.dart';
 
 class PostCard extends ConsumerWidget {
-  const PostCard({required this.post, this.heroTagPrefix, super.key});
+  const PostCard({
+    required this.post,
+    this.heroTagPrefix,
+    this.onSaveChanged,
+    super.key,
+  });
 
   final ReportPost post;
   final String? heroTagPrefix;
+  final void Function(ReportPost post, bool isNowSaved)? onSaveChanged;
 
   String get heroTag {
     final prefix = heroTagPrefix != null ? '$heroTagPrefix-' : '';
@@ -237,9 +243,36 @@ class PostCard extends ConsumerWidget {
         children: [
           _actionPill(
             context: context,
-            onTap: () {
+            onTap: () async {
               HapticFeedback.lightImpact();
-              ref.read(likeControllerProvider.notifier).toggle(post);
+              final messenger = ScaffoldMessenger.of(context);
+              final myUid = ref.read(supabaseUserStreamProvider).value?.id;
+              if (myUid == null) {
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      isAr
+                          ? 'يرجى تسجيل الدخول أولاً للإعجاب.'
+                          : 'Please sign in to like reports.',
+                    ),
+                  ),
+                );
+                return;
+              }
+              final ok = await ref
+                  .read(likeControllerProvider.notifier)
+                  .toggle(post);
+              if (!ok) {
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      isAr
+                          ? 'تعذر تحديث الإعجاب. حاول مرة أخرى.'
+                          : "Couldn't update like. Try again.",
+                    ),
+                  ),
+                );
+              }
             },
             tooltip: liked
                 ? (isAr ? 'إزالة الإعجاب' : 'Unlike')
@@ -307,11 +340,38 @@ class PostCard extends ConsumerWidget {
                 ? (isAr ? 'إزالة من المحفوظات' : 'Remove from saved')
                 : (isAr ? 'حفظ للمتابعة لاحقًا' : 'Save for later'),
             child: IconButton(
-              onPressed: () {
+              onPressed: () async {
                 HapticFeedback.lightImpact();
-                ref
+                final messenger = ScaffoldMessenger.of(context);
+                final myUid = ref.read(supabaseUserStreamProvider).value?.id;
+                if (myUid == null) {
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        isAr
+                            ? 'يرجى تسجيل الدخول أولاً لحفظ البلاغات.'
+                            : 'Please sign in to save reports.',
+                      ),
+                    ),
+                  );
+                  return;
+                }
+                final ok = await ref
                     .read(savePostControllerProvider.notifier)
                     .toggle(postId: post.id, currentlySaved: isSaved);
+                if (!ok) {
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        isAr
+                            ? 'تعذر تحديث المحفوظات. حاول مرة أخرى.'
+                            : "Couldn't update saved list. Try again.",
+                      ),
+                    ),
+                  );
+                  return;
+                }
+                onSaveChanged?.call(post, !isSaved);
               },
               icon: Icon(
                 isSaved
@@ -595,6 +655,9 @@ class PostCard extends ConsumerWidget {
                       style: GoogleFonts.tajawal(fontWeight: FontWeight.w600),
                     ),
                     onTap: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final successColor = t.success;
+                      final urgentColor = t.statusUrgent;
                       Navigator.pop(sheetContext);
                       try {
                         await ref
@@ -605,27 +668,25 @@ class PostCard extends ConsumerWidget {
                               targetId: post.id,
                               reason: reason,
                             );
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        messenger.showSnackBar(
                           SnackBar(
                             content: Text(
                               isAr
                                   ? 'شكرًا لك، تم إرسال البلاغ وسيتم مراجعته.'
                                   : 'Thanks, the report was submitted for review.',
                             ),
-                            backgroundColor: context.tokens.success,
+                            backgroundColor: successColor,
                           ),
                         );
                       } catch (_) {
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        messenger.showSnackBar(
                           SnackBar(
                             content: Text(
                               isAr
                                   ? 'تعذر إرسال البلاغ. حاول مرة أخرى.'
                                   : 'Could not submit the report. Try again.',
                             ),
-                            backgroundColor: context.tokens.statusUrgent,
+                            backgroundColor: urgentColor,
                           ),
                         );
                       }

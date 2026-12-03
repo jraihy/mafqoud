@@ -26,8 +26,22 @@ class ProfileMyReportsSection extends ConsumerWidget {
         child: PostCardSkeleton(),
       ),
       error: (e, _) => Center(
-        child: Text(
-          isAr ? 'تعذر تحميل بلاغاتك.' : 'Couldn\'t load your reports.',
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                isAr ? 'تعذر تحميل بلاغاتك.' : 'Couldn\'t load your reports.',
+              ),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: () => ref.invalidate(myPostsProvider),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(isAr ? 'إعادة المحاولة' : 'Retry'),
+              ),
+            ],
+          ),
         ),
       ),
       data: (posts) {
@@ -87,8 +101,22 @@ class ProfileSavedReportsSection extends ConsumerWidget {
         child: PostCardSkeleton(),
       ),
       error: (err, stack) => Center(
-        child: Text(
-          isAr ? 'تعذر تحميل المحفوظات.' : 'Couldn\'t load saved reports.',
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                isAr ? 'تعذر تحميل المحفوظات.' : 'Couldn\'t load saved reports.',
+              ),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: () => ref.invalidate(savedPostIdsProvider),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(isAr ? 'إعادة المحاولة' : 'Retry'),
+              ),
+            ],
+          ),
         ),
       ),
       data: (ids) {
