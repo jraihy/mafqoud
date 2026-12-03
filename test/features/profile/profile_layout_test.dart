@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mafqud/core/providers/locale_controller.dart';
 import 'package:mafqud/core/theme/app_theme.dart';
+import 'package:mafqud/features/auth/application/auth_controller.dart';
+import 'package:mafqud/features/auth/data/auth_repository.dart';
 import 'package:mafqud/features/auth/domain/app_user.dart';
 import 'package:mafqud/features/profile/presentation/widgets/profile_header.dart';
 import 'package:mafqud/features/profile/presentation/widgets/profile_settings_sections.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   test('AppUser persists profession, address, and education', () {
@@ -26,13 +30,23 @@ void main() {
   testWidgets('password change and account deletion have separate entries', (
     tester,
   ) async {
+    final client = SupabaseClient(
+      'http://localhost:54321',
+      'test-anon-key',
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+    );
     await tester.pumpWidget(
       ProviderScope(
+        overrides: [
+          isArabicProvider.overrideWith((ref) => true),
+          authRepositoryProvider.overrideWith(
+            (ref) => _EmailAuthRepository(client),
+          ),
+          supabaseUserStreamProvider.overrideWith((ref) => Stream.value(null)),
+        ],
         child: MaterialApp(
           theme: AppTheme.light,
-          home: const Scaffold(
-            body: ProfileAccountSecuritySection(isAr: true),
-          ),
+          home: const Scaffold(body: ProfileAccountSecuritySection(isAr: true)),
         ),
       ),
     );
@@ -82,3 +96,10 @@ void main() {
 }
 
 void _ignoreSnack(String message, {Color? color}) {}
+
+class _EmailAuthRepository extends AuthRepository {
+  _EmailAuthRepository(SupabaseClient client) : super(client: client);
+
+  @override
+  bool get hasPasswordLinked => true;
+}

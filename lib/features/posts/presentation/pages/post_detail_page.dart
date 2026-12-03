@@ -18,6 +18,7 @@ import 'package:mafqud/features/posts/domain/post_comment.dart';
 import 'package:mafqud/features/posts/presentation/pages/create_post_page.dart';
 import 'package:mafqud/features/posts/presentation/post_visuals.dart';
 import 'package:mafqud/features/posts/presentation/widgets/fullscreen_image_viewer.dart';
+import 'package:mafqud/features/posts/presentation/widgets/post_author_avatar.dart';
 import 'package:mafqud/core/models/report_issue.dart';
 import 'package:mafqud/features/posts/data/moderation_repository.dart';
 import 'package:mafqud/features/posts/presentation/widgets/post_card_skeleton.dart';
@@ -860,7 +861,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
               _circleIcon(Icons.link_rounded, () {
                 HapticFeedback.lightImpact();
                 final postUrl =
-                    'https://mafqud-app-2026.web.app/post/${post.id}';
+                    'https://mafqoud-81185.web.app/post/${post.id}';
                 Clipboard.setData(ClipboardData(text: postUrl));
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -878,7 +879,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                 HapticFeedback.lightImpact();
                 final box = context.findRenderObject() as RenderBox?;
                 final postUrl =
-                    'https://mafqud-app-2026.web.app/post/${post.id}';
+                    'https://mafqoud-81185.web.app/post/${post.id}';
                 final locationLine = post.location.isNotEmpty
                     ? (isAr
                           ? '📍 الموقع: ${post.location}\n'
@@ -1253,15 +1254,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 15,
-                backgroundColor: t.brandPrimary.withValues(alpha: 0.12),
-                child: Icon(
-                  Icons.person_outline_rounded,
-                  size: 18,
-                  color: t.brandPrimary,
-                ),
-              ),
+              PostAuthorAvatar(photoUrl: post.authorPhotoUrl, tokens: t),
               const SizedBox(width: 8),
               Expanded(
                 child: Row(

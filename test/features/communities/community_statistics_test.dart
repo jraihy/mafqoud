@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mafqud/core/models/post_category.dart';
 import 'package:mafqud/core/models/post_status.dart';
 import 'package:mafqud/core/models/report_post.dart';
+import 'package:mafqud/core/providers/locale_controller.dart';
 import 'package:mafqud/core/theme/app_theme.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/communities/application/communities_providers.dart';
@@ -48,6 +49,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          isArabicProvider.overrideWith((ref) => true),
           allCommunitiesStreamProvider.overrideWith(
             (ref) => Stream.value(communities),
           ),
@@ -78,6 +80,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          isArabicProvider.overrideWith((ref) => true),
           communityByIdProvider.overrideWith(
             (ref, id) => Stream.value(community),
           ),

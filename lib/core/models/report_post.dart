@@ -23,6 +23,7 @@ class ReportPost {
     required this.createdAt,
     this.phone = '',
     this.reporterName = '',
+    this.authorPhotoUrl,
     this.likedBy = const <String>[],
     this.commentsCount = 0,
     this.communityId,
@@ -48,6 +49,7 @@ class ReportPost {
   final DateTime createdAt;
   final String phone;
   final String reporterName;
+  final String? authorPhotoUrl;
   final List<String> likedBy;
   final int commentsCount;
   final String? communityId;
@@ -156,6 +158,7 @@ class ReportPost {
     bool? commentsOnly,
     int? viewsCount,
     String? closingReason,
+    String? authorPhotoUrl,
   }) {
     return ReportPost(
       id: id,
@@ -169,6 +172,7 @@ class ReportPost {
       createdAt: createdAt,
       phone: phone ?? this.phone,
       reporterName: reporterName,
+      authorPhotoUrl: authorPhotoUrl ?? this.authorPhotoUrl,
       likedBy: likedBy,
       commentsCount: commentsCount,
       communityId: communityId ?? this.communityId,

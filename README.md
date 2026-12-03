@@ -22,6 +22,20 @@ RLS. Never put a service-role key or a OneSignal REST API key in this file or
 pass it to the Flutter build; keep backend secrets in Supabase Edge Function
 secrets.
 
+## StormMCP for Copilot
+
+The workspace-root `.mcp.json` configures StormMCP v0.9.8 as a local Copilot
+MCP server for code navigation, context analysis, and editing. This is a
+developer tool; it is not included in the Mafqud app builds.
+
+On Windows, install the `storm-mcp-windows-x86_64.exe` asset from the
+[StormMCP release](https://github.com/m4ohamed/StormMCP/releases/latest) at
+`%LOCALAPPDATA%\storm-mcp\v0.9.8\storm-mcp.exe`. Verify the download against
+`SHA256SUMS.txt` from the same release before running it. Then open the
+workspace in VS Code and enable the `stormMcp` server in Copilot's MCP settings.
+The server can edit workspace files, so review its tool requests before
+approving them.
+
 ## Build an Android APK
 
 The release build uses the configured default project. Pass the local config
@@ -38,7 +52,7 @@ files for each ABI. The `armeabi-v7a` file is written as
 ## Deploy the web app
 
 Firebase Hosting serves the Flutter web build from `build/web`. Set
-`https://mafqud-app-2026.web.app` as the Supabase Auth site URL and add it to
+`https://mafqoud-81185.web.app` as the Supabase Auth site URL and add it to
 the allowed redirect URLs, then build and deploy:
 
 ```text

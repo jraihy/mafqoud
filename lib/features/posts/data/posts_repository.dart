@@ -97,7 +97,7 @@ class PostsRepository {
       },
     );
 
-    return controller.stream;
+    return controller.stream.asyncMap(_withAuthorPhotos);
   }
 
   Stream<List<ReportPost>> watchForCommunity(String communityId) {
@@ -107,7 +107,8 @@ class PostsRepository {
         .eq('community_id', communityId)
         .order('created_at', ascending: false)
         .limit(50)
-        .map((rows) => rows.map(ReportPost.fromRow).toList());
+        .map((rows) => rows.map(ReportPost.fromRow).toList())
+        .asyncMap(_withAuthorPhotos);
   }
 
   Stream<List<ReportPost>> watchOwnedBy(String uid) {
@@ -117,7 +118,8 @@ class PostsRepository {
         .eq('owner_uid', uid)
         .order('created_at', ascending: false)
         .limit(50)
-        .map((rows) => rows.map(ReportPost.fromRow).toList());
+        .map((rows) => rows.map(ReportPost.fromRow).toList())
+        .asyncMap(_withAuthorPhotos);
   }
 
   Future<String> createPost(ReportPost post) async {
@@ -167,7 +169,11 @@ class PostsRepository {
         .stream(primaryKey: ['id'])
         .eq('id', id)
         .limit(1)
-        .map((rows) => rows.isEmpty ? null : ReportPost.fromRow(rows.first));
+        .map((rows) => rows.isEmpty ? null : ReportPost.fromRow(rows.first))
+        .asyncMap((post) async {
+          if (post == null) return null;
+          return (await _withAuthorPhotos([post])).first;
+        });
   }
 
   Future<List<ReportPost>> searchPublic({
@@ -184,7 +190,7 @@ class PostsRepository {
     if (status != null) query = query.eq('status', status.storageValue);
     if (category != null) query = query.eq('category', category.storageValue);
     final rows = await query.order('created_at', ascending: false).limit(40);
-    return rows.map(ReportPost.fromRow).toList();
+    return _withAuthorPhotos(rows.map(ReportPost.fromRow).toList());
   }
 
   Future<List<ReportPost>> findPossibleMatches({
@@ -215,12 +221,13 @@ class PostsRepository {
       status: post.status,
     ).toSet().intersection(keywords.toSet()).length;
     matches.sort((a, b) => score(b).compareTo(score(a)));
-    return matches.take(10).toList();
+    return _withAuthorPhotos(matches.take(10).toList());
   }
 
   Future<ReportPost?> fetchById(String id) async {
     final row = await _client.from('posts').select().eq('id', id).maybeSingle();
-    return row == null ? null : ReportPost.fromRow(row);
+    if (row == null) return null;
+    return (await _withAuthorPhotos([ReportPost.fromRow(row)])).first;
   }
 
   /// Batched lookup for multiple post IDs, preserving the caller's order.
@@ -230,18 +237,41 @@ class PostsRepository {
     final byId = <String, ReportPost>{};
     for (var i = 0; i < uniqueIds.length; i += 100) {
       final chunk = uniqueIds.skip(i).take(100).toList();
-      final rows = await _client
-          .from('posts')
-          .select()
-          .inFilter('id', chunk);
+      final rows = await _client.from('posts').select().inFilter('id', chunk);
       for (final post in rows.map(ReportPost.fromRow)) {
         byId[post.id] = post;
       }
     }
-    return [
+    return _withAuthorPhotos([
       for (final id in ids)
         if (byId[id] != null) byId[id]!,
-    ];
+    ]);
+  }
+
+  Future<List<ReportPost>> _withAuthorPhotos(List<ReportPost> posts) async {
+    if (posts.isEmpty) return posts;
+
+    final photoUrlsByPostId = <String, String?>{};
+    for (var start = 0; start < posts.length; start += 100) {
+      final chunk = posts.skip(start).take(100).toList();
+      final rows = await _client.rpc(
+        'get_visible_post_author_photos',
+        params: {'p_post_ids': chunk.map((post) => post.id).toList()},
+      );
+      for (final row in rows as List) {
+        final photo = Map<String, dynamic>.from(row as Map);
+        final postId = photo['post_id'] as String?;
+        if (postId != null) {
+          photoUrlsByPostId[postId] = photo['photo_url'] as String?;
+        }
+      }
+    }
+
+    return posts
+        .map(
+          (post) => post.copyWith(authorPhotoUrl: photoUrlsByPostId[post.id]),
+        )
+        .toList();
   }
 
   Future<void> setLiked({

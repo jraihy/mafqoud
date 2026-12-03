@@ -1,11 +1,15 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mafqud/core/navigation/root_navigator.dart';
 import 'package:mafqud/core/services/app_notifications_store.dart';
 import 'package:mafqud/core/services/auth_session.dart';
 import 'package:mafqud/features/posts/presentation/pages/post_detail_page.dart';
 import 'package:onesignal_flutter/onesignal_flutter.dart';
+import 'push_notifications_web_stub.dart'
+    if (dart.library.js_interop) 'push_notifications_web.dart'
+    as one_signal_web;
 
 /// Push delivery for Mafqud.
 ///
@@ -20,7 +24,10 @@ class PushNotificationsService {
   PushNotificationsService._();
   static final PushNotificationsService instance = PushNotificationsService._();
 
-  static const _appId = String.fromEnvironment('ONESIGNAL_APP_ID');
+  static const _appId = String.fromEnvironment(
+    'ONESIGNAL_APP_ID',
+    defaultValue: '86c98fb6-04a0-410b-ad33-ce88353c6ab7',
+  );
 
   bool _initialized = false;
   bool _listenersRegistered = false;
@@ -34,6 +41,12 @@ class PushNotificationsService {
     if (_initialized || !isConfigured) return;
 
     try {
+      if (kIsWeb) {
+        await one_signal_web.initialize(_appId);
+        _initialized = true;
+        return;
+      }
+
       await OneSignal.initialize(_appId);
       _registerListeners();
       _initialized = true;
@@ -54,6 +67,15 @@ class PushNotificationsService {
     if (!isConfigured || uid.isEmpty) return;
 
     try {
+      if (kIsWeb) {
+        if (_loggedInUid != uid) {
+          await one_signal_web.login(uid);
+          _loggedInUid = uid;
+        }
+        await one_signal_web.syncPreference(notificationsEnabled);
+        return;
+      }
+
       if (_loggedInUid != uid) {
         await OneSignal.login(uid);
         _loggedInUid = uid;
@@ -89,6 +111,10 @@ class PushNotificationsService {
     if (!isConfigured) return enabled;
 
     try {
+      if (kIsWeb) {
+        return await one_signal_web.setEnabled(enabled);
+      }
+
       if (!enabled) {
         await OneSignal.User.pushSubscription.optOut();
         return false;
@@ -120,7 +146,11 @@ class PushNotificationsService {
 
     try {
       if (_loggedInUid != null) {
-        await OneSignal.logout();
+        if (kIsWeb) {
+          await one_signal_web.logout();
+        } else {
+          await OneSignal.logout();
+        }
       }
     } catch (error, stackTrace) {
       debugPrint('OneSignal logout failed: $error');

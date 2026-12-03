@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -176,9 +177,7 @@ class ProfileAppearanceSection extends ConsumerWidget {
           value: isDark,
           onChanged: (val) {
             AppFeedback.selection();
-            ref
-                .read(themeModeControllerProvider.notifier)
-                .setDarkMode(val);
+            ref.read(themeModeControllerProvider.notifier).setDarkMode(val);
             onShowSnack(
               val
                   ? (isAr ? 'تم تفعيل الوضع الداكن' : 'Dark mode enabled')
@@ -187,7 +186,10 @@ class ProfileAppearanceSection extends ConsumerWidget {
           },
           title: Text(
             isAr ? 'الوضع الداكن' : 'Dark Mode',
-            style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w700, fontSize: 14),
+            style: GoogleFonts.notoNaskhArabic(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
           ),
           subtitle: Text(
             isAr
@@ -214,7 +216,10 @@ class ProfileAppearanceSection extends ConsumerWidget {
           leading: _iconBox(context, Icons.language_rounded),
           title: Text(
             isAr ? 'لغة التطبيق' : 'App Language',
-            style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w700, fontSize: 14),
+            style: GoogleFonts.notoNaskhArabic(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
           ),
           subtitle: Text(
             locale.languageCode == 'ar' ? 'العربية' : 'English',
@@ -232,7 +237,10 @@ class ProfileAppearanceSection extends ConsumerWidget {
                   children: [
                     Text(context.l10n.flagArabic),
                     const SizedBox(width: 8),
-                    Text(context.l10n.arabicLang, style: GoogleFonts.notoNaskhArabic()),
+                    Text(
+                      context.l10n.arabicLang,
+                      style: GoogleFonts.notoNaskhArabic(),
+                    ),
                   ],
                 ),
               ),
@@ -242,7 +250,10 @@ class ProfileAppearanceSection extends ConsumerWidget {
                   children: [
                     Text(context.l10n.flagEnglish),
                     const SizedBox(width: 8),
-                    Text(context.l10n.englishLang, style: GoogleFonts.notoNaskhArabic()),
+                    Text(
+                      context.l10n.englishLang,
+                      style: GoogleFonts.notoNaskhArabic(),
+                    ),
                   ],
                 ),
               ),
@@ -311,8 +322,8 @@ class ProfileNotificationsSection extends StatelessWidget {
           value: settings.notificationsEnabled,
           onChanged: (val) async {
             AppFeedback.selection();
-            final effective =
-                await PushNotificationsService.instance.setEnabled(val);
+            final effective = await PushNotificationsService.instance
+                .setEnabled(val);
             await settings.setNotifications(effective);
             if (val && !effective && context.mounted) {
               final ar = settings.isArabic;
@@ -329,7 +340,10 @@ class ProfileNotificationsSection extends StatelessWidget {
           },
           title: Text(
             isAr ? 'إشعارات البلاغات والتحديثات' : 'Report Notifications',
-            style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w700, fontSize: 14),
+            style: GoogleFonts.notoNaskhArabic(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
           ),
           subtitle: Text(
             isAr
@@ -339,6 +353,41 @@ class ProfileNotificationsSection extends StatelessWidget {
           ),
           secondary: _iconBox(context, Icons.notifications_outlined),
         ),
+        if (kIsWeb)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: 64,
+              end: 16,
+              bottom: 8,
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () async {
+                  final enabled = await PushNotificationsService.instance
+                      .setEnabled(true);
+                  await settings.setNotifications(enabled);
+                  if (!enabled && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          isAr
+                              ? 'اسمح بإشعارات الموقع من إعدادات المتصفح ثم حاول مرة أخرى.'
+                              : 'Allow site notifications in your browser settings, then try again.',
+                        ),
+                      ),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.notifications_active_outlined),
+                label: Text(
+                  isAr
+                      ? 'تفعيل إشعارات المتصفح'
+                      : 'Enable browser notifications',
+                ),
+              ),
+            ),
+          ),
         Divider(height: 1, indent: 64, color: theme.dividerColor),
         SwitchListTile(
           value: settings.soundVibrationEnabled,
@@ -348,7 +397,10 @@ class ProfileNotificationsSection extends StatelessWidget {
           },
           title: Text(
             isAr ? 'الصوت والاهتزاز' : 'Sound & Vibration',
-            style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w700, fontSize: 14),
+            style: GoogleFonts.notoNaskhArabic(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
           ),
           subtitle: Text(
             isAr
@@ -367,7 +419,10 @@ class ProfileNotificationsSection extends StatelessWidget {
           },
           title: Text(
             isAr ? 'ملخص البريد الأسبوعي' : 'Weekly Email Digest',
-            style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w700, fontSize: 14),
+            style: GoogleFonts.notoNaskhArabic(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
           ),
           subtitle: Text(
             isAr
@@ -414,7 +469,10 @@ class ProfileSecuritySection extends StatelessWidget {
           onChanged: (val) => onToggleLocation(val, isAr),
           title: Text(
             isAr ? 'خدمة تحديد الموقع GPS' : 'GPS Location Access',
-            style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w700, fontSize: 14),
+            style: GoogleFonts.notoNaskhArabic(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
           ),
           subtitle: Text(
             isAr
@@ -568,7 +626,10 @@ class ProfileLinkedAccountsSection extends ConsumerWidget {
           ),
           title: Text(
             context.l10n.google,
-            style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w700, fontSize: 14),
+            style: GoogleFonts.notoNaskhArabic(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
           ),
           subtitle: Text(
             googleLinked
@@ -775,7 +836,10 @@ class _ProfileNearbyAlertsSectionState
             isAr
                 ? 'تنبيهني بالبلاغات القريبة مني'
                 : 'Notify me about nearby reports',
-            style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w700, fontSize: 14),
+            style: GoogleFonts.notoNaskhArabic(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
           ),
           subtitle: Text(
             isAr
@@ -928,14 +992,17 @@ class ProfileSupportSection extends StatelessWidget {
         ListTile(
           onTap: () {
             AppFeedback.selection();
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const HelpCenterPage()),
-            );
+            Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const HelpCenterPage()));
           },
           leading: _iconBox(context, Icons.support_agent_rounded),
           title: Text(
             isAr ? 'مركز المساعدة والأسئلة الشائعة' : 'Help Center & FAQ',
-            style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w700, fontSize: 14),
+            style: GoogleFonts.notoNaskhArabic(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
           ),
           trailing: Icon(
             isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
@@ -954,7 +1021,10 @@ class ProfileSupportSection extends StatelessWidget {
           leading: _iconBox(context, Icons.privacy_tip_outlined),
           title: Text(
             isAr ? 'سياسة الخصوصية والشروط' : 'Privacy Policy & Terms',
-            style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w700, fontSize: 14),
+            style: GoogleFonts.notoNaskhArabic(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
           ),
           trailing: Icon(
             isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
@@ -971,7 +1041,10 @@ class ProfileSupportSection extends StatelessWidget {
           leading: _iconBox(context, Icons.alternate_email_rounded),
           title: Text(
             isAr ? 'تواصل مع الدعم الفني' : 'Contact Support Team',
-            style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w700, fontSize: 14),
+            style: GoogleFonts.notoNaskhArabic(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
           ),
           subtitle: Text(
             feedbackEmail,
@@ -1085,10 +1158,7 @@ class _ProfileLogoutButtonState extends ConsumerState<ProfileLogoutButton> {
             SizedBox(
               width: 18,
               height: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: t.danger,
-              ),
+              child: CircularProgressIndicator(strokeWidth: 2, color: t.danger),
             )
           else
             Icon(Icons.logout_rounded, color: t.danger, size: 20),

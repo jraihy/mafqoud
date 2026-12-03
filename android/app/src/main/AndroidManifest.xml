@@ -51,6 +51,14 @@
                     android:scheme="https"
                     android:host="mafqud-app-2026.firebaseapp.com"
                     android:pathPrefix="/post" />
+                <data
+                    android:scheme="https"
+                    android:host="mafqoud-81185.web.app"
+                    android:pathPrefix="/post" />
+                <data
+                    android:scheme="https"
+                    android:host="mafqoud-81185.firebaseapp.com"
+                    android:pathPrefix="/post" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

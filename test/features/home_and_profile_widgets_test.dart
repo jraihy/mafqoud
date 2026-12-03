@@ -133,7 +133,7 @@ void main() {
       await tester.tap(find.text('مفقودات نشطة'));
       expect(selectedStatus, PostStatus.missing);
 
-      await tester.tap(find.text('تم العثور عليها'));
+      await tester.tap(find.text('بلاغات موجودات'));
       expect(selectedStatus, PostStatus.found);
 
       await tester.tap(find.text('إبلاغ جديد'));
@@ -162,7 +162,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'محفظة');
       expect(query, 'محفظة');
 
-      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.tap(find.byIcon(CupertinoIcons.xmark));
       expect(cleared, isTrue);
     });
 

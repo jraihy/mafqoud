@@ -12,8 +12,10 @@ import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/core/utils/time_ago.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/posts/application/posts_providers.dart';
+import 'package:mafqud/features/posts/presentation/pages/create_post_page.dart';
 import 'package:mafqud/features/posts/presentation/pages/post_detail_page.dart';
 import 'package:mafqud/features/posts/presentation/post_visuals.dart';
+import 'package:mafqud/features/posts/presentation/widgets/post_author_avatar.dart';
 import 'package:mafqud/core/models/report_post.dart';
 import 'package:mafqud/core/models/report_issue.dart';
 import 'package:mafqud/features/posts/data/moderation_repository.dart';
@@ -71,7 +73,14 @@ class PostCard extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildContent(context, t, isAr, accent),
+                      _buildContent(
+                        context,
+                        t,
+                        isAr,
+                        accent,
+                        myUid == post.ownerUid,
+                        ref,
+                      ),
                       _buildImageBanner(context, t, accent, isAr),
                       _buildActionBar(
                         context,
@@ -446,25 +455,77 @@ class PostCard extends ConsumerWidget {
     AppColorTokens t,
     bool isAr,
     Color accent,
+    bool isOwner,
+    WidgetRef ref,
   ) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 12, AppSpacing.lg, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _pill(post.status.label(isAr), accent, t.textOnBrand),
-              _pill(post.category.label(isAr), t.scrim, t.textOnBrand),
-              if (post.resolution != PostResolution.open)
-                _pill(
-                  post.resolution.label(isAr),
-                  post.resolution == PostResolution.resolved
-                      ? t.success
-                      : t.scrim,
-                  t.textOnBrand,
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _pill(post.status.label(isAr), accent, t.textOnBrand),
+                    _pill(post.category.label(isAr), t.scrim, t.textOnBrand),
+                    if (post.resolution != PostResolution.open)
+                      _pill(
+                        post.resolution.label(isAr),
+                        post.resolution == PostResolution.resolved
+                            ? t.success
+                            : t.scrim,
+                        t.textOnBrand,
+                      ),
+                  ],
+                ),
+              ),
+              if (isOwner)
+                PopupMenuButton<_PostCardAction>(
+                  tooltip: isAr ? 'إجراءات البلاغ' : 'Report actions',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 48),
+                  icon: Icon(
+                    Icons.more_vert_rounded,
+                    color: t.textMuted,
+                    size: 22,
+                  ),
+                  onSelected: (action) {
+                    if (action == _PostCardAction.edit) {
+                      _editPost(context);
+                    } else {
+                      _confirmDelete(context, ref, isAr);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: _PostCardAction.edit,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.edit_outlined, size: 18),
+                          const SizedBox(width: 10),
+                          Text(isAr ? 'تعديل البلاغ' : 'Edit report'),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: _PostCardAction.delete,
+                      child: Row(
+                        children: [
+                          Icon(Icons.delete_outline, size: 18, color: t.danger),
+                          const SizedBox(width: 10),
+                          Text(
+                            isAr ? 'حذف البلاغ' : 'Delete report',
+                            style: TextStyle(color: t.danger),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
             ],
           ),
@@ -474,11 +535,7 @@ class PostCard extends ConsumerWidget {
               alignment: AlignmentDirectional.centerStart,
               child: Row(
                 children: [
-                  Icon(
-                    Icons.person_outline_rounded,
-                    size: 14,
-                    color: t.brandPrimary,
-                  ),
+                  PostAuthorAvatar(photoUrl: post.authorPhotoUrl, tokens: t),
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text(
@@ -575,6 +632,69 @@ class PostCard extends ConsumerWidget {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => PostDetailPage(postId: post.id, heroTag: heroTag),
+      ),
+    );
+  }
+
+  void _editPost(BuildContext context) {
+    Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CreatePostPage(
+          postStatus: post.status,
+          category: post.category,
+          existingPost: post,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    WidgetRef ref,
+    bool isAr,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(isAr ? 'حذف البلاغ' : 'Delete report'),
+        content: Text(
+          isAr
+              ? 'هل أنت متأكد من حذف هذا البلاغ؟ لا يمكن التراجع عن هذا الإجراء.'
+              : 'Are you sure you want to delete this report? This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(isAr ? 'إلغاء' : 'Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(
+              isAr ? 'حذف' : 'Delete',
+              style: TextStyle(color: context.tokens.danger),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final success = await ref
+        .read(deletePostControllerProvider.notifier)
+        .delete(post);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? (isAr ? 'تم حذف البلاغ بنجاح.' : 'Report deleted successfully.')
+              : (isAr
+                    ? 'تعذر حذف البلاغ. حاول مرة أخرى.'
+                    : 'Failed to delete report. Please try again.'),
+        ),
+        backgroundColor: success
+            ? context.tokens.success
+            : context.tokens.danger,
       ),
     );
   }
@@ -701,3 +821,5 @@ class PostCard extends ConsumerWidget {
     );
   }
 }
+
+enum _PostCardAction { edit, delete }

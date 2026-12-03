@@ -1,51 +1,45 @@
 {
   "project_info": {
-    "project_number": "932617820589",
-    "project_id": "mafqud-app-2026",
-    "storage_bucket": "mafqud-app-2026.firebasestorage.app"
+    "project_number": "1040061266565",
+    "project_id": "mafqoud-81185",
+    "storage_bucket": "mafqoud-81185.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:932617820589:android:6be0fcf75d962dae9d6924",
+        "mobilesdk_app_id": "1:1040061266565:android:62decf28d541c4006207ec",
         "android_client_info": {
           "package_name": "com.mafqud.app"
         }
       },
-      "oauth_client": [
-        {
-          "client_id": "932617820589-6hj0t4k48g2267buse5dnbni85h7i2ho.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.mafqud.app",
-            "certificate_hash": "2e57abbf68247c98654b1b2bf2ad799a1bac16cb"
-          }
-        },
-        {
-          "client_id": "932617820589-ot8iq4e5j4gf46ehfhs8ng4tm0va884d.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
+      "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyAlvjWNaNpSHR8g5rl0HLOhbrMXREkTXAI"
+          "current_key": "AIzaSyDcnuHTyNygzft-JcPUMGEh5pl2SZ76K24"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "932617820589-ot8iq4e5j4gf46ehfhs8ng4tm0va884d.apps.googleusercontent.com",
-              "client_type": 3
-            },
-            {
-              "client_id": "932617820589-1srdoru6p5cg6n77fspahes7gkdmbhg6.apps.googleusercontent.com",
-              "client_type": 2,
-              "ios_info": {
-                "bundle_id": "com.example.mafqud"
-              }
-            }
-          ]
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1040061266565:android:62decf28d541c4006207ec",
+        "android_client_info": {
+          "package_name": "com.mafqud.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDcnuHTyNygzft-JcPUMGEh5pl2SZ76K24"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
         }
       }
     }

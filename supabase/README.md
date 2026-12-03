@@ -55,6 +55,17 @@ policies, storage bucket, counters, and database notification triggers.
    supabase functions deploy notify-new-post
    ```
 
+   For Android delivery, configure the same Firebase project used by
+   `android/app/google-services.json` in the OneSignal dashboard:
+
+   - In Firebase **Project settings → Cloud Messaging**, enable the FCM HTTP v1
+     API and generate a service-account private key.
+   - In OneSignal, configure the Android platform for package
+     `com.mafqud.app` and upload that key as its FCM v1 credential. Never commit
+     or send the private-key file; it belongs only in OneSignal.
+   - Copy the OneSignal App ID from **Settings → Keys & IDs**. It is a public
+     client identifier, unlike the REST API key.
+
    Then, in **Database → Webhooks**, add an `INSERT` webhook for
    `public.notifications`, targeting
    `<SUPABASE_URL>/functions/v1/send-notification`. Add the
@@ -91,15 +102,23 @@ policies, storage bucket, counters, and database notification triggers.
 
    Never place the service-role key, OneSignal REST API key, or webhook secret
    in Flutter, `--dart-define`, or a checked-in file. Supabase supplies its
-   project URL and service-role key to Edge Functions. The app ID is public and
-   is supplied to Flutter at build time.
+   project URL and service-role key to Edge Functions. The public OneSignal App
+   ID is configured in `PushNotificationsService`; use `--dart-define` only to
+   override it for another OneSignal app.
 
 6. Fill the ignored `supabase.local.json` file with the project's
    publishable/anon key, then build/run the app:
 
    ```text
-   flutter run --dart-define-from-file=supabase.local.json --dart-define=ONESIGNAL_APP_ID=<app-id>
+   flutter run --dart-define-from-file=supabase.local.json
    ```
+
+   The Android Google Services Gradle plugin processes the Firebase config
+   during the build. iOS push delivery is separate and requires APNs credentials
+   in OneSignal; Firebase FCM credentials only configure Android. Web Push uses
+   the JavaScript SDK and service worker hosted by this project and must be
+   enabled in OneSignal for `https://mafqoud-81185.web.app`. Configure the
+   exact production origin in the OneSignal dashboard.
 
    The Supabase publishable/anon key is intended for client use; access is
    controlled by the migration's RLS policies. Do not use a service-role key

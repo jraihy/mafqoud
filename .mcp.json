@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "stormMcp": {
+      "type": "stdio",
+      "command": "${LOCALAPPDATA}\\storm-mcp\\v0.9.8\\storm-mcp.exe",
+      "args": [],
+      "tools": ["*"]
+    }
+  }
+}
