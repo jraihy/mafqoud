@@ -41,7 +41,10 @@ class CommunitiesRepository {
         .stream(primaryKey: ['community_id', 'uid'])
         .eq('uid', uid)
         .map(
-          (rows) => rows.map((row) => row['community_id'] as String).toSet(),
+          (rows) => rows
+              .map((row) => row['community_id']?.toString())
+              .whereType<String>()
+              .toSet(),
         );
   }
 
@@ -141,6 +144,7 @@ class CommunitiesRepository {
     if (name != null) data['name'] = name;
     if (description != null) data['description'] = description;
     if (rules != null) data['rules'] = rules;
+    if (data.isEmpty) return;
     await _client.from('communities').update(data).eq('id', communityId);
   }
 }

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mafqud/core/providers/locale_controller.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/communities/data/communities_repository.dart';
 import 'package:mafqud/features/communities/data/community_storage_repository.dart';
@@ -47,6 +48,7 @@ class CreateCommunityController extends AsyncNotifier<void> {
     required String description,
     File? coverImage,
   }) async {
+    if (state.isLoading) return false;
     final authUser = ref.read(supabaseUserStreamProvider).value;
     final cleanName = name.trim();
     final cleanDescription = description.trim();
@@ -57,6 +59,17 @@ class CreateCommunityController extends AsyncNotifier<void> {
       return false;
     }
 
+    final profile = ref.read(currentUserProfileProvider).value;
+    final profileName = profile?.fullName.trim() ?? '';
+    final authName = authUser.fullName.trim();
+    final displayName = profileName.isNotEmpty
+        ? profileName
+        : (authName.isNotEmpty ? authName : 'Member');
+    final photoUrl = (profile?.photoUrl?.trim().isNotEmpty ?? false)
+        ? profile!.photoUrl
+        : authUser.photoUrl;
+    final isAr = ref.read(isArabicProvider);
+
     state = const AsyncLoading();
     final repo = ref.read(communitiesRepositoryProvider);
     final storageRepo = ref.read(communityStorageRepositoryProvider);
@@ -65,10 +78,6 @@ class CreateCommunityController extends AsyncNotifier<void> {
 
       String? imageUrl;
       try {
-        final displayName = authUser.fullName.trim().isNotEmpty
-            ? authUser.fullName.trim()
-            : 'You';
-
         await repo.create(
           Community(
             id: id,
@@ -79,7 +88,7 @@ class CreateCommunityController extends AsyncNotifier<void> {
             memberCount: 0,
             createdAt: DateTime.now(),
             imageUrl: imageUrl,
-            rules: Community.defaultRules(true),
+            rules: Community.defaultRules(isAr),
           ),
         );
 
@@ -99,7 +108,7 @@ class CreateCommunityController extends AsyncNotifier<void> {
             uid: authUser.id,
             displayName: displayName,
             joinedAt: DateTime.now(),
-            photoUrl: authUser.photoUrl,
+            photoUrl: photoUrl,
           ),
         );
       } catch (error, stackTrace) {
@@ -140,17 +149,18 @@ class CommunityRulesController extends AsyncNotifier<void> {
   Future<void> build() async {}
 
   Future<bool> updateRules(String communityId, List<String> rules) async {
+    if (state.isLoading) return false;
     final uid = ref.read(supabaseUserStreamProvider).value?.id;
     if (uid == null) return false;
 
-    final repo = ref.read(communitiesRepositoryProvider);
-    // Security check: Verify user is creator or admin of THIS specific community
-    final community = await repo.fetchByIdOnce(communityId);
-    if (!ref.mounted) return false;
-    if (community == null || !community.isAdmin(uid)) return false;
-
     state = const AsyncLoading();
+    final repo = ref.read(communitiesRepositoryProvider);
     final result = await AsyncValue.guard(() async {
+      // Security check: Verify user is creator or admin of THIS specific community
+      final community = await repo.fetchByIdOnce(communityId);
+      if (community == null || !community.isAdmin(uid)) {
+        throw StateError('Not authorized to update community rules.');
+      }
       await repo.updateRules(communityId, rules);
     });
     if (!ref.mounted) return !result.hasError;
@@ -197,38 +207,63 @@ final deleteCommunityControllerProvider =
     );
 
 class JoinLeaveController extends AsyncNotifier<void> {
+  final Set<String> _inFlight = <String>{};
+
+  bool isPending(String communityId) => _inFlight.contains(communityId);
+
   @override
   Future<void> build() async {}
 
-  Future<void> toggle({
+  Future<bool> toggle({
     required String communityId,
     required bool currentlyJoined,
   }) async {
+    if (_inFlight.contains(communityId) || state.isLoading) return false;
     final authUser = ref.read(supabaseUserStreamProvider).value;
-    if (authUser == null) return;
+    if (authUser == null) return false;
 
+    final profile = ref.read(currentUserProfileProvider).value;
+    final profileName = profile?.fullName.trim() ?? '';
+    final authName = authUser.fullName.trim();
+    final displayName = profileName.isNotEmpty
+        ? profileName
+        : (authName.isNotEmpty ? authName : 'Member');
+    final photoUrl = (profile?.photoUrl?.trim().isNotEmpty ?? false)
+        ? profile!.photoUrl
+        : authUser.photoUrl;
+
+    _inFlight.add(communityId);
     state = const AsyncLoading();
     final repo = ref.read(communitiesRepositoryProvider);
-    final result = await AsyncValue.guard(() async {
-      if (currentlyJoined) {
-        await repo.leave(communityId, authUser.id);
-      } else {
-        final displayName = authUser.fullName.trim().isNotEmpty
-            ? authUser.fullName.trim()
-            : 'Member';
-        await repo.join(
-          communityId,
-          CommunityMember(
-            uid: authUser.id,
-            displayName: displayName,
-            joinedAt: DateTime.now(),
-            photoUrl: authUser.photoUrl,
-          ),
-        );
-      }
-    });
-    if (!ref.mounted) return;
-    state = result.hasError ? result : const AsyncData(null);
+    try {
+      final result = await AsyncValue.guard(() async {
+        if (currentlyJoined) {
+          final community = await repo.fetchByIdOnce(communityId);
+          if (community != null && community.creatorUid == authUser.id) {
+            throw StateError('Community creator cannot leave the community.');
+          }
+          if (community != null && community.adminUids.contains(authUser.id)) {
+            await repo.demoteAdmin(communityId, authUser.id);
+          }
+          await repo.leave(communityId, authUser.id);
+        } else {
+          await repo.join(
+            communityId,
+            CommunityMember(
+              uid: authUser.id,
+              displayName: displayName,
+              joinedAt: DateTime.now(),
+              photoUrl: photoUrl,
+            ),
+          );
+        }
+      });
+      if (!ref.mounted) return !result.hasError;
+      state = result.hasError ? result : const AsyncData(null);
+      return !result.hasError;
+    } finally {
+      _inFlight.remove(communityId);
+    }
   }
 }
 
@@ -240,53 +275,66 @@ class AdminController extends AsyncNotifier<void> {
   Future<void> build() async {}
 
   Future<bool> promote(String communityId, String targetUid) async {
+    if (state.isLoading) return false;
     final myUid = ref.read(supabaseUserStreamProvider).value?.id;
     if (myUid == null) return false;
-    final repo = ref.read(communitiesRepositoryProvider);
-    final community = await repo.fetchByIdOnce(communityId);
-    if (!ref.mounted) return false;
-    if (community == null || !community.isAdmin(myUid)) return false;
 
     state = const AsyncLoading();
-    final result = await AsyncValue.guard(
-      () => repo.promoteToAdmin(communityId, targetUid),
-    );
+    final repo = ref.read(communitiesRepositoryProvider);
+    final result = await AsyncValue.guard(() async {
+      final community = await repo.fetchByIdOnce(communityId);
+      if (community == null || !community.isAdmin(myUid)) {
+        throw StateError('Not authorized to promote members.');
+      }
+      await repo.promoteToAdmin(communityId, targetUid);
+    });
     if (!ref.mounted) return !result.hasError;
     state = result.hasError ? result : const AsyncData(null);
     return !result.hasError;
   }
 
   Future<bool> demote(String communityId, String targetUid) async {
+    if (state.isLoading) return false;
     final myUid = ref.read(supabaseUserStreamProvider).value?.id;
     if (myUid == null) return false;
-    final repo = ref.read(communitiesRepositoryProvider);
-    final community = await repo.fetchByIdOnce(communityId);
-    if (!ref.mounted) return false;
-    if (community == null || !community.isAdmin(myUid)) return false;
-    if (targetUid == community.creatorUid) return false;
 
     state = const AsyncLoading();
-    final result = await AsyncValue.guard(
-      () => repo.demoteAdmin(communityId, targetUid),
-    );
+    final repo = ref.read(communitiesRepositoryProvider);
+    final result = await AsyncValue.guard(() async {
+      final community = await repo.fetchByIdOnce(communityId);
+      if (community == null || !community.isAdmin(myUid)) {
+        throw StateError('Not authorized to demote admins.');
+      }
+      if (targetUid == community.creatorUid) {
+        throw StateError('Cannot demote community creator.');
+      }
+      await repo.demoteAdmin(communityId, targetUid);
+    });
     if (!ref.mounted) return !result.hasError;
     state = result.hasError ? result : const AsyncData(null);
     return !result.hasError;
   }
 
   Future<bool> removeMember(String communityId, String targetUid) async {
+    if (state.isLoading) return false;
     final myUid = ref.read(supabaseUserStreamProvider).value?.id;
     if (myUid == null) return false;
-    final repo = ref.read(communitiesRepositoryProvider);
-    final community = await repo.fetchByIdOnce(communityId);
-    if (!ref.mounted) return false;
-    if (community == null || !community.isAdmin(myUid)) return false;
-    if (targetUid == community.creatorUid) return false;
 
     state = const AsyncLoading();
-    final result = await AsyncValue.guard(
-      () => repo.removeMember(communityId, targetUid),
-    );
+    final repo = ref.read(communitiesRepositoryProvider);
+    final result = await AsyncValue.guard(() async {
+      final community = await repo.fetchByIdOnce(communityId);
+      if (community == null || !community.isAdmin(myUid)) {
+        throw StateError('Not authorized to remove members.');
+      }
+      if (targetUid == community.creatorUid) {
+        throw StateError('Cannot remove community creator.');
+      }
+      if (community.adminUids.contains(targetUid)) {
+        await repo.demoteAdmin(communityId, targetUid);
+      }
+      await repo.removeMember(communityId, targetUid);
+    });
     if (!ref.mounted) return !result.hasError;
     state = result.hasError ? result : const AsyncData(null);
     return !result.hasError;

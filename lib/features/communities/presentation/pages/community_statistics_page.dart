@@ -31,10 +31,26 @@ class CommunitiesStatisticsPage extends ConsumerWidget {
         body: communitiesAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (_, _) => Center(
-            child: Text(
-              isAr
-                  ? 'تعذر تحميل إحصائيات المجتمعات.'
-                  : 'Couldn’t load community statistics.',
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    isAr
+                        ? 'تعذر تحميل إحصائيات المجتمعات.'
+                        : 'Couldn’t load community statistics.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        ref.invalidate(allCommunitiesStreamProvider),
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(isAr ? 'إعادة المحاولة' : 'Retry'),
+                  ),
+                ],
+              ),
             ),
           ),
           data: (communities) {
@@ -103,8 +119,8 @@ class CommunityStatisticsPage extends ConsumerWidget {
     final isAr = ref.watch(isArabicProvider);
     final communityAsync = ref.watch(communityByIdProvider(communityId));
     final userId = ref.watch(supabaseUserStreamProvider).value?.id;
-    final joinedIds =
-        ref.watch(joinedCommunityIdsProvider).value ?? const <String>{};
+    final joinedAsync = ref.watch(joinedCommunityIdsProvider);
+    final joinedIds = joinedAsync.value ?? const <String>{};
     final community = communityAsync.value;
     final canViewReports =
         community != null &&
@@ -126,10 +142,26 @@ class CommunityStatisticsPage extends ConsumerWidget {
         body: communityAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (_, _) => Center(
-            child: Text(
-              isAr
-                  ? 'تعذر تحميل إحصائيات المجتمع.'
-                  : 'Couldn’t load community statistics.',
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    isAr
+                        ? 'تعذر تحميل إحصائيات المجتمع.'
+                        : 'Couldn’t load community statistics.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        ref.invalidate(communityByIdProvider(communityId)),
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(isAr ? 'إعادة المحاولة' : 'Retry'),
+                  ),
+                ],
+              ),
             ),
           ),
           data: (community) {
@@ -174,7 +206,31 @@ class CommunityStatisticsPage extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                if (!canViewReports)
+                if (!canViewReports &&
+                    joinedAsync.isLoading &&
+                    !joinedAsync.hasValue)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (!canViewReports && joinedAsync.hasError)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _InfoMessage(
+                        message: isAr
+                            ? 'تعذر التحقق من عضويتك في المجتمع.'
+                            : 'Couldn’t verify your community membership.',
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            ref.invalidate(joinedCommunityIdsProvider),
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: Text(isAr ? 'إعادة المحاولة' : 'Retry'),
+                      ),
+                    ],
+                  )
+                else if (!canViewReports)
                   _InfoMessage(
                     message: isAr
                         ? 'انضم إلى المجتمع لعرض إحصائيات بلاغاته.'
@@ -248,6 +304,16 @@ class CommunityStatisticsPage extends ConsumerWidget {
   }
 }
 
+String _formatMemberCount(int count, bool isAr) {
+  if (isAr) {
+    if (count == 1) return 'عضو واحد';
+    if (count == 2) return 'عضوان';
+    if (count >= 3 && count <= 10) return '$count أعضاء';
+    return '$count عضو';
+  }
+  return count == 1 ? '1 member' : '$count members';
+}
+
 class _CommunityStatsTile extends StatelessWidget {
   const _CommunityStatsTile({required this.community, required this.isAr});
 
@@ -271,11 +337,7 @@ class _CommunityStatsTile extends StatelessWidget {
           community.name,
           style: GoogleFonts.tajawal(fontWeight: FontWeight.w800),
         ),
-        subtitle: Text(
-          isAr
-              ? '${community.memberCount} أعضاء'
-              : '${community.memberCount} members',
-        ),
+        subtitle: Text(_formatMemberCount(community.memberCount, isAr)),
         trailing: Icon(
           isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
         ),
