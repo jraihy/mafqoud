@@ -201,9 +201,12 @@ class PostsRepository {
         .neq('id', excludePostId)
         .overlaps('search_keywords', keywords.take(100).toList())
         .order('created_at', ascending: false)
-        .limit(20);
+        .limit(40);
 
-    final matches = rows.map(ReportPost.fromRow).toList();
+    final matches = rows
+        .map(ReportPost.fromRow)
+        .where((post) => !post.resolution.isClosed)
+        .toList();
     int score(ReportPost post) => SearchKeywords.forPost(
       title: post.title,
       body: post.body,
@@ -218,6 +221,27 @@ class PostsRepository {
   Future<ReportPost?> fetchById(String id) async {
     final row = await _client.from('posts').select().eq('id', id).maybeSingle();
     return row == null ? null : ReportPost.fromRow(row);
+  }
+
+  /// Batched lookup for multiple post IDs, preserving the caller's order.
+  Future<List<ReportPost>> fetchByIds(List<String> ids) async {
+    if (ids.isEmpty) return const [];
+    final uniqueIds = ids.toSet().toList();
+    final byId = <String, ReportPost>{};
+    for (var i = 0; i < uniqueIds.length; i += 100) {
+      final chunk = uniqueIds.skip(i).take(100).toList();
+      final rows = await _client
+          .from('posts')
+          .select()
+          .inFilter('id', chunk);
+      for (final post in rows.map(ReportPost.fromRow)) {
+        byId[post.id] = post;
+      }
+    }
+    return [
+      for (final id in ids)
+        if (byId[id] != null) byId[id]!,
+    ];
   }
 
   Future<void> setLiked({

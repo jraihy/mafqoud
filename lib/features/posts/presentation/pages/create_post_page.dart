@@ -65,6 +65,9 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
   bool _commentsOnly = false;
   bool _isLocating = false;
   bool _wasPhoneEmpty = true;
+  bool _userClearedGeo = false;
+  bool _isSubmittingFlow = false;
+  bool _isDirty = false;
 
   bool get _hasUnsavedChanges {
     final existing = widget.existingPost;
@@ -80,7 +83,20 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
         _locationController.text.trim() != existing.location ||
         _phoneController.text.trim() != existing.phone ||
         _newPhotos.isNotEmpty ||
-        _existingPhotoUrls.length != existing.imageUrls.length;
+        _existingPhotoUrls.length != existing.imageUrls.length ||
+        _geoPoint != existing.geoPoint ||
+        _status != existing.status ||
+        _category != existing.category ||
+        _audience != existing.audience ||
+        _commentsOnly != existing.commentsOnly ||
+        _sharePhone != existing.phone.isNotEmpty;
+  }
+
+  void _onTextChanged() {
+    final dirty = _hasUnsavedChanges;
+    if (dirty != _isDirty && mounted) {
+      setState(() => _isDirty = dirty);
+    }
   }
 
   void _onPhoneChanged() {
@@ -89,6 +105,7 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       setState(() => _sharePhone = true);
     }
     _wasPhoneEmpty = isEmpty;
+    _onTextChanged();
   }
 
   @override
@@ -116,11 +133,17 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       _existingPhotoUrls.addAll(existing.imageUrls);
     }
     _wasPhoneEmpty = _phoneController.text.trim().isEmpty;
+    _titleController.addListener(_onTextChanged);
+    _locationController.addListener(_onTextChanged);
+    _descController.addListener(_onTextChanged);
     _phoneController.addListener(_onPhoneChanged);
   }
 
   @override
   void dispose() {
+    _titleController.removeListener(_onTextChanged);
+    _locationController.removeListener(_onTextChanged);
+    _descController.removeListener(_onTextChanged);
     _phoneController.removeListener(_onPhoneChanged);
     _titleController.dispose();
     _locationController.dispose();
@@ -179,9 +202,10 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
         ),
       );
       if (!mounted) return;
-      setState(
-        () => _geoPoint = GeoPoint(position.latitude, position.longitude),
-      );
+      setState(() {
+        _geoPoint = GeoPoint(position.latitude, position.longitude);
+        _userClearedGeo = false;
+      });
 
       // Auto-populate address field if currently empty
       if (_locationController.text.trim().isEmpty) {
@@ -238,38 +262,44 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
               color: attached ? t.success : t.brandPrimary,
             ),
           const SizedBox(width: 6),
-          Text(
-            attached
-                ? (isAr
-                      ? 'تم إرفاق موقعك الحالي — هيساعد في تنبيه القريبين منك'
-                      : 'Current location attached — helps notify nearby users')
-                : (_audience == PostAudience.public &&
-                          widget.existingPost == null
-                      ? (isAr
-                            ? 'سيُرفق موقعك الحالي بالبلاغ العام لتنبيه القريبين'
-                            : 'Your current location is included to alert nearby users')
-                      : (isAr
-                            ? 'إرفاق موقعي الحالي (اختياري)'
-                            : 'Attach my current location (optional)')),
-            style: GoogleFonts.tajawal(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: attached ? t.success : t.brandPrimary,
+          Expanded(
+            child: Text(
+              attached
+                  ? (isAr
+                        ? 'تم إرفاق موقعك الحالي — هيساعد في تنبيه القريبين منك'
+                        : 'Current location attached — helps notify nearby users')
+                  : (_audience == PostAudience.public &&
+                            widget.existingPost == null &&
+                            !_userClearedGeo
+                        ? (isAr
+                              ? 'سيُرفق موقعك الحالي بالبلاغ العام لتنبيه القريبين'
+                              : 'Your current location is included to alert nearby users')
+                        : (isAr
+                              ? 'إرفاق موقعي الحالي (اختياري)'
+                              : 'Attach my current location (optional)')),
+              style: GoogleFonts.tajawal(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: attached ? t.success : t.brandPrimary,
+              ),
             ),
           ),
-          if (attached) ...[
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: () => setState(() {
+          if (attached)
+            IconButton(
+              tooltip: isAr ? 'إزالة الموقع' : 'Clear location',
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.all(8),
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              onPressed: () => setState(() {
                 _geoPoint = null;
+                _userClearedGeo = true;
                 if (_locationController.text == 'موقع جغرافي محدد' ||
                     _locationController.text == 'Pinned Location') {
                   _locationController.clear();
                 }
               }),
-              child: Icon(CupertinoIcons.xmark, size: 15, color: t.textMuted),
+              icon: Icon(CupertinoIcons.xmark, size: 16, color: t.textMuted),
             ),
-          ],
         ],
       ),
     );
@@ -399,7 +429,11 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
   }
 
   Future<void> _submit(bool isAr) async {
-    if (_isLocating) return;
+    if (_isLocating ||
+        _isSubmittingFlow ||
+        ref.read(createPostControllerProvider).isLoading) {
+      return;
+    }
 
     final title = _titleController.text.trim();
     if (title.isEmpty || title.length > 160) {
@@ -452,128 +486,164 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       );
       return;
     }
-    if (_audience == PostAudience.specific && _selectedRecipients.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isAr
-                ? 'اختر مستلمًا واحدًا على الأقل.'
-                : 'Select at least one recipient.',
+    var validRecipients = const <String>[];
+    if (_audience == PostAudience.specific) {
+      final recipientsAsync = ref.read(reachableRecipientsProvider);
+      if (recipientsAsync.hasValue) {
+        final reachableIds =
+            (recipientsAsync.value ?? const <CommunityMember>[])
+                .map((m) => m.uid)
+                .toSet();
+        validRecipients = _selectedRecipients
+            .where(reachableIds.contains)
+            .toList();
+      } else {
+        validRecipients = _selectedRecipients.toList();
+      }
+      if (validRecipients.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isAr
+                  ? 'اختر مستلمًا واحدًا على الأقل.'
+                  : 'Select at least one recipient.',
+            ),
           ),
-        ),
-      );
-      return;
+        );
+        return;
+      }
     }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(isAr ? 'مراجعة البلاغ' : 'Review report'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              body.isEmpty ? (isAr ? 'بدون وصف' : 'No description') : body,
-              maxLines: 4,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: context.tokens.textSecondary,
-                height: 1.45,
+    _isSubmittingFlow = true;
+    try {
+      final isEdit = widget.existingPost != null;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(isAr ? 'مراجعة البلاغ' : 'Review report'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w800),
               ),
+              const SizedBox(height: 10),
+              Text(
+                body.isEmpty ? (isAr ? 'بدون وصف' : 'No description') : body,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: context.tokens.textSecondary,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                isAr
+                    ? '${_newPhotos.length + _existingPhotoUrls.length} صورة • ${_status.label(true)} • ${_category.label(true)}'
+                    : '${_newPhotos.length + _existingPhotoUrls.length} photos • ${_status.label(false)} • ${_category.label(false)}',
+                style: TextStyle(fontSize: 12, color: context.tokens.textMuted),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(isAr ? 'تعديل' : 'Edit'),
             ),
-            const SizedBox(height: 10),
-            Text(
-              isAr
-                  ? '${_newPhotos.length + _existingPhotoUrls.length} صورة • ${_status.label(true)} • ${_category.label(true)}'
-                  : '${_newPhotos.length + _existingPhotoUrls.length} photos • ${_status.label(false)} • ${_category.label(false)}',
-              style: TextStyle(fontSize: 12, color: context.tokens.textMuted),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(
+                isEdit
+                    ? (isAr ? 'حفظ التعديلات' : 'Save Changes')
+                    : (isAr ? 'نشر البلاغ' : 'Publish'),
+              ),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(isAr ? 'تعديل' : 'Edit'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(isAr ? 'نشر البلاغ' : 'Publish'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+      );
+      if (confirmed != true || !mounted) return;
 
-    HapticFeedback.mediumImpact();
+      HapticFeedback.mediumImpact();
 
-    if (widget.existingPost == null &&
-        _audience == PostAudience.public &&
-        _geoPoint == null) {
-      await _attachCurrentLocation(isAr);
+      if (widget.existingPost == null &&
+          _audience == PostAudience.public &&
+          _geoPoint == null &&
+          !_userClearedGeo) {
+        await _attachCurrentLocation(isAr);
+        if (!mounted) return;
+      }
+
+      final resolvedLocation = _locationController.text.trim().isNotEmpty
+          ? _locationController.text.trim()
+          : (_geoPoint != null
+                ? (isAr ? 'موقع جغرافي محدد' : 'Pinned Location')
+                : '');
+
+      final draft = PostDraft(
+        title: title,
+        body: _descController.text.trim(),
+        category: _category,
+        status: _status,
+        location: resolvedLocation,
+        phone: _phoneController.text.trim(),
+        sharePhone: _sharePhone,
+        newImageFiles: _newPhotos,
+        existingImageUrls: _existingPhotoUrls,
+        audience: _audience,
+        communityId: _audience == PostAudience.community
+            ? _communityId?.trim()
+            : null,
+        recipientUserIds: _audience == PostAudience.specific
+            ? validRecipients
+            : const [],
+        geoPoint: _geoPoint,
+        commentsOnly: _commentsOnly,
+      );
+
+      final success = await ref
+          .read(createPostControllerProvider.notifier)
+          .submit(draft, existingPost: widget.existingPost);
+
       if (!mounted) return;
-    }
+      if (!success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isEdit
+                  ? (isAr
+                        ? 'تعذر حفظ التعديلات. حاول مرة أخرى.'
+                        : "Couldn't save changes. Try again.")
+                  : (isAr
+                        ? 'تعذر نشر البلاغ. حاول مرة أخرى.'
+                        : "Couldn't publish. Try again."),
+            ),
+          ),
+        );
+        return;
+      }
 
-    final resolvedLocation = _locationController.text.trim().isNotEmpty
-        ? _locationController.text.trim()
-        : (_geoPoint != null
-              ? (isAr ? 'موقع جغرافي محدد' : 'Pinned Location')
-              : '');
-
-    final draft = PostDraft(
-      title: title,
-      body: _descController.text.trim(),
-      category: _category,
-      status: _status,
-      location: resolvedLocation,
-      phone: _phoneController.text.trim(),
-      sharePhone: _sharePhone,
-      newImageFiles: _newPhotos,
-      existingImageUrls: _existingPhotoUrls,
-      audience: _audience,
-      communityId: _audience == PostAudience.community
-          ? _communityId?.trim()
-          : null,
-      recipientUserIds: _audience == PostAudience.specific
-          ? _selectedRecipients.toList()
-          : const [],
-      geoPoint: _geoPoint,
-      commentsOnly: _commentsOnly,
-    );
-
-    final success = await ref
-        .read(createPostControllerProvider.notifier)
-        .submit(draft, existingPost: widget.existingPost);
-
-    if (!mounted) return;
-    if (!success) {
+      HapticFeedback.mediumImpact();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            isAr
-                ? 'تعذر نشر البلاغ. حاول مرة أخرى.'
-                : 'Couldn\'t publish. Try again.',
+            isEdit
+                ? (isAr
+                      ? 'تم حفظ التعديلات بنجاح!'
+                      : 'Changes saved successfully!')
+                : (isAr
+                      ? 'تم نشر البلاغ بنجاح!'
+                      : 'Report published successfully!'),
           ),
+          backgroundColor: context.tokens.success,
         ),
       );
-      return;
+      Navigator.of(context).pop(true);
+    } finally {
+      _isSubmittingFlow = false;
     }
-
-    HapticFeedback.mediumImpact();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          isAr ? 'تم نشر البلاغ بنجاح!' : 'Report published successfully!',
-        ),
-        backgroundColor: context.tokens.success,
-      ),
-    );
-    Navigator.of(context).pop(true);
   }
 
   @override
@@ -583,9 +653,9 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
     final isSubmitting = ref.watch(createPostControllerProvider).isLoading;
 
     return PopScope(
-      canPop: !_hasUnsavedChanges || isSubmitting,
+      canPop: !_hasUnsavedChanges && !isSubmitting,
       onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
+        if (didPop || isSubmitting) return;
         final leave = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
@@ -647,11 +717,14 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
               _buildGeoAttachRow(isAr, t),
               const SizedBox(height: AppSpacing.md),
               if (!_commentsOnly) ...[
-                AppTextField(
-                  label: isAr ? 'رقم الهاتف للتواصل' : 'Contact phone',
-                  controller: _phoneController,
-                  prefixIcon: CupertinoIcons.phone,
-                  keyboardType: TextInputType.phone,
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: AppTextField(
+                    label: isAr ? 'رقم الهاتف للتواصل' : 'Contact phone',
+                    controller: _phoneController,
+                    prefixIcon: CupertinoIcons.phone,
+                    keyboardType: TextInputType.phone,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 SwitchListTile.adaptive(
@@ -710,7 +783,7 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
               _buildProgressBar(isSubmitting),
               AppButton(
                 label: widget.existingPost != null
-                    ? (isAr ? 'تحديث البلاغ' : 'Update Report')
+                    ? (isAr ? 'حفظ التعديلات' : 'Save Changes')
                     : (isAr ? 'نشر البلاغ' : 'Publish Report'),
                 icon: Icons.send_rounded,
                 isLoading: isSubmitting || _isLocating,
@@ -1262,7 +1335,7 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                 onTap: () => _pickPhotos(isAr),
                 child: Container(
                   width: 100,
-                  margin: const EdgeInsets.only(right: 10),
+                  margin: const EdgeInsetsDirectional.only(end: 10),
                   decoration: BoxDecoration(
                     color: t.brandPrimary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(16),
@@ -1302,16 +1375,16 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
   Widget _photoThumb({required Widget child, required VoidCallback onRemove}) {
     return Container(
       width: 100,
-      margin: const EdgeInsets.only(right: 10),
+      margin: const EdgeInsetsDirectional.only(end: 10),
       child: Stack(
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(16),
             child: SizedBox(width: 100, height: 110, child: child),
           ),
-          Positioned(
+          PositionedDirectional(
             top: 6,
-            left: 6,
+            start: 6,
             child: GestureDetector(
               onTap: onRemove,
               child: Container(

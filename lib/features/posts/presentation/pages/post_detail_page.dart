@@ -45,6 +45,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
   }
 
   Future<void> _addComment(bool isAr) async {
+    if (ref.read(addCommentControllerProvider).isLoading) return;
     final myUid = ref.read(supabaseUserStreamProvider).value?.id;
     if (myUid == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -60,8 +61,21 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
       return;
     }
 
-    final text = _commentController.text;
-    if (text.trim().isEmpty) return;
+    final text = _commentController.text.trim();
+    if (text.isEmpty) return;
+    if (text.length > 2000) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'التعليق طويل جدًا (الحد الأقصى 2000 حرف).'
+                : 'Comment is too long (max 2000 characters).',
+          ),
+          backgroundColor: context.tokens.statusWarning,
+        ),
+      );
+      return;
+    }
     HapticFeedback.lightImpact();
     final isClue = _asClue;
 
@@ -744,7 +758,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
         _buildCommentInput(
           isAr,
           t,
-          canComment: post.resolution == PostResolution.open,
+          canComment: !post.resolution.isClosed,
         ),
       ],
     );
@@ -817,7 +831,10 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                       ),
                     ),
                   );
-                  if (updated == true && mounted) setState(() {});
+                  if (updated == true && mounted) {
+                    ref.invalidate(possibleMatchesProvider(post.id));
+                    setState(() {});
+                  }
                 }),
                 const SizedBox(width: 8),
                 _circleIcon(
@@ -891,12 +908,14 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                       : null,
                 );
               }),
-              const SizedBox(width: 8),
-              _circleIcon(
-                Icons.report_problem_outlined,
-                () => _showReportSheet(isAr, post),
-                color: context.tokens.statusWarning,
-              ),
+              if (!isOwner) ...[
+                const SizedBox(width: 8),
+                _circleIcon(
+                  Icons.report_problem_outlined,
+                  () => _showReportSheet(isAr, post),
+                  color: context.tokens.statusWarning,
+                ),
+              ],
             ],
           ),
         ),
@@ -1244,21 +1263,35 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                post.reporterName.isNotEmpty
-                    ? post.reporterName
-                    : (isAr ? 'صاحب البلاغ' : 'Reporter'),
-                style: GoogleFonts.tajawal(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: t.textPrimary,
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        post.reporterName.isNotEmpty
+                            ? post.reporterName
+                            : (isAr ? 'صاحب البلاغ' : 'Reporter'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.tajawal(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: t.textPrimary,
+                        ),
+                      ),
+                    ),
+                    if (post.isAuthorVerified) ...[
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.verified_rounded,
+                        size: 16,
+                        color: t.brandPrimary,
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              if (post.isAuthorVerified) ...[
-                const SizedBox(width: 4),
-                Icon(Icons.verified_rounded, size: 16, color: t.brandPrimary),
-              ],
-              const Spacer(),
+              const SizedBox(width: 8),
               Icon(Icons.visibility_outlined, size: 15, color: t.textMuted),
               const SizedBox(width: 4),
               Text(
@@ -1434,6 +1467,20 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     return buffer.toString();
   }
 
+  String _formatWhatsAppDigits(String raw) {
+    final normalized = _normalizePhoneDigits(raw).trim();
+    var digits = normalized.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return '';
+    if (digits.startsWith('00')) {
+      digits = digits.substring(2);
+    } else if (digits.length == 11 && digits.startsWith('01')) {
+      digits = '20${digits.substring(1)}';
+    } else if (digits.startsWith('0') && !normalized.startsWith('+')) {
+      digits = digits.replaceFirst(RegExp(r'^0+'), '');
+    }
+    return digits;
+  }
+
   Widget _buildContactCard(ReportPost post, bool isAr, AppColorTokens t) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1495,8 +1542,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
             tooltip: isAr ? 'تواصل عبر واتساب' : 'Message on WhatsApp',
             onPressed: () async {
               HapticFeedback.lightImpact();
-              final normalized = _normalizePhoneDigits(post.phone);
-              final digits = normalized.replaceAll(RegExp(r'[^0-9]'), '');
+              final digits = _formatWhatsAppDigits(post.phone);
               if (digits.isEmpty) return;
               final uri = Uri.https('wa.me', '/$digits');
               try {
@@ -1535,6 +1581,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
               HapticFeedback.lightImpact();
               final normalized = _normalizePhoneDigits(post.phone);
               final clean = normalized.replaceAll(RegExp(r'[^0-9+]'), '');
+              if (clean.replaceAll('+', '').isEmpty) return;
               final uri = Uri.parse('tel:$clean');
               try {
                 final launched = await launchUrl(uri);
@@ -1574,11 +1621,16 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
   /// server-side via `possibleMatchesProvider`.
   Widget _buildPossibleMatches(ReportPost post, bool isAr, AppColorTokens t) {
     final matchesAsync = ref.watch(possibleMatchesProvider(post.id));
+    final blockedIds =
+        ref.watch(blockedUserIdsProvider).value ?? const <String>{};
 
     return matchesAsync.when(
       loading: () => const SizedBox.shrink(),
       error: (e, _) => const SizedBox.shrink(),
-      data: (matches) {
+      data: (rawMatches) {
+        final matches = rawMatches
+            .where((m) => !blockedIds.contains(m.ownerUid))
+            .toList();
         if (matches.isEmpty) return const SizedBox.shrink();
         final isMissing = post.status == PostStatus.missing;
 
@@ -1717,6 +1769,8 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     required bool isOwner,
   }) {
     final commentsAsync = ref.watch(commentsStreamProvider(post.id));
+    final blockedIds =
+        ref.watch(blockedUserIdsProvider).value ?? const <String>{};
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1745,7 +1799,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                 ),
               ),
               const Spacer(),
-              if (post.resolution == PostResolution.open)
+              if (!post.resolution.isClosed)
                 InkWell(
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                   onTap: () {
@@ -1798,7 +1852,10 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
               isAr ? 'تعذر تحميل التعليقات.' : 'Couldn\'t load comments.',
               style: TextStyle(color: t.textMuted, fontSize: 12),
             ),
-            data: (comments) {
+            data: (rawComments) {
+              final comments = rawComments
+                  .where((c) => !blockedIds.contains(c.authorUid))
+                  .toList();
               if (comments.isEmpty) {
                 return Center(
                   child: Padding(
@@ -1894,90 +1951,96 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      comment.authorName,
-                      style: GoogleFonts.tajawal(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: t.textPrimary,
-                      ),
-                    ),
-                    if (isAuthor) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: t.brandPrimary.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          isAr ? 'صاحب البلاغ' : 'Author',
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: t.brandPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (isClue) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: t.statusUrgent,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          isAr ? '💡 معلومة هامة' : '💡 Lead',
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            color: t.brandOnPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (comment.isPinned) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: t.brandPrimary,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.push_pin_rounded,
-                              size: 9,
-                              color: t.brandOnPrimary,
+                    Expanded(
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            comment.authorName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.tajawal(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: t.textPrimary,
                             ),
-                            const SizedBox(width: 2),
-                            Text(
-                              isAr ? 'مثبت' : 'Pinned',
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
-                                color: t.brandOnPrimary,
+                          ),
+                          if (isAuthor)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: t.brandPrimary.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                isAr ? 'صاحب البلاغ' : 'Author',
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: t.brandPrimary,
+                                ),
                               ),
                             ),
-                          ],
-                        ),
+                          if (isClue)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: t.statusUrgent,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                isAr ? '💡 معلومة هامة' : '💡 Lead',
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: t.brandOnPrimary,
+                                ),
+                              ),
+                            ),
+                          if (comment.isPinned)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: t.brandPrimary,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.push_pin_rounded,
+                                    size: 9,
+                                    color: t.brandOnPrimary,
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Text(
+                                    isAr ? 'مثبت' : 'Pinned',
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: t.brandOnPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
                       ),
-                    ],
-                    const Spacer(),
+                    ),
+                    const SizedBox(width: 6),
                     Text(
                       timeAgoLabel(comment.createdAt, isArabic: isAr),
                       style: TextStyle(fontSize: 10.5, color: t.textMuted),
@@ -2104,7 +2167,12 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                       controller: _commentController,
                       focusNode: _commentFocus,
                       enabled: canComment,
-                      onSubmitted: canComment ? (_) => _addComment(isAr) : null,
+                      onSubmitted: canComment
+                          ? (_) {
+                              if (isSending) return;
+                              _addComment(isAr);
+                            }
+                          : null,
                       decoration: InputDecoration(
                         hintText: canComment
                             ? (_asClue
@@ -2172,6 +2240,16 @@ class _ImageGallery extends StatefulWidget {
 class _ImageGalleryState extends State<_ImageGallery> {
   int _index = 0;
 
+  @override
+  void didUpdateWidget(covariant _ImageGallery oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.imageUrls.isEmpty) {
+      _index = 0;
+    } else if (_index >= widget.imageUrls.length) {
+      _index = widget.imageUrls.length - 1;
+    }
+  }
+
   void _openFullscreen(int startIndex) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -2186,6 +2264,9 @@ class _ImageGalleryState extends State<_ImageGallery> {
 
   @override
   Widget build(BuildContext context) {
+    final safeIndex = widget.imageUrls.isEmpty
+        ? 0
+        : _index.clamp(0, widget.imageUrls.length - 1);
     return Stack(
       alignment: Alignment.bottomCenter,
       children: [
@@ -2234,10 +2315,10 @@ class _ImageGalleryState extends State<_ImageGallery> {
                 (i) => AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
                   margin: const EdgeInsets.symmetric(horizontal: 3),
-                  width: _index == i ? 16 : 6,
+                  width: safeIndex == i ? 16 : 6,
                   height: 6,
                   decoration: BoxDecoration(
-                    color: _index == i
+                    color: safeIndex == i
                         ? context.tokens.brandOnPrimary
                         : context.tokens.brandOnPrimary.withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(3),
@@ -2267,7 +2348,7 @@ class _ImageGalleryState extends State<_ImageGallery> {
                   const SizedBox(width: 4),
                   Text(
                     context.l10n.imageIndexCompact(
-                      _index + 1,
+                      safeIndex + 1,
                       widget.imageUrls.length,
                     ),
                     style: TextStyle(

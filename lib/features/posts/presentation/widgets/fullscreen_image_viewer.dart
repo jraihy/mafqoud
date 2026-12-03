@@ -65,9 +65,9 @@ class _FullscreenImageViewerState extends State<FullscreenImageViewer> {
               );
             },
           ),
-          Positioned(
+          PositionedDirectional(
             top: 12,
-            right: 12,
+            end: 12,
             child: SafeArea(
               child: GestureDetector(
                 onTap: () => Navigator.of(context).pop(),
