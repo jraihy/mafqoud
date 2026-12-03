@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -8,7 +7,6 @@ import 'package:mafqud/core/providers/locale_controller.dart';
 import 'package:mafqud/core/providers/theme_mode_controller.dart';
 import 'package:mafqud/core/services/app_feedback.dart';
 import 'package:mafqud/core/services/app_settings_store.dart';
-import 'package:mafqud/core/services/auth_session.dart';
 import 'package:mafqud/core/services/push_notifications_service.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
@@ -510,7 +508,7 @@ class ProfileLinkedAccountsSection extends ConsumerWidget {
   final void Function(String message, {Color? color}) onShowSnack;
 
   Future<void> _linkGoogle(WidgetRef ref, BuildContext context) async {
-    HapticFeedback.selectionClick();
+    AppFeedback.selection();
     final failure = await ref
         .read(linkedAccountsControllerProvider.notifier)
         .linkGoogle();
@@ -521,13 +519,13 @@ class ProfileLinkedAccountsSection extends ConsumerWidget {
             ? 'تم ربط حساب Google بنجاح.'
             : 'Google account linked successfully.',
       );
-    } else {
+    } else if (failure.code != 'cancelled') {
       onShowSnack(failure.message(isAr), color: context.tokens.danger);
     }
   }
 
   Future<void> _unlinkGoogle(WidgetRef ref, BuildContext context) async {
-    HapticFeedback.selectionClick();
+    AppFeedback.selection();
     final failure = await ref
         .read(linkedAccountsControllerProvider.notifier)
         .unlinkGoogle();
@@ -536,7 +534,7 @@ class ProfileLinkedAccountsSection extends ConsumerWidget {
       onShowSnack(
         isAr ? 'تم إلغاء ربط حساب Google.' : 'Google account unlinked.',
       );
-    } else {
+    } else if (failure.code != 'cancelled') {
       onShowSnack(failure.message(isAr), color: context.tokens.danger);
     }
   }
@@ -545,6 +543,7 @@ class ProfileLinkedAccountsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final t = context.tokens;
+    ref.watch(supabaseUserStreamProvider);
     final authRepo = ref.watch(authRepositoryProvider);
     final googleLinked = authRepo.hasGoogleLinked;
     final isBusy = ref.watch(linkedAccountsControllerProvider).isLoading;
@@ -625,6 +624,7 @@ class ProfileNearbyAlertsSection extends ConsumerStatefulWidget {
 class _ProfileNearbyAlertsSectionState
     extends ConsumerState<ProfileNearbyAlertsSection> {
   bool _isCapturingLocation = false;
+  bool _isSavingPrefs = false;
 
   Future<bool> _updatePrefs({
     required bool enabled,
@@ -633,8 +633,12 @@ class _ProfileNearbyAlertsSectionState
     int? newRadius,
     GeoPoint? newGeoPoint,
   }) async {
-    final uid = ref.read(supabaseUserStreamProvider).value?.id;
+    if (_isSavingPrefs) return false;
+    final uid =
+        ref.read(supabaseUserStreamProvider).value?.id ??
+        ref.read(authRepositoryProvider).currentUser?.id;
     if (uid == null) return false;
+    setState(() => _isSavingPrefs = true);
     try {
       await ref
           .read(authRepositoryProvider)
@@ -656,6 +660,8 @@ class _ProfileNearbyAlertsSectionState
         color: context.tokens.danger,
       );
       return false;
+    } finally {
+      if (mounted) setState(() => _isSavingPrefs = false);
     }
   }
 
@@ -751,14 +757,20 @@ class _ProfileNearbyAlertsSectionState
         Divider(height: 1, color: theme.dividerColor),
         SwitchListTile(
           value: enabled,
-          onChanged: (val) {
-            AppFeedback.selection();
-            _updatePrefs(
-              enabled: enabled,
-              radius: radius,
-              newEnabled: val,
-            );
-          },
+          onChanged: (_isSavingPrefs || _isCapturingLocation)
+              ? null
+              : (val) {
+                  AppFeedback.selection();
+                  if (val && !hasLocation) {
+                    _captureHomeLocation(enabled: true, radius: radius);
+                    return;
+                  }
+                  _updatePrefs(
+                    enabled: enabled,
+                    radius: radius,
+                    newEnabled: val,
+                  );
+                },
           title: Text(
             isAr
                 ? 'تنبيهني بالبلاغات القريبة مني'
@@ -794,14 +806,16 @@ class _ProfileNearbyAlertsSectionState
                   children: [5, 10, 25, 50].map((km) {
                     final selected = radius == km;
                     return GestureDetector(
-                      onTap: () {
-                        AppFeedback.selection();
-                        _updatePrefs(
-                          enabled: enabled,
-                          radius: radius,
-                          newRadius: km,
-                        );
-                      },
+                      onTap: (_isSavingPrefs || _isCapturingLocation)
+                          ? null
+                          : () {
+                              AppFeedback.selection();
+                              _updatePrefs(
+                                enabled: enabled,
+                                radius: radius,
+                                newRadius: km,
+                              );
+                            },
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,
@@ -976,48 +990,83 @@ class ProfileSupportSection extends StatelessWidget {
 
 // ─── Logout Button ─────────────────────────────────────────────────────────────
 
-class ProfileLogoutButton extends StatelessWidget {
+class ProfileLogoutButton extends ConsumerStatefulWidget {
   const ProfileLogoutButton({super.key, required this.isAr});
 
   final bool isAr;
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
+  ConsumerState<ProfileLogoutButton> createState() =>
+      _ProfileLogoutButtonState();
+}
 
-    return ElevatedButton(
-      onPressed: () async {
-        HapticFeedback.mediumImpact();
-        final confirm = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(
+class _ProfileLogoutButtonState extends ConsumerState<ProfileLogoutButton> {
+  bool _isLoggingOut = false;
+
+  Future<void> _handleLogout() async {
+    if (_isLoggingOut) return;
+    final isAr = widget.isAr;
+    final t = context.tokens;
+    AppFeedback.medium();
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          isAr ? 'تسجيل الخروج' : 'Log Out',
+          style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w800),
+        ),
+        content: Text(
+          isAr
+              ? 'هل أنت متأكد من أنك تريد تسجيل الخروج؟'
+              : 'Are you sure you want to log out?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(isAr ? 'إلغاء' : 'Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(backgroundColor: t.danger),
+            child: Text(
               isAr ? 'تسجيل الخروج' : 'Log Out',
-              style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w800),
+              style: TextStyle(color: t.textOnBrand),
             ),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+
+    setState(() => _isLoggingOut = true);
+    try {
+      await ref.read(authFormControllerProvider.notifier).signOut();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
             content: Text(
               isAr
-                  ? 'هل أنت متأكد من أنك تريد تسجيل الخروج؟'
-                  : 'Are you sure you want to log out?',
+                  ? 'تعذر تسجيل الخروج. حاول مرة أخرى.'
+                  : 'Couldn\'t log out. Please try again.',
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(isAr ? 'إلغاء' : 'Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: ElevatedButton.styleFrom(backgroundColor: t.danger),
-                child: Text(
-                  isAr ? 'تسجيل الخروج' : 'Log Out',
-                  style: TextStyle(color: t.textOnBrand),
-                ),
-              ),
-            ],
+            backgroundColor: context.tokens.danger,
           ),
         );
-        if (confirm == true) await AuthSession.instance.logout();
-      },
+    } finally {
+      if (mounted) setState(() => _isLoggingOut = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final isAr = widget.isAr;
+
+    return ElevatedButton(
+      onPressed: _isLoggingOut ? null : _handleLogout,
       style: ElevatedButton.styleFrom(
         backgroundColor: t.statusUrgentContainer,
         foregroundColor: t.danger,
@@ -1032,7 +1081,17 @@ class ProfileLogoutButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.logout_rounded, color: t.danger, size: 20),
+          if (_isLoggingOut)
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: t.danger,
+              ),
+            )
+          else
+            Icon(Icons.logout_rounded, color: t.danger, size: 20),
           const SizedBox(width: 8),
           Text(
             isAr ? 'تسجيل الخروج من الحساب' : 'Log Out of Account',

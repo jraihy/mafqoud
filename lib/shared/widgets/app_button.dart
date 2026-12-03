@@ -35,6 +35,14 @@ class _AppButtonState extends State<AppButton> {
 
   bool get _enabled => widget.onPressed != null && !widget.isLoading;
 
+  @override
+  void didUpdateWidget(covariant AppButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((widget.isLoading || !_enabled) && _pressed) {
+      _pressed = false;
+    }
+  }
+
   void _setPressed(bool value) {
     if (!_enabled) return;
     setState(() => _pressed = value);
@@ -99,39 +107,45 @@ class _AppButtonState extends State<AppButton> {
       ],
     );
 
-    return GestureDetector(
-      onTapDown: (_) => _setPressed(true),
-      onTapCancel: () => _setPressed(false),
-      onTapUp: (_) => _setPressed(false),
-      onTap: _enabled ? widget.onPressed : null,
-      child: AnimatedScale(
-        scale: _pressed ? 0.97 : 1.0,
-        duration: AppMotion.fast,
-        curve: Curves.easeOut,
-        child: AnimatedOpacity(
+    return Semantics(
+      button: true,
+      enabled: _enabled,
+      label: widget.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTapDown: (_) => _setPressed(true),
+        onTapCancel: () => _setPressed(false),
+        onTapUp: (_) => _setPressed(false),
+        onTap: _enabled ? widget.onPressed : null,
+        child: AnimatedScale(
+          scale: _pressed ? 0.97 : 1.0,
           duration: AppMotion.fast,
-          opacity: _enabled || widget.isLoading ? 1.0 : 0.5,
-          child: Container(
-            width: widget.expand ? double.infinity : null,
-            padding: const EdgeInsets.symmetric(
-              vertical: AppSpacing.lg,
-              horizontal: AppSpacing.xl,
+          curve: Curves.easeOut,
+          child: AnimatedOpacity(
+            duration: AppMotion.fast,
+            opacity: _enabled || widget.isLoading ? 1.0 : 0.5,
+            child: Container(
+              width: widget.expand ? double.infinity : null,
+              padding: const EdgeInsets.symmetric(
+                vertical: AppSpacing.lg,
+                horizontal: AppSpacing.xl,
+              ),
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: border,
+                boxShadow: widget.variant == AppButtonVariant.primary
+                    ? [
+                        BoxShadow(
+                          color: t.brandPrimary.withValues(alpha: 0.28),
+                          blurRadius: 18,
+                          offset: const Offset(0, 8),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: content,
             ),
-            decoration: BoxDecoration(
-              color: background,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: border,
-              boxShadow: widget.variant == AppButtonVariant.primary
-                  ? [
-                      BoxShadow(
-                        color: t.brandPrimary.withValues(alpha: 0.28),
-                        blurRadius: 18,
-                        offset: const Offset(0, 8),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: content,
           ),
         ),
       ),

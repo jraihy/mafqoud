@@ -11,7 +11,7 @@ class UserStorageRepository {
   Future<String> uploadAvatar({required String uid, required File file}) {
     return _media.uploadImage(
       file: file,
-      path: 'user_avatars/$uid.jpg',
+      path: 'user_avatars/$uid/${DateTime.now().millisecondsSinceEpoch}.jpg',
     );
   }
 

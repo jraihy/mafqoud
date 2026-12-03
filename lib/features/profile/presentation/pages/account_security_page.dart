@@ -5,6 +5,7 @@ import 'package:mafqud/core/providers/locale_controller.dart';
 import 'package:mafqud/core/theme/app_dimens.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
+import 'package:mafqud/features/auth/domain/auth_failure.dart';
 import 'package:mafqud/shared/widgets/app_button.dart';
 import 'package:mafqud/shared/widgets/app_text_field.dart';
 
@@ -31,18 +32,25 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
     super.dispose();
   }
 
-  Future<void> _handleChangePassword(bool isAr) async {
+  Future<void> _handleChangePassword(
+    bool isAr, {
+    required bool hasPasswordLinked,
+  }) async {
+    if (_isChangingPassword) return;
     FocusScope.of(context).unfocus();
     if (!(_passwordFormKey.currentState?.validate() ?? false)) return;
 
     setState(() => _isChangingPassword = true);
     try {
-      await ref
-          .read(authRepositoryProvider)
-          .changePassword(
-            currentPassword: _currentPasswordController.text,
-            newPassword: _newPasswordController.text,
-          );
+      final authRepo = ref.read(authRepositoryProvider);
+      if (hasPasswordLinked) {
+        await authRepo.changePassword(
+          currentPassword: _currentPasswordController.text,
+          newPassword: _newPasswordController.text,
+        );
+      } else {
+        await authRepo.completePasswordRecovery(_newPasswordController.text);
+      }
       if (!mounted) return;
       _currentPasswordController.clear();
       _newPasswordController.clear();
@@ -50,21 +58,39 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            isAr
-                ? 'تم تغيير كلمة المرور بنجاح.'
-                : 'Password changed successfully.',
+            hasPasswordLinked
+                ? (isAr
+                      ? 'تم تغيير كلمة المرور بنجاح.'
+                      : 'Password changed successfully.')
+                : (isAr
+                      ? 'تم تعيين كلمة المرور بنجاح.'
+                      : 'Password set successfully.'),
           ),
           backgroundColor: context.tokens.success,
         ),
       );
-    } catch (e) {
+    } on AuthFailure catch (failure) {
+      if (!mounted) return;
+      final message =
+          hasPasswordLinked && failure.code == 'invalid-credential'
+          ? (isAr
+                ? 'كلمة المرور الحالية غير صحيحة.'
+                : 'Current password is incorrect.')
+          : failure.message(isAr);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: context.tokens.danger,
+        ),
+      );
+    } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             isAr
-                ? 'فشل تغيير كلمة المرور. تحقق من كلمة المرور الحالية.'
-                : 'Failed to change password. Check current password.',
+                ? 'تعذر تحديث كلمة المرور. حاول مرة أخرى.'
+                : 'Couldn\'t update your password. Please try again.',
           ),
           backgroundColor: context.tokens.danger,
         ),
@@ -78,6 +104,8 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
   Widget build(BuildContext context) {
     final isAr = ref.watch(isArabicProvider);
     final t = context.tokens;
+    ref.watch(supabaseUserStreamProvider);
+    final hasPasswordLinked = ref.watch(authRepositoryProvider).hasPasswordLinked;
 
     return Directionality(
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
@@ -90,7 +118,7 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
         body: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            // Change password card
+            // Change or set password card
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
@@ -100,81 +128,132 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
               ),
               child: Form(
                 key: _passwordFormKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.password_rounded,
-                          color: t.brandPrimary,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
+                child: AutofillGroup(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.password_rounded,
+                            color: t.brandPrimary,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              hasPasswordLinked
+                                  ? (isAr
+                                        ? 'تغيير كلمة المرور'
+                                        : 'Change Password')
+                                  : (isAr
+                                        ? 'تعيين كلمة مرور'
+                                        : 'Set a Password'),
+                              style: GoogleFonts.tajawal(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: t.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (!hasPasswordLinked) ...[
+                        const SizedBox(height: 8),
                         Text(
-                          isAr ? 'تغيير كلمة المرور' : 'Change Password',
-                          style: GoogleFonts.tajawal(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: t.textPrimary,
+                          isAr
+                              ? 'حسابك مرتبط بتسجيل الدخول عبر Google فقط حاليًا. يمكنك تعيين كلمة مرور هنا لتتمكن من تسجيل الدخول بالبريد الإلكتروني أيضًا.'
+                              : 'Your account currently uses Google sign-in only. You can set a password below to also sign in with email and password.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: t.textSecondary,
+                            height: 1.5,
                           ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 16),
-                    AppTextField(
-                      label: isAr ? 'كلمة المرور الحالية' : 'Current Password',
-                      controller: _currentPasswordController,
-                      prefixIcon: Icons.lock_outline,
-                      obscureText: true,
-                      validator: (v) => (v == null || v.isEmpty)
-                          ? (isAr
-                                ? 'أدخل كلمة المرور الحالية'
-                                : 'Enter current password')
-                          : null,
-                    ),
-                    const SizedBox(height: 12),
-                    AppTextField(
-                      label: isAr ? 'كلمة المرور الجديدة' : 'New Password',
-                      controller: _newPasswordController,
-                      prefixIcon: Icons.lock_reset_rounded,
-                      obscureText: true,
-                      validator: (v) {
-                        if (v == null || v.length < 6) {
-                          return isAr
-                              ? 'يجب ألا تقل عن ٦ أحرف'
-                              : 'Must be at least 6 characters';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    AppTextField(
-                      label: isAr
-                          ? 'تأكيد كلمة المرور الجديدة'
-                          : 'Confirm New Password',
-                      controller: _confirmPasswordController,
-                      prefixIcon: Icons.lock_person_outlined,
-                      obscureText: true,
-                      validator: (v) {
-                        if (v != _newPasswordController.text) {
-                          return isAr
-                              ? 'كلمتا المرور غير متطابقتين'
-                              : 'Passwords do not match';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    AppButton(
-                      label: isAr
-                          ? 'حفظ كلمة المرور الجديدة'
-                          : 'Save New Password',
-                      icon: Icons.check_circle_outline_rounded,
-                      isLoading: _isChangingPassword,
-                      onPressed: () => _handleChangePassword(isAr),
-                    ),
-                  ],
+                      const SizedBox(height: 16),
+                      if (hasPasswordLinked) ...[
+                        AppTextField(
+                          label: isAr
+                              ? 'كلمة المرور الحالية'
+                              : 'Current Password',
+                          controller: _currentPasswordController,
+                          prefixIcon: Icons.lock_outline,
+                          obscureText: true,
+                          enabled: !_isChangingPassword,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: const [AutofillHints.password],
+                          validator: (v) => (v == null || v.isEmpty)
+                              ? (isAr
+                                    ? 'أدخل كلمة المرور الحالية'
+                                    : 'Enter current password')
+                              : null,
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      AppTextField(
+                        label: isAr ? 'كلمة المرور الجديدة' : 'New Password',
+                        controller: _newPasswordController,
+                        prefixIcon: Icons.lock_reset_rounded,
+                        obscureText: true,
+                        enabled: !_isChangingPassword,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.newPassword],
+                        validator: (v) {
+                          if (v == null || v.length < 6) {
+                            return isAr
+                                ? 'يجب ألا تقل عن ٦ أحرف'
+                                : 'Must be at least 6 characters';
+                          }
+                          if (hasPasswordLinked &&
+                              v == _currentPasswordController.text) {
+                            return isAr
+                                ? 'يجب أن تختلف كلمة المرور الجديدة عن الحالية'
+                                : 'New password must differ from current password';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      AppTextField(
+                        label: isAr
+                            ? 'تأكيد كلمة المرور الجديدة'
+                            : 'Confirm New Password',
+                        controller: _confirmPasswordController,
+                        prefixIcon: Icons.lock_person_outlined,
+                        obscureText: true,
+                        enabled: !_isChangingPassword,
+                        textInputAction: TextInputAction.done,
+                        autofillHints: const [AutofillHints.newPassword],
+                        onFieldSubmitted: (_) => _handleChangePassword(
+                          isAr,
+                          hasPasswordLinked: hasPasswordLinked,
+                        ),
+                        validator: (v) {
+                          if (v != _newPasswordController.text) {
+                            return isAr
+                                ? 'كلمتا المرور غير متطابقتين'
+                                : 'Passwords do not match';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      AppButton(
+                        label: hasPasswordLinked
+                            ? (isAr
+                                  ? 'حفظ كلمة المرور الجديدة'
+                                  : 'Save New Password')
+                            : (isAr ? 'تعيين كلمة المرور' : 'Set Password'),
+                        icon: Icons.check_circle_outline_rounded,
+                        isLoading: _isChangingPassword,
+                        onPressed: () => _handleChangePassword(
+                          isAr,
+                          hasPasswordLinked: hasPasswordLinked,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

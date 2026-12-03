@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:mafqud/core/services/app_feedback.dart';
 import 'package:mafqud/core/theme/app_color_tokens.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/features/profile/application/profile_providers.dart';
@@ -28,7 +28,8 @@ class ProfileHeader extends ConsumerWidget {
   final void Function(String message, {Color? color}) onShowSnack;
 
   Future<void> _changeAvatar(BuildContext context, WidgetRef ref) async {
-    HapticFeedback.selectionClick();
+    if (ref.read(updateProfileControllerProvider).isLoading) return;
+    AppFeedback.selection();
     final theme = Theme.of(context);
     final picker = ImagePicker();
     final t = context.tokens;
@@ -85,12 +86,22 @@ class ProfileHeader extends ConsumerWidget {
     );
     if (source == null || !context.mounted) return;
 
-    final picked = await picker.pickImage(
-      source: source,
-      maxWidth: 1024,
-      maxHeight: 1024,
-      imageQuality: 85,
-    );
+    XFile? picked;
+    try {
+      picked = await picker.pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      onShowSnack(
+        isAr ? 'تعذر اختيار الصورة.' : 'Couldn\'t pick an image.',
+        color: context.tokens.danger,
+      );
+      return;
+    }
     if (picked == null || !context.mounted) return;
 
     final success = await ref
@@ -115,6 +126,9 @@ class ProfileHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
+    final isUploading = ref.watch(
+      updateProfileControllerProvider.select((s) => s.isLoading),
+    );
     final displayName = name.isNotEmpty
         ? name
         : (isAr ? 'مستخدم جديد' : 'New User');
@@ -176,7 +190,7 @@ class ProfileHeader extends ConsumerWidget {
                 bottom: 0,
                 left: 0,
                 child: GestureDetector(
-                  onTap: () => _changeAvatar(context, ref),
+                  onTap: isUploading ? null : () => _changeAvatar(context, ref),
                   child: Container(
                     padding: const EdgeInsets.all(7),
                     decoration: BoxDecoration(
@@ -190,11 +204,20 @@ class ProfileHeader extends ConsumerWidget {
                         ),
                       ],
                     ),
-                    child: Icon(
-                      Icons.camera_alt_rounded,
-                      color: t.brandPrimary,
-                      size: 16,
-                    ),
+                    child: isUploading
+                        ? SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: t.brandPrimary,
+                            ),
+                          )
+                        : Icon(
+                            Icons.camera_alt_rounded,
+                            color: t.brandPrimary,
+                            size: 16,
+                          ),
                   ),
                 ),
               ),
@@ -265,7 +288,7 @@ class _ImageSourceTile extends StatelessWidget {
   final IconData icon;
   final String title;
   final VoidCallback onTap;
-  final dynamic t; // AppColorTokens
+  final AppColorTokens t;
 
   @override
   Widget build(BuildContext context) {
