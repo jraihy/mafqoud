@@ -249,29 +249,33 @@ class PostsRepository {
   }
 
   Future<List<ReportPost>> _withAuthorPhotos(List<ReportPost> posts) async {
-    if (posts.isEmpty) return posts;
+    if (posts.isEmpty || _client.auth.currentUser == null) return posts;
 
-    final photoUrlsByPostId = <String, String?>{};
-    for (var start = 0; start < posts.length; start += 100) {
-      final chunk = posts.skip(start).take(100).toList();
-      final rows = await _client.rpc(
-        'get_visible_post_author_photos',
-        params: {'p_post_ids': chunk.map((post) => post.id).toList()},
-      );
-      for (final row in rows as List) {
-        final photo = Map<String, dynamic>.from(row as Map);
-        final postId = photo['post_id'] as String?;
-        if (postId != null) {
-          photoUrlsByPostId[postId] = photo['photo_url'] as String?;
+    try {
+      final photoUrlsByPostId = <String, String?>{};
+      for (var start = 0; start < posts.length; start += 100) {
+        final chunk = posts.skip(start).take(100).toList();
+        final rows = await _client.rpc(
+          'get_visible_post_author_photos',
+          params: {'p_post_ids': chunk.map((post) => post.id).toList()},
+        );
+        for (final row in rows as List) {
+          final photo = Map<String, dynamic>.from(row as Map);
+          final postId = photo['post_id'] as String?;
+          if (postId != null) {
+            photoUrlsByPostId[postId] = photo['photo_url'] as String?;
+          }
         }
       }
-    }
 
-    return posts
-        .map(
-          (post) => post.copyWith(authorPhotoUrl: photoUrlsByPostId[post.id]),
-        )
-        .toList();
+      return posts
+          .map(
+            (post) => post.copyWith(authorPhotoUrl: photoUrlsByPostId[post.id]),
+          )
+          .toList();
+    } catch (_) {
+      return posts;
+    }
   }
 
   Future<void> setLiked({

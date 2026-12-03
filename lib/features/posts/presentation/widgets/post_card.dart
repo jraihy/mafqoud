@@ -486,6 +486,7 @@ class PostCard extends ConsumerWidget {
               ),
               if (isOwner)
                 PopupMenuButton<_PostCardAction>(
+                  enabled: !ref.watch(deletePostControllerProvider).isLoading,
                   tooltip: isAr ? 'إجراءات البلاغ' : 'Report actions',
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 48),
@@ -653,6 +654,7 @@ class PostCard extends ConsumerWidget {
     WidgetRef ref,
     bool isAr,
   ) async {
+    if (ref.read(deletePostControllerProvider).isLoading) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -671,7 +673,7 @@ class PostCard extends ConsumerWidget {
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(
               isAr ? 'حذف' : 'Delete',
-              style: TextStyle(color: context.tokens.danger),
+              style: TextStyle(color: dialogContext.tokens.danger),
             ),
           ),
         ],
