@@ -18,6 +18,7 @@
         try {
           await OneSignal.init({
             appId,
+            safari_web_id: 'web.onesignal.auto.380fb02b-8aa0-443a-a38d-87b1b457c3de',
             serviceWorkerPath: '/push/onesignal/OneSignalSDKWorker.js',
             serviceWorkerParam: { scope: '/push/onesignal/' },
           });
