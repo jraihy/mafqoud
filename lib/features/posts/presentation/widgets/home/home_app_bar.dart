@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mafqud/core/constants/app_strings.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
+import 'package:mafqud/features/notifications/application/notifications_providers.dart';
 import 'package:mafqud/features/posts/presentation/pages/summary_page.dart';
 
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   const HomeAppBar({
     super.key,
     required this.isAr,
-    required this.unreadNotificationsCount,
     required this.onNotificationTap,
     this.onStatsTap,
     this.isProfileTab = false,
@@ -19,7 +20,6 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   });
 
   final bool isAr;
-  final int unreadNotificationsCount;
   final VoidCallback onNotificationTap;
   final VoidCallback? onStatsTap;
   final bool isProfileTab;
@@ -115,64 +115,73 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
             ),
           ),
           const SizedBox(width: 8),
-          GestureDetector(
-            onTap: onNotificationTap,
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: softFill,
-                shape: BoxShape.circle,
-              ),
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  Icon(
-                    CupertinoIcons.bell,
-                    size: 20,
-                    color: unreadNotificationsCount > 0
-                        ? t.brandPrimary
-                        : t.textSecondary,
+          Consumer(
+            builder: (context, ref, _) {
+              final unreadNotificationsCount = ref.watch(
+                unreadNotificationsCountProvider,
+              );
+              return GestureDetector(
+                onTap: onNotificationTap,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: softFill,
+                    shape: BoxShape.circle,
                   ),
-                  if (unreadNotificationsCount > 0)
-                    PositionedDirectional(
-                      top: 3,
-                      end: 3,
-                      child: IgnorePointer(
-                        child: Container(
-                          constraints: const BoxConstraints(
-                            minWidth: 16,
-                            minHeight: 16,
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          decoration: BoxDecoration(
-                            color: t.danger,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: theme.scaffoldBackgroundColor,
-                              width: 1.5,
-                            ),
-                          ),
-                          child: Center(
-                            child: Text(
-                              unreadNotificationsCount > 9
-                                  ? '9+'
-                                  : '$unreadNotificationsCount',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: t.textOnBrand,
-                                fontSize: 8.5,
-                                fontWeight: FontWeight.w900,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.center,
+                    children: [
+                      Icon(
+                        CupertinoIcons.bell,
+                        size: 20,
+                        color: unreadNotificationsCount > 0
+                            ? t.brandPrimary
+                            : t.textSecondary,
+                      ),
+                      if (unreadNotificationsCount > 0)
+                        PositionedDirectional(
+                          top: 3,
+                          end: 3,
+                          child: IgnorePointer(
+                            child: Container(
+                              constraints: const BoxConstraints(
+                                minWidth: 16,
+                                minHeight: 16,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: t.danger,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: theme.scaffoldBackgroundColor,
+                                  width: 1.5,
+                                ),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  unreadNotificationsCount > 9
+                                      ? '9+'
+                                      : '$unreadNotificationsCount',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: t.textOnBrand,
+                                    fontSize: 8.5,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
         ] else
           IconButton(

@@ -7,6 +7,51 @@ import 'package:mafqud/core/utils/search_keywords.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+class ReportStats {
+  const ReportStats({
+    required this.total,
+    required this.activeMissing,
+    required this.activeFound,
+    required this.resolved,
+  });
+
+  final int total;
+  final int activeMissing;
+  final int activeFound;
+  final int resolved;
+
+  factory ReportStats.fromMap(Map<String, dynamic> map) {
+    int readInt(List<String> keys) {
+      for (final key in keys) {
+        final value = map[key];
+        if (value is num) return value.toInt();
+        if (value is String) {
+          final parsed = int.tryParse(value);
+          if (parsed != null) return parsed;
+        }
+      }
+      return 0;
+    }
+
+    return ReportStats(
+      total: readInt(const ['total_count', 'total', 'total_reports']),
+      activeMissing: readInt(const [
+        'active_missing_count',
+        'active_missing',
+        'missing',
+        'missing_count',
+      ]),
+      activeFound: readInt(const [
+        'active_found_count',
+        'active_found',
+        'found',
+        'found_count',
+      ]),
+      resolved: readInt(const ['resolved_count', 'resolved', 'closed']),
+    );
+  }
+}
+
 class PostsRepository {
   PostsRepository({SupabaseClient? client})
     : _client = client ?? Supabase.instance.client;
@@ -222,6 +267,52 @@ class PostsRepository {
     ).toSet().intersection(keywords.toSet()).length;
     matches.sort((a, b) => score(b).compareTo(score(a)));
     return _withAuthorPhotos(matches.take(10).toList());
+  }
+
+  Future<List<ReportPost>> fetchPublicFeedPage({
+    DateTime? before,
+    int limit = 25,
+  }) async {
+    var query = _client.from('posts').select().eq('audience', 'public');
+    if (before != null) {
+      query = query.lt('created_at', before.toUtc().toIso8601String());
+    }
+    final rows = await query
+        .order('created_at', ascending: false)
+        .limit(limit);
+    return _withAuthorPhotos(rows.map(ReportPost.fromRow).toList());
+  }
+
+  Future<ReportStats?> fetchPublicReportStats() async {
+    try {
+      final res = await _client.rpc('get_public_report_stats');
+      return _parseReportStats(res);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<ReportStats?> fetchCommunityReportStats(String communityId) async {
+    try {
+      final res = await _client.rpc(
+        'get_community_report_stats',
+        params: {'p_community_id': communityId},
+      );
+      return _parseReportStats(res);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  ReportStats? _parseReportStats(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is Map) {
+      return ReportStats.fromMap(Map<String, dynamic>.from(raw));
+    }
+    if (raw is List && raw.isNotEmpty && raw.first is Map) {
+      return ReportStats.fromMap(Map<String, dynamic>.from(raw.first as Map));
+    }
+    return null;
   }
 
   Future<ReportPost?> fetchById(String id) async {

@@ -5,10 +5,12 @@ import 'package:mafqud/core/models/post_status.dart';
 import 'package:mafqud/core/models/report_post.dart';
 import 'package:mafqud/core/providers/locale_controller.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
+import 'package:mafqud/core/utils/arabic_plural.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/communities/application/communities_providers.dart';
 import 'package:mafqud/features/communities/domain/community.dart';
 import 'package:mafqud/features/posts/application/posts_providers.dart';
+import 'package:mafqud/features/posts/data/posts_repository.dart';
 
 class CommunitiesStatisticsPage extends ConsumerWidget {
   const CommunitiesStatisticsPage({super.key});
@@ -125,6 +127,10 @@ class CommunityStatisticsPage extends ConsumerWidget {
     final canViewReports =
         community != null &&
         (joinedIds.contains(community.id) || community.isAdmin(userId));
+    final statsAsync = canViewReports
+        ? ref.watch(communityReportStatsProvider(communityId))
+        : const AsyncData<ReportStats?>(null);
+    final serverStats = statsAsync.value;
     final postsAsync = canViewReports
         ? ref.watch(postsForCommunityProvider(communityId))
         : const AsyncData<List<ReportPost>>(<ReportPost>[]);
@@ -236,6 +242,31 @@ class CommunityStatisticsPage extends ConsumerWidget {
                         ? 'انضم إلى المجتمع لعرض إحصائيات بلاغاته.'
                         : 'Join this community to view its report statistics.',
                   )
+                else if (serverStats != null)
+                  _StatsList(
+                    items: [
+                      _StatItem(
+                        label: isAr ? 'إجمالي البلاغات' : 'Total reports',
+                        value: serverStats.total.toString(),
+                        icon: Icons.campaign_outlined,
+                      ),
+                      _StatItem(
+                        label: isAr ? 'مفقود' : 'Missing',
+                        value: serverStats.activeMissing.toString(),
+                        icon: Icons.search_rounded,
+                      ),
+                      _StatItem(
+                        label: isAr ? 'موجود' : 'Found',
+                        value: serverStats.activeFound.toString(),
+                        icon: Icons.check_circle_outline_rounded,
+                      ),
+                      _StatItem(
+                        label: isAr ? 'تم الحل' : 'Resolved',
+                        value: serverStats.resolved.toString(),
+                        icon: Icons.task_alt_rounded,
+                      ),
+                    ],
+                  )
                 else
                   postsAsync.when(
                     loading: () => const Padding(
@@ -251,9 +282,14 @@ class CommunityStatisticsPage extends ConsumerWidget {
                               : 'Couldn’t load report statistics.',
                         ),
                         OutlinedButton.icon(
-                          onPressed: () => ref.invalidate(
-                            postsForCommunityProvider(communityId),
-                          ),
+                          onPressed: () {
+                            ref.invalidate(
+                              postsForCommunityProvider(communityId),
+                            );
+                            ref.invalidate(
+                              communityReportStatsProvider(communityId),
+                            );
+                          },
                           icon: const Icon(Icons.refresh_rounded, size: 18),
                           label: Text(isAr ? 'إعادة المحاولة' : 'Retry'),
                         ),
@@ -304,16 +340,6 @@ class CommunityStatisticsPage extends ConsumerWidget {
   }
 }
 
-String _formatMemberCount(int count, bool isAr) {
-  if (isAr) {
-    if (count == 1) return 'عضو واحد';
-    if (count == 2) return 'عضوان';
-    if (count >= 3 && count <= 10) return '$count أعضاء';
-    return '$count عضو';
-  }
-  return count == 1 ? '1 member' : '$count members';
-}
-
 class _CommunityStatsTile extends StatelessWidget {
   const _CommunityStatsTile({required this.community, required this.isAr});
 
@@ -337,7 +363,7 @@ class _CommunityStatsTile extends StatelessWidget {
           community.name,
           style: GoogleFonts.tajawal(fontWeight: FontWeight.w800),
         ),
-        subtitle: Text(_formatMemberCount(community.memberCount, isAr)),
+        subtitle: Text(formatMemberCount(community.memberCount, isArabic: isAr)),
         trailing: Icon(
           isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
         ),

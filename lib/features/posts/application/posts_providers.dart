@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -6,6 +7,7 @@ import 'package:mafqud/core/models/geo_point.dart';
 import 'package:mafqud/core/models/post_category.dart';
 import 'package:mafqud/core/models/post_status.dart';
 import 'package:mafqud/core/models/report_post.dart';
+import 'package:mafqud/core/services/posts_cache_store.dart';
 import 'package:mafqud/core/utils/search_keywords.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/communities/application/communities_providers.dart';
@@ -27,8 +29,34 @@ final storageRepositoryProvider = Provider<StorageRepository>(
 final publicFeedProvider = StreamProvider<List<ReportPost>>((ref) {
   final joinedCommunityIds =
       ref.watch(joinedCommunityIdsProvider).value ?? const <String>{};
-  return ref.watch(postsRepositoryProvider).watchHomeFeed(joinedCommunityIds);
+  return ref
+      .watch(postsRepositoryProvider)
+      .watchHomeFeed(joinedCommunityIds)
+      .map((posts) {
+        unawaited(PostsCacheStore.instance.savePublicPosts(posts));
+        return posts;
+      });
 });
+
+final cachedPublicPostsProvider = FutureProvider<List<ReportPost>>((ref) {
+  return PostsCacheStore.instance.loadPublicPosts();
+});
+
+final publicReportStatsProvider = FutureProvider.autoDispose<ReportStats?>((
+  ref,
+) {
+  return ref.read(postsRepositoryProvider).fetchPublicReportStats();
+});
+
+final communityReportStatsProvider =
+    FutureProvider.autoDispose.family<ReportStats?, String>((
+      ref,
+      communityId,
+    ) {
+      return ref
+          .read(postsRepositoryProvider)
+          .fetchCommunityReportStats(communityId);
+    });
 
 /// Server-side search, keyed by the raw query string so Riverpod
 /// caches identical searches automatically. Returns `null` for an

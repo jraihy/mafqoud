@@ -55,6 +55,10 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
   Timer? _searchDebounceTimer;
   final _searchController = TextEditingController();
 
+  final List<ReportPost> _olderPosts = <ReportPost>[];
+  bool _loadingOlderPosts = false;
+  bool _hasMoreOlderPosts = true;
+
   @override
   void dispose() {
     _searchDebounceTimer?.cancel();
@@ -383,11 +387,79 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
     if (mounted) setState(() => _feedSort = sort);
   }
 
+  List<ReportPost> _mergeWithOlderPosts(List<ReportPost> realtimePosts) {
+    if (_olderPosts.isEmpty) return realtimePosts;
+    final seenIds = realtimePosts.map((post) => post.id).toSet();
+    return <ReportPost>[
+      ...realtimePosts,
+      for (final post in _olderPosts)
+        if (seenIds.add(post.id)) post,
+    ];
+  }
+
+  Future<void> _loadOlderPosts(List<ReportPost> currentMerged) async {
+    if (_loadingOlderPosts || !_hasMoreOlderPosts || currentMerged.isEmpty) {
+      return;
+    }
+
+    final publicPosts = currentMerged
+        .where((post) => post.audience == PostAudience.public)
+        .toList();
+    if (publicPosts.isEmpty) {
+      setState(() => _hasMoreOlderPosts = false);
+      return;
+    }
+
+    var oldest = publicPosts.first.createdAt;
+    for (final post in publicPosts) {
+      if (post.createdAt.isBefore(oldest)) {
+        oldest = post.createdAt;
+      }
+    }
+
+    setState(() => _loadingOlderPosts = true);
+    const pageSize = 25;
+    try {
+      final fetched = await ref
+          .read(postsRepositoryProvider)
+          .fetchPublicFeedPage(before: oldest, limit: pageSize);
+      if (!mounted) return;
+      final existingIds = <String>{
+        ...currentMerged.map((post) => post.id),
+        ..._olderPosts.map((post) => post.id),
+      };
+      final uniqueNew = fetched
+          .where((post) => existingIds.add(post.id))
+          .toList();
+      setState(() {
+        _olderPosts.addAll(uniqueNew);
+        if (fetched.length < pageSize || uniqueNew.isEmpty) {
+          _hasMoreOlderPosts = false;
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      final isAr = ref.read(isArabicProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'تعذر تحميل بلاغات أقدم. حاول مرة أخرى.'
+                : 'Couldn’t load older reports. Please try again.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _loadingOlderPosts = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isAr = ref.watch(isArabicProvider);
     final theme = Theme.of(context);
-    final unread = ref.watch(unreadNotificationsCountProvider);
 
     return Directionality(
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
@@ -395,7 +467,6 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
         backgroundColor: theme.scaffoldBackgroundColor,
         appBar: HomeAppBar(
           isAr: isAr,
-          unreadNotificationsCount: unread,
           onNotificationTap: () => _onTabChanged(2),
           onStatsTap: () {
             final page = _currentTab == 1
@@ -436,6 +507,12 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
       final postsAsync = ref.watch(publicFeedProvider);
       feedBody = RefreshIndicator(
         onRefresh: () async {
+          if (mounted) {
+            setState(() {
+              _olderPosts.clear();
+              _hasMoreOlderPosts = true;
+            });
+          }
           final _ = await ref.refresh(publicFeedProvider.future);
         },
         child: postsAsync.when(
@@ -453,18 +530,63 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
               PostCardSkeleton(),
             ],
           ),
-          error: (e, _) => ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
-            children: [
-              _buildLoadError(
-                isAr,
-                onRetry: () => ref.invalidate(publicFeedProvider),
-              ),
-            ],
-          ),
+          error: (e, _) {
+            final cachedPosts =
+                ref.watch(cachedPublicPostsProvider).value ??
+                const <ReportPost>[];
+            if (cachedPosts.isNotEmpty) {
+              final visible = _applyChipFilters(cachedPosts);
+              return ListView(
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
+                children: [
+                  _buildOfflineBanner(isAr),
+                  const SizedBox(height: 12),
+                  HomeHeroBanner(
+                    posts: cachedPosts,
+                    isAr: isAr,
+                    currentStatusFilter: _statusFilter,
+                    onStatusFilterChanged: (status) =>
+                        setState(() => _statusFilter = status),
+                    onReportNowTap: () => _showPostTypeSheet(isAr),
+                  ),
+                  const SizedBox(height: 18),
+                  HomeFeedHeader(
+                    isAr: isAr,
+                    totalVisibleCount: visible.length,
+                    currentSort: _feedSort,
+                    isGridView: _isGridView,
+                    onSortChanged: _onSortSelected,
+                    currentStatus: _statusFilter,
+                    currentCategory: _categoryFilter,
+                    onStatusChanged: (status) =>
+                        setState(() => _statusFilter = status),
+                    onCategoryChanged: (category) =>
+                        setState(() => _categoryFilter = category),
+                    onToggleViewMode: () =>
+                        setState(() => _isGridView = !_isGridView),
+                  ),
+                  const SizedBox(height: 14),
+                  _buildPostsFeed(visible, isAr),
+                ],
+              );
+            }
+            return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
+              children: [
+                _buildLoadError(
+                  isAr,
+                  onRetry: () => ref.invalidate(publicFeedProvider),
+                ),
+              ],
+            );
+          },
           data: (posts) {
-            final visible = _applyChipFilters(posts);
+            final mergedPosts = _mergeWithOlderPosts(posts);
+            final visible = _applyChipFilters(mergedPosts);
             return ListView(
               physics: const BouncingScrollPhysics(
                 parent: AlwaysScrollableScrollPhysics(),
@@ -473,7 +595,7 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
               children: [
                 // Soft Editorial Hero Banner with Interactive Stats
                 HomeHeroBanner(
-                  posts: posts,
+                  posts: mergedPosts,
                   isAr: isAr,
                   currentStatusFilter: _statusFilter,
                   onStatusFilterChanged: (status) =>
@@ -502,6 +624,11 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
 
                 // Posts Feed (List or Grid) with smooth transition
                 _buildPostsFeed(visible, isAr),
+
+                if (_hasMoreOlderPosts && mergedPosts.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  _buildLoadOlderFooter(isAr, mergedPosts),
+                ],
               ],
             );
           },
@@ -725,6 +852,88 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildOfflineBanner(bool isAr) {
+    final t = context.tokens;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: t.surfaceCard,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: t.borderSubtle),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.cloud_off_rounded, size: 18, color: t.textMuted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              isAr
+                  ? 'وضع عدم الاتصال — عرض آخر البلاغات المحفوظة'
+                  : 'Offline mode — showing recently cached reports',
+              style: GoogleFonts.tajawal(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: t.textSecondary,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => ref.invalidate(publicFeedProvider),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              isAr ? 'تحديث' : 'Retry',
+              style: GoogleFonts.tajawal(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: t.brandPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLoadOlderFooter(bool isAr, List<ReportPost> mergedPosts) {
+    final t = context.tokens;
+    return Center(
+      child: OutlinedButton.icon(
+        onPressed: _loadingOlderPosts
+            ? null
+            : () => _loadOlderPosts(mergedPosts),
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          side: BorderSide(color: t.borderSubtle),
+        ),
+        icon: _loadingOlderPosts
+            ? SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: t.brandPrimary,
+                ),
+              )
+            : Icon(Icons.history_rounded, size: 18, color: t.brandPrimary),
+        label: Text(
+          isAr ? 'تحميل بلاغات أقدم' : 'Load older reports',
+          style: GoogleFonts.tajawal(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            color: t.textPrimary,
+          ),
+        ),
       ),
     );
   }

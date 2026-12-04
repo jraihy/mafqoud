@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mafqud/core/providers/locale_controller.dart';
 import 'package:mafqud/core/theme/app_color_tokens.dart';
+import 'package:mafqud/core/utils/arabic_plural.dart';
 import 'package:mafqud/core/theme/app_dimens.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/features/posts/application/posts_providers.dart';
@@ -70,9 +71,7 @@ class SavedPostsPage extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                 children: [
                   Text(
-                    isAr
-                        ? '${posts.length} بلاغ محفوظ'
-                        : '${posts.length} saved report${posts.length == 1 ? '' : 's'}',
+                    formatSavedCount(posts.length, isArabic: isAr),
                     style: TextStyle(
                       fontSize: 12.5,
                       color: t.textMuted,

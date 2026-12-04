@@ -8,6 +8,7 @@ import 'package:mafqud/core/models/post_category.dart';
 import 'package:mafqud/core/models/post_status.dart';
 import 'package:mafqud/core/models/report_post.dart';
 import 'package:mafqud/core/providers/locale_controller.dart';
+import 'package:mafqud/core/utils/arabic_plural.dart';
 import 'package:mafqud/features/posts/application/posts_providers.dart';
 import 'package:mafqud/features/posts/presentation/pages/post_detail_page.dart';
 
@@ -101,16 +102,29 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
     final theme = Theme.of(context);
     final t = context.tokens;
     final postsAsync = ref.watch(publicFeedProvider);
+    final statsAsync = ref.watch(publicReportStatsProvider);
     final rawPosts = postsAsync.value ?? const <ReportPost>[];
     final allPosts = _applyTimeFilter(rawPosts);
+    final serverStats = _timeRange == _TimeRange.all ? statsAsync.value : null;
 
-    final closed = allPosts.where((p) => p.resolution.isClosed).length;
-    final activeMissing = allPosts
-        .where((p) => !p.resolution.isClosed && p.status == PostStatus.missing)
-        .length;
-    final activeFound = allPosts
-        .where((p) => !p.resolution.isClosed && p.status == PostStatus.found)
-        .length;
+    final totalCount = serverStats?.total ?? allPosts.length;
+    final closed =
+        serverStats?.resolved ??
+        allPosts.where((p) => p.resolution.isClosed).length;
+    final activeMissing =
+        serverStats?.activeMissing ??
+        allPosts
+            .where(
+              (p) => !p.resolution.isClosed && p.status == PostStatus.missing,
+            )
+            .length;
+    final activeFound =
+        serverStats?.activeFound ??
+        allPosts
+            .where(
+              (p) => !p.resolution.isClosed && p.status == PostStatus.found,
+            )
+            .length;
     final filtered = _filtered(rawPosts);
 
     return Directionality(
@@ -154,7 +168,10 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                       ),
                       const SizedBox(height: 14),
                       FilledButton.icon(
-                        onPressed: () => ref.invalidate(publicFeedProvider),
+                        onPressed: () {
+                          ref.invalidate(publicFeedProvider);
+                          ref.invalidate(publicReportStatsProvider);
+                        },
                         icon: const Icon(Icons.refresh_rounded, size: 18),
                         label: Text(isAr ? 'إعادة المحاولة' : 'Retry'),
                       ),
@@ -189,7 +206,7 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                   const SizedBox(height: 16),
                   // Visual distribution chart
                   _buildDistributionChart(
-                    allPosts.length,
+                    totalCount,
                     activeMissing,
                     activeFound,
                     closed,
@@ -199,7 +216,7 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                   const SizedBox(height: 16),
                   _buildSummaryCard(
                     label: isAr ? 'مفقودات نشطة' : 'Active Missing',
-                    value: _countLabel(activeMissing, isAr),
+                    value: formatReportCount(activeMissing, isArabic: isAr),
                     color: t.statusUrgent,
                     icon: Icons.search_outlined,
                     selected: _selection == _SummarySelection.missing,
@@ -208,7 +225,7 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                   const SizedBox(height: 12),
                   _buildSummaryCard(
                     label: isAr ? 'موجودات نشطة' : 'Active Found',
-                    value: _countLabel(activeFound, isAr),
+                    value: formatReportCount(activeFound, isArabic: isAr),
                     color: t.success,
                     icon: Icons.check_circle_outline,
                     selected: _selection == _SummarySelection.found,
@@ -217,7 +234,7 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                   const SizedBox(height: 12),
                   _buildSummaryCard(
                     label: isAr ? 'بلاغات مكتملة / مغلقة' : 'Resolved / Closed',
-                    value: _countLabel(closed, isAr),
+                    value: formatReportCount(closed, isArabic: isAr),
                     color: t.textMuted,
                     icon: Icons.task_alt_rounded,
                     selected: _selection == _SummarySelection.closed,
@@ -232,8 +249,8 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                       onPressed: () => _select(_SummarySelection.all),
                       child: Text(
                         isAr
-                            ? 'عرض الكل (${allPosts.length})'
-                            : 'Show All (${allPosts.length})',
+                            ? 'عرض الكل ($totalCount)'
+                            : 'Show All ($totalCount)',
                         style: GoogleFonts.tajawal(
                           fontWeight: FontWeight.w700,
                           color: t.brandPrimary,
@@ -467,15 +484,6 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
     );
   }
 
-  String _countLabel(int count, bool isAr) {
-    if (isAr) {
-      if (count == 0) return '0 بلاغ';
-      if (count == 1) return '1 بلاغ';
-      return '$count بلاغات';
-    }
-    return count == 1 ? '1 Report' : '$count Reports';
-  }
-
   Widget _buildSummaryCard({
     required String label,
     required String value,
@@ -640,7 +648,7 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
             isAr
                 ? 'لا توجد بلاغات ضمن هذا الاختيار'
                 : 'No reports under this selection',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: theme.colorScheme.onSurface,
@@ -651,7 +659,7 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
             isAr
                 ? 'جرّب اختيارًا آخر أو أضف بلاغًا جديدًا.'
                 : 'Try another selection or add a new report.',
-            style: GoogleFonts.notoNaskhArabic(fontSize: 12, color: theme.hintColor),
+            style: GoogleFonts.tajawal(fontSize: 12, color: theme.hintColor),
           ),
         ],
       ),
@@ -719,7 +727,7 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                         post.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.notoNaskhArabic(
+                        style: GoogleFonts.tajawal(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
                           color: theme.colorScheme.onSurface,
