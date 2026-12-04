@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 
 /// Text field with a real floating label, automatic password-visibility

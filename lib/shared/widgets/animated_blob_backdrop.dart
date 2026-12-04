@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 
 /// A subtle, high-performance ambient wash behind the auth screens.
