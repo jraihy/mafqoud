@@ -10,6 +10,7 @@ import 'package:mafqud/core/constants/app_strings.dart';
 import 'package:mafqud/core/navigation/root_navigator.dart';
 import 'package:mafqud/core/services/app_settings_store.dart';
 import 'package:mafqud/core/services/auth_session.dart';
+import 'package:mafqud/core/services/error_reporting_service.dart';
 import 'package:mafqud/core/services/push_notifications_service.dart';
 import 'package:mafqud/core/services/app_notifications_store.dart';
 import 'package:mafqud/core/services/supabase_config.dart';
@@ -24,6 +25,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  ErrorReportingService.instance.install();
   try {
     await AppSettingsStore.instance.load();
     await AppNotificationsStore.instance.load();
