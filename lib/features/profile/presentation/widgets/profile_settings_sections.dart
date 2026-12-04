@@ -16,6 +16,7 @@ import 'package:mafqud/features/profile/presentation/pages/account_security_page
 import 'package:mafqud/features/profile/presentation/widgets/profile_settings_card.dart';
 import 'package:mafqud/features/settings/presentation/pages/help_center_page.dart';
 import 'package:mafqud/features/settings/presentation/pages/privacy_policy_page.dart';
+import 'package:mafqud/features/settings/presentation/pages/terms_of_service_page.dart';
 
 // ─── Shared helpers ────────────────────────────────────────────────────────────
 
@@ -295,7 +296,7 @@ class ProfileAppearanceSection extends ConsumerWidget {
 
 // ─── Notifications & Sound ─────────────────────────────────────────────────────
 
-class ProfileNotificationsSection extends StatelessWidget {
+class ProfileNotificationsSection extends ConsumerWidget {
   const ProfileNotificationsSection({
     super.key,
     required this.isAr,
@@ -306,7 +307,7 @@ class ProfileNotificationsSection extends StatelessWidget {
   final AppSettingsStore settings;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final t = context.tokens;
 
@@ -416,6 +417,19 @@ class ProfileNotificationsSection extends StatelessWidget {
           onChanged: (val) async {
             AppFeedback.selection();
             await settings.setEmailDigest(val);
+            final uid =
+                ref.read(supabaseUserStreamProvider).value?.id ??
+                ref.read(authRepositoryProvider).currentUser?.id;
+            if (uid != null) {
+              try {
+                await ref
+                    .read(authRepositoryProvider)
+                    .updatePrivacySettings(uid: uid, emailDigestEnabled: val);
+                ref.invalidate(currentUserProfileProvider);
+              } catch (e) {
+                debugPrint('Failed to sync email_digest_enabled: $e');
+              }
+            }
           },
           title: Text(
             isAr ? 'ملخص البريد الأسبوعي' : 'Weekly Email Digest',
@@ -439,7 +453,7 @@ class ProfileNotificationsSection extends StatelessWidget {
 
 // ─── Security & Location ───────────────────────────────────────────────────────
 
-class ProfileSecuritySection extends StatelessWidget {
+class ProfileSecuritySection extends ConsumerWidget {
   const ProfileSecuritySection({
     super.key,
     required this.isAr,
@@ -451,8 +465,31 @@ class ProfileSecuritySection extends StatelessWidget {
   final AppSettingsStore settings;
   final Future<void> Function(bool value, bool isAr) onToggleLocation;
 
+  Future<void> _syncPrivacy(
+    WidgetRef ref, {
+    bool? hidePhone,
+    bool? hideEmail,
+  }) async {
+    final uid =
+        ref.read(supabaseUserStreamProvider).value?.id ??
+        ref.read(authRepositoryProvider).currentUser?.id;
+    if (uid == null) return;
+    try {
+      await ref
+          .read(authRepositoryProvider)
+          .updatePrivacySettings(
+            uid: uid,
+            hidePhone: hidePhone,
+            hideEmail: hideEmail,
+          );
+      ref.invalidate(currentUserProfileProvider);
+    } catch (e) {
+      debugPrint('Failed to sync profile privacy settings: $e');
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final t = context.tokens;
 
@@ -481,6 +518,52 @@ class ProfileSecuritySection extends StatelessWidget {
             style: TextStyle(fontSize: 11, color: t.textMuted),
           ),
           secondary: _iconBox(context, Icons.my_location_rounded),
+        ),
+        Divider(height: 1, indent: 64, color: theme.dividerColor),
+        SwitchListTile(
+          value: settings.hidePhone,
+          onChanged: (val) async {
+            AppFeedback.selection();
+            await settings.setHidePhone(val);
+            await _syncPrivacy(ref, hidePhone: val);
+          },
+          title: Text(
+            isAr ? 'إخفاء رقم الهاتف' : 'Hide Phone Number',
+            style: GoogleFonts.notoNaskhArabic(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
+          ),
+          subtitle: Text(
+            isAr
+                ? 'إخفاء رقم هاتفك عن العرض العام في الملف الشخصي'
+                : 'Hide your phone number from public profile display',
+            style: TextStyle(fontSize: 11, color: t.textMuted),
+          ),
+          secondary: _iconBox(context, Icons.phone_locked_outlined),
+        ),
+        Divider(height: 1, indent: 64, color: theme.dividerColor),
+        SwitchListTile(
+          value: settings.hideEmail,
+          onChanged: (val) async {
+            AppFeedback.selection();
+            await settings.setHideEmail(val);
+            await _syncPrivacy(ref, hideEmail: val);
+          },
+          title: Text(
+            isAr ? 'إخفاء البريد الإلكتروني' : 'Hide Email Address',
+            style: GoogleFonts.notoNaskhArabic(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
+          ),
+          subtitle: Text(
+            isAr
+                ? 'إخفاء بريدك الإلكتروني عن العرض العام في الملف الشخصي'
+                : 'Hide your email address from public profile display',
+            style: TextStyle(fontSize: 11, color: t.textMuted),
+          ),
+          secondary: _iconBox(context, Icons.visibility_off_outlined),
         ),
       ],
     );
@@ -1020,7 +1103,29 @@ class ProfileSupportSection extends StatelessWidget {
           },
           leading: _iconBox(context, Icons.privacy_tip_outlined),
           title: Text(
-            isAr ? 'سياسة الخصوصية والشروط' : 'Privacy Policy & Terms',
+            isAr ? 'سياسة الخصوصية' : 'Privacy Policy',
+            style: GoogleFonts.notoNaskhArabic(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
+          ),
+          trailing: Icon(
+            isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+            color: t.textMuted,
+            size: 20,
+          ),
+        ),
+        Divider(height: 1, indent: 64, color: theme.dividerColor),
+        ListTile(
+          onTap: () {
+            AppFeedback.selection();
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const TermsOfServicePage()),
+            );
+          },
+          leading: _iconBox(context, Icons.gavel_rounded),
+          title: Text(
+            isAr ? 'شروط الاستخدام' : 'Terms of Service',
             style: GoogleFonts.notoNaskhArabic(
               fontWeight: FontWeight.w700,
               fontSize: 14,

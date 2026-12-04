@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:mafqud/core/models/report_post.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/features/posts/application/posts_providers.dart';
 import 'package:mafqud/features/posts/presentation/widgets/post_card.dart';
@@ -75,88 +74,6 @@ class ProfileMyReportsSection extends ConsumerWidget {
             ),
             ...posts.map(
               (post) => PostCard(post: post, heroTagPrefix: 'profile-my'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-// ─── Saved Reports ────────────────────────────────────────────────────────────
-
-class ProfileSavedReportsSection extends ConsumerWidget {
-  const ProfileSavedReportsSection({super.key, required this.isAr});
-
-  final bool isAr;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.tokens;
-    final savedIds = ref.watch(savedPostIdsProvider);
-
-    return savedIds.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 16),
-        child: PostCardSkeleton(),
-      ),
-      error: (err, stack) => Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                isAr ? 'تعذر تحميل المحفوظات.' : 'Couldn\'t load saved reports.',
-              ),
-              const SizedBox(height: 8),
-              TextButton.icon(
-                onPressed: () => ref.invalidate(savedPostIdsProvider),
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: Text(isAr ? 'إعادة المحاولة' : 'Retry'),
-              ),
-            ],
-          ),
-        ),
-      ),
-      data: (ids) {
-        final posts = ids
-            .map((id) => ref.watch(postByIdProvider(id)).value)
-            .whereType<ReportPost>()
-            .toList();
-
-        if (ids.isEmpty) {
-          return _EmptyState(
-            icon: Icons.bookmark_border_rounded,
-            title: isAr
-                ? 'لا توجد بلاغات محفوظة بعد'
-                : 'No saved reports yet',
-            subtitle: isAr
-                ? 'يمكنك حفظ أي بلاغ ترغب بمتابعته لاحقاً عبر زر الحفظ في تفاصيل البلاغ.'
-                : 'You can bookmark reports to track them later using the save button.',
-            theme: Theme.of(context),
-            t: t,
-          );
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              child: Text(
-                isAr
-                    ? 'المحفوظات (${ids.length})'
-                    : 'Saved Reports (${ids.length})',
-                style: GoogleFonts.notoNaskhArabic(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: t.textPrimary,
-                ),
-              ),
-            ),
-            ...posts.map(
-              (post) => PostCard(post: post, heroTagPrefix: 'profile-saved'),
             ),
           ],
         );

@@ -347,6 +347,24 @@ class AuthRepository {
     await _client.from('profiles').update(values).eq('id', uid);
   }
 
+  Future<void> updatePrivacySettings({
+    required String uid,
+    bool? hidePhone,
+    bool? hideEmail,
+    bool? emailDigestEnabled,
+  }) async {
+    if (_client.auth.currentUser?.id != uid) {
+      throw StateError('Cannot change another user’s privacy settings.');
+    }
+    final values = <String, dynamic>{
+      'hide_phone': ?hidePhone,
+      'hide_email': ?hideEmail,
+      'email_digest_enabled': ?emailDigestEnabled,
+    };
+    if (values.isEmpty) return;
+    await _client.from('profiles').update(values).eq('id', uid);
+  }
+
   Future<AppUser> _fetchOrCreateProfile(User user) async {
     try {
       final row = await _client

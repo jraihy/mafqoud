@@ -15,6 +15,9 @@ class AppUser {
     this.nearbyAlertsEnabled = true,
     this.notifyRadiusKm = 10,
     this.homeGeoPoint,
+    this.hidePhone = false,
+    this.hideEmail = false,
+    this.emailDigestEnabled = false,
     this.isVerified = false,
     this.role = 'user',
     this.isSuperAdmin = false,
@@ -32,6 +35,9 @@ class AppUser {
   final bool nearbyAlertsEnabled;
   final int notifyRadiusKm;
   final GeoPoint? homeGeoPoint;
+  final bool hidePhone;
+  final bool hideEmail;
+  final bool emailDigestEnabled;
 
   /// Set only by trusted backend/admin code. A verified badge must never be
   /// inferred from merely having an account or a confirmed email address.
@@ -66,6 +72,9 @@ class AppUser {
       homeGeoPoint: latitude != null && longitude != null
           ? GeoPoint(latitude.toDouble(), longitude.toDouble())
           : null,
+      hidePhone: data['hide_phone'] as bool? ?? false,
+      hideEmail: data['hide_email'] as bool? ?? false,
+      emailDigestEnabled: data['email_digest_enabled'] as bool? ?? false,
       isVerified: data['is_verified'] as bool? ?? false,
       role: role,
       isSuperAdmin: isSuper,
@@ -89,6 +98,9 @@ class AppUser {
         'home_latitude': homeGeoPoint!.latitude,
         'home_longitude': homeGeoPoint!.longitude,
       },
+      'hide_phone': hidePhone,
+      'hide_email': hideEmail,
+      'email_digest_enabled': emailDigestEnabled,
     };
   }
 
@@ -103,6 +115,9 @@ class AppUser {
     bool? nearbyAlertsEnabled,
     int? notifyRadiusKm,
     GeoPoint? homeGeoPoint,
+    bool? hidePhone,
+    bool? hideEmail,
+    bool? emailDigestEnabled,
     bool? isVerified,
     String? role,
     bool? isSuperAdmin,
@@ -120,6 +135,9 @@ class AppUser {
       nearbyAlertsEnabled: nearbyAlertsEnabled ?? this.nearbyAlertsEnabled,
       notifyRadiusKm: notifyRadiusKm ?? this.notifyRadiusKm,
       homeGeoPoint: homeGeoPoint ?? this.homeGeoPoint,
+      hidePhone: hidePhone ?? this.hidePhone,
+      hideEmail: hideEmail ?? this.hideEmail,
+      emailDigestEnabled: emailDigestEnabled ?? this.emailDigestEnabled,
       isVerified: isVerified ?? this.isVerified,
       role: role ?? this.role,
       isSuperAdmin: isSuperAdmin ?? this.isSuperAdmin,

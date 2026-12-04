@@ -7,6 +7,7 @@ import 'package:mafqud/core/services/app_settings_store.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/auth/domain/app_user.dart';
+import 'package:mafqud/features/posts/presentation/pages/saved_posts_page.dart';
 import 'package:mafqud/features/profile/application/profile_providers.dart';
 import 'package:mafqud/features/profile/presentation/widgets/profile_header.dart';
 import 'package:mafqud/features/profile/presentation/widgets/profile_info_section.dart';
@@ -299,6 +300,8 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                 },
               ),
               const SizedBox(height: _sectionGap),
+              _buildSavedReportsCard(context, isAr),
+              const SizedBox(height: _sectionGap),
               Divider(height: 1, color: context.tokens.borderSubtle),
               const SizedBox(height: _sectionGap),
               ProfileMyReportsSection(isAr: isAr),
@@ -306,6 +309,61 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildSavedReportsCard(BuildContext context, bool isAr) {
+    final theme = Theme.of(context);
+    final t = context.tokens;
+
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: theme.cardTheme.color ?? theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        onTap: () {
+          AppFeedback.selection();
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const SavedPostsPage()),
+          );
+        },
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: t.brandPrimary.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(
+            Icons.bookmark_rounded,
+            color: t.brandPrimary,
+            size: 20,
+          ),
+        ),
+        title: Text(
+          isAr ? 'البلاغات المحفوظة' : 'Saved Reports',
+          style: GoogleFonts.notoNaskhArabic(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
+        subtitle: Text(
+          isAr
+              ? 'عرض ومتابعة البلاغات التي قمت بحفظها'
+              : 'View and follow up on your bookmarked reports',
+          style: TextStyle(fontSize: 12, color: t.textMuted),
+        ),
+        trailing: Icon(
+          isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+          color: t.textMuted,
+          size: 22,
+        ),
+      ),
     );
   }
 

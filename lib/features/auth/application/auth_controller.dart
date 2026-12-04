@@ -240,7 +240,7 @@ final linkedAccountsControllerProvider =
     );
 
 /// Drives the "please verify your email" pending screen: resending the
-/// link, and re-checking whether the user has clicked it yet.
+/// verification link.
 class EmailVerificationController extends AsyncNotifier<void> {
   @override
   Future<void> build() async {}
@@ -259,10 +259,6 @@ class EmailVerificationController extends AsyncNotifier<void> {
     if (!ref.mounted) return !result.hasError;
     state = result.hasError ? result : const AsyncData(null);
     return !result.hasError;
-  }
-
-  Future<bool> refreshStatus() {
-    return ref.read(authRepositoryProvider).refreshEmailVerifiedStatus();
   }
 }
 

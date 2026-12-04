@@ -9,6 +9,7 @@ import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/auth/presentation/pages/email_verification_pending_page.dart';
 import 'package:mafqud/features/auth/presentation/pages/profile_setup_page.dart';
 import 'package:mafqud/features/settings/presentation/pages/privacy_policy_page.dart';
+import 'package:mafqud/features/settings/presentation/pages/terms_of_service_page.dart';
 import 'package:mafqud/shared/widgets/animated_blob_backdrop.dart';
 import 'package:mafqud/shared/widgets/app_button.dart';
 import 'package:mafqud/shared/widgets/app_text_field.dart';
@@ -437,7 +438,7 @@ class _MafqudRegisterPageState extends ConsumerState<MafqudRegisterPage> {
                         GestureDetector(
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => const PrivacyPolicyPage(),
+                              builder: (_) => const TermsOfServicePage(),
                             ),
                           ),
                           child: Text(
