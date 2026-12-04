@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mafqud/core/services/app_settings_store.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
