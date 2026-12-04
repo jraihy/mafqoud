@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mafqud/core/models/post_category.dart';
@@ -7,9 +8,9 @@ import 'package:mafqud/core/models/post_status.dart';
 import 'package:mafqud/core/models/report_post.dart';
 import 'package:mafqud/core/services/app_settings_store.dart';
 import 'package:mafqud/core/theme/app_theme.dart';
+import 'package:mafqud/features/notifications/application/notifications_providers.dart';
 import 'package:mafqud/features/posts/presentation/widgets/home/home_app_bar.dart';
 import 'package:mafqud/features/posts/presentation/widgets/home/home_bottom_nav.dart';
-import 'package:mafqud/features/posts/presentation/widgets/home/home_categories_bar.dart';
 import 'package:mafqud/features/posts/presentation/widgets/home/home_feed_header.dart';
 import 'package:mafqud/features/posts/presentation/widgets/home/home_hero_banner.dart';
 import 'package:mafqud/features/posts/presentation/widgets/home/home_search_and_filters.dart';
@@ -17,13 +18,25 @@ import 'package:mafqud/features/profile/presentation/widgets/profile_info_sectio
 import 'package:mafqud/features/profile/presentation/widgets/profile_settings_sections.dart';
 import 'package:mafqud/features/profile/presentation/widgets/profile_tab_switcher.dart';
 
-Widget _wrap(Widget child, {PreferredSizeWidget? appBar, Widget? bottomNav}) {
-  return MaterialApp(
-    theme: AppTheme.light,
-    home: Scaffold(
-      appBar: appBar,
-      body: SingleChildScrollView(child: child),
-      bottomNavigationBar: bottomNav,
+Widget _wrap(
+  Widget child, {
+  PreferredSizeWidget? appBar,
+  Widget? bottomNav,
+  int unreadNotificationsCount = 0,
+}) {
+  return ProviderScope(
+    overrides: [
+      unreadNotificationsCountProvider.overrideWith(
+        (ref) => unreadNotificationsCount,
+      ),
+    ],
+    child: MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        appBar: appBar,
+        body: SingleChildScrollView(child: child),
+        bottomNavigationBar: bottomNav,
+      ),
     ),
   );
 }
@@ -47,9 +60,9 @@ void main() {
       await tester.pumpWidget(
         _wrap(
           const SizedBox(),
+          unreadNotificationsCount: 3,
           appBar: HomeAppBar(
             isAr: true,
-            unreadNotificationsCount: 3,
             onNotificationTap: () => tapped = true,
           ),
         ),
@@ -69,7 +82,6 @@ void main() {
           const SizedBox(),
           appBar: HomeAppBar(
             isAr: true,
-            unreadNotificationsCount: 0,
             onNotificationTap: () {},
             onStatsTap: () => statsTapped = true,
           ),
@@ -87,9 +99,9 @@ void main() {
         await tester.pumpWidget(
           _wrap(
             const SizedBox(),
+            unreadNotificationsCount: 3,
             appBar: HomeAppBar(
               isAr: true,
-              unreadNotificationsCount: 3,
               onNotificationTap: () {},
               isProfileTab: true,
               onSettingsTap: () => settingsTapped = true,
@@ -164,22 +176,6 @@ void main() {
 
       await tester.tap(find.byIcon(CupertinoIcons.xmark));
       expect(cleared, isTrue);
-    });
-
-    testWidgets('HomeCategoriesBar selects category on tap', (tester) async {
-      PostCategory? selected;
-      await tester.pumpWidget(
-        _wrap(
-          HomeCategoriesBar(
-            isAr: true,
-            selectedCategory: null,
-            onCategorySelected: (c) => selected = c,
-          ),
-        ),
-      );
-
-      await tester.tap(find.text(PostCategory.people.label(true)));
-      expect(selected, PostCategory.people);
     });
 
     testWidgets('HomeFeedHeader toggles view mode and changes sort', (

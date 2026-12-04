@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mafqud/core/theme/app_theme.dart';
+import 'package:mafqud/features/notifications/application/notifications_providers.dart';
 import 'package:mafqud/features/posts/presentation/widgets/home/home_app_bar.dart';
 
 void main() {
@@ -9,14 +11,16 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.dark,
-        home: Scaffold(
-          appBar: HomeAppBar(
-            isAr: true,
-            unreadNotificationsCount: 0,
-            onNotificationTap: () {},
-            isProfileTab: true,
+      ProviderScope(
+        overrides: [unreadNotificationsCountProvider.overrideWith((ref) => 0)],
+        child: MaterialApp(
+          theme: AppTheme.dark,
+          home: Scaffold(
+            appBar: HomeAppBar(
+              isAr: true,
+              onNotificationTap: () {},
+              isProfileTab: true,
+            ),
           ),
         ),
       ),
