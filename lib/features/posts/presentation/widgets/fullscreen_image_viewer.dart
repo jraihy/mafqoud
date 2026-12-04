@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 
 /// Full-screen gallery: swipe between photos, pinch/double-tap to zoom
