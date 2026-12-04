@@ -38,12 +38,15 @@ jobs:
           supabase db push
 
       - name: Set CRON_SECRET
-        if: ${{ secrets.CRON_SECRET != '' }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          supabase secrets set "CRON_SECRET=$CRON_SECRET"
+          if [ -n "$CRON_SECRET" ]; then
+            supabase secrets set "CRON_SECRET=$CRON_SECRET"
+          else
+            echo "CRON_SECRET not set, skipping."
+          fi
 
       - name: Deploy Edge Functions
         env:
