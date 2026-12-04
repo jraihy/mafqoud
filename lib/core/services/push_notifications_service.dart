@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mafqud/core/navigation/root_navigator.dart';
 import 'package:mafqud/core/services/app_notifications_store.dart';
 import 'package:mafqud/core/services/auth_session.dart';

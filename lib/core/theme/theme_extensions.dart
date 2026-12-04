@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mafqud/core/theme/app_color_tokens.dart';
 
 export 'package:mafqud/core/l10n/l10n_extension.dart';
