@@ -21,6 +21,10 @@ class AppUser {
     this.isVerified = false,
     this.role = 'user',
     this.isSuperAdmin = false,
+    this.accountStatus = 'active',
+    this.banReason = '',
+    this.bannedAt,
+    this.deletionScheduledAt,
   });
 
   final String uid;
@@ -45,7 +49,25 @@ class AppUser {
   final String role;
   final bool isSuperAdmin;
 
+  /// Server-managed account lifecycle status: 'active', 'banned_grace', or 'deleted'.
+  final String accountStatus;
+  final String banReason;
+  final DateTime? bannedAt;
+  final DateTime? deletionScheduledAt;
+
   bool get isSuperUser => isSuperAdmin || role == 'super_admin';
+
+  bool get isBannedGrace => accountStatus == 'banned_grace';
+
+  int get daysUntilDeletion {
+    final scheduled = deletionScheduledAt;
+    if (scheduled == null) return 0;
+    final diff = scheduled.toUtc().difference(DateTime.now().toUtc());
+    if (diff.isNegative || diff == Duration.zero) return 0;
+    return (diff.inMicroseconds / Duration.microsecondsPerDay)
+        .ceil()
+        .clamp(0, 14);
+  }
 
   factory AppUser.fromRow(Map<String, dynamic> data) {
     final email = (data['email'] as String?)?.trim() ?? '';
@@ -54,6 +76,14 @@ class AppUser {
         (data['is_super_admin'] as bool?) ?? (role == 'super_admin');
     final latitude = data['home_latitude'] as num?;
     final longitude = data['home_longitude'] as num?;
+    final rawCreatedAt = data['created_at'];
+    final rawAccountStatus = (data['account_status'] as String?)?.trim();
+    final accountStatus = (rawAccountStatus == null || rawAccountStatus.isEmpty)
+        ? 'active'
+        : rawAccountStatus;
+    final banReason = (data['ban_reason'] as String?)?.trim() ?? '';
+    final rawBannedAt = data['banned_at'];
+    final rawDeletionScheduledAt = data['deletion_scheduled_at'];
 
     return AppUser(
       uid: data['id'] as String,
@@ -64,9 +94,7 @@ class AppUser {
       address: (data['address'] as String?)?.trim() ?? '',
       education: (data['education'] as String?)?.trim() ?? '',
       photoUrl: data['photo_url'] as String?,
-      createdAt: data['created_at'] == null
-          ? null
-          : DateTime.parse(data['created_at'] as String),
+      createdAt: rawCreatedAt is String ? DateTime.tryParse(rawCreatedAt) : null,
       nearbyAlertsEnabled: data['nearby_alerts_enabled'] as bool? ?? true,
       notifyRadiusKm: (data['notify_radius_km'] as num?)?.toInt() ?? 10,
       homeGeoPoint: latitude != null && longitude != null
@@ -78,6 +106,12 @@ class AppUser {
       isVerified: data['is_verified'] as bool? ?? false,
       role: role,
       isSuperAdmin: isSuper,
+      accountStatus: accountStatus,
+      banReason: banReason,
+      bannedAt: rawBannedAt is String ? DateTime.tryParse(rawBannedAt) : null,
+      deletionScheduledAt: rawDeletionScheduledAt is String
+          ? DateTime.tryParse(rawDeletionScheduledAt)
+          : null,
     );
   }
 
@@ -121,6 +155,10 @@ class AppUser {
     bool? isVerified,
     String? role,
     bool? isSuperAdmin,
+    String? accountStatus,
+    String? banReason,
+    DateTime? bannedAt,
+    DateTime? deletionScheduledAt,
   }) {
     return AppUser(
       uid: uid,
@@ -141,6 +179,10 @@ class AppUser {
       isVerified: isVerified ?? this.isVerified,
       role: role ?? this.role,
       isSuperAdmin: isSuperAdmin ?? this.isSuperAdmin,
+      accountStatus: accountStatus ?? this.accountStatus,
+      banReason: banReason ?? this.banReason,
+      bannedAt: bannedAt ?? this.bannedAt,
+      deletionScheduledAt: deletionScheduledAt ?? this.deletionScheduledAt,
     );
   }
 }

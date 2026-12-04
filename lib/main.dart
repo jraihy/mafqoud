@@ -15,11 +15,13 @@ import 'package:mafqud/core/services/push_notifications_service.dart';
 import 'package:mafqud/core/services/app_notifications_store.dart';
 import 'package:mafqud/core/services/supabase_config.dart';
 import 'package:mafqud/core/widgets/supabase_setup_required_page.dart';
+import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/auth/presentation/pages/email_verification_pending_page.dart';
 import 'package:mafqud/features/auth/presentation/pages/login_page.dart';
 import 'package:mafqud/features/auth/presentation/pages/password_recovery_page.dart';
 import 'package:mafqud/features/posts/presentation/pages/home_page.dart';
 import 'package:mafqud/features/posts/presentation/pages/post_detail_page.dart';
+import 'package:mafqud/features/profile/presentation/pages/banned_account_page.dart';
 import 'package:mafqud/generated/l10n.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -261,7 +263,7 @@ class _MafqudAppState extends State<MafqudApp> with WidgetsBindingObserver {
               : (!_auth.isLoggedIn
                     ? const MafqudLoginPage()
                     : (_auth.emailVerified
-                          ? const MafqudHomePage()
+                          ? const _AuthenticatedHomeGate()
                           : const EmailVerificationPendingPage())),
         );
       },
@@ -272,6 +274,19 @@ class _MafqudAppState extends State<MafqudApp> with WidgetsBindingObserver {
 /// Brief loading state shown only until the first Supabase auth-state
 /// event arrives, so an already-signed-in user never sees a flash of
 /// the login screen on cold start.
+class _AuthenticatedHomeGate extends ConsumerWidget {
+  const _AuthenticatedHomeGate();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(currentUserProfileProvider).asData?.value;
+    if (profile != null && profile.isBannedGrace) {
+      return BannedAccountPage(profile: profile);
+    }
+    return const MafqudHomePage();
+  }
+}
+
 class _SplashScreen extends StatelessWidget {
   const _SplashScreen();
 

@@ -56,7 +56,7 @@ class TermsOfServicePage extends ConsumerWidget {
             ),
             (
               'إرشادات المجتمع وحقوق الإشراف',
-              'نحتفظ بحق مراجعة أو إخفاء أو حذف أي بلاغ أو تعليق أو مجتمع يخالف هذه الشروط أو الآداب العامة أو القوانين المعمول بها، كما يحق لنا تعليق أو إيقاف الحسابات التي تنشر بلاغات مضللة أو محتوى مسيئًا أو تحاول استغلال المستخدمين.',
+              'نحتفظ بحق مراجعة أو إخفاء أو حذف أي بلاغ أو تعليق أو مجتمع يخالف هذه الشروط أو الآداب العامة أو القوانين المعمول بها، كما يحق لنا تعليق أو إيقاف الحسابات التي تنشر بلاغات مضللة أو محتوى مسيئًا أو تحاول استغلال المستخدمين. تحصل الحسابات المعلّقة أو المحظورة على فترة سماح مدتها 14 يومًا لتحميل بيانات الحساب وملفات الوسائط قبل حذف الحساب نهائيًا.',
             ),
             (
               'أمان الحساب وحذفه',
@@ -82,7 +82,7 @@ class TermsOfServicePage extends ConsumerWidget {
             ),
             (
               'Community Standards & Moderation Rights',
-              'We reserve the right to review, hide, or remove any report, comment, or community that violates these Terms, community dignity, or applicable laws, and to suspend or terminate accounts engaged in false reporting, abuse, or exploitation.',
+              'We reserve the right to review, hide, or remove any report, comment, or community that violates these Terms, community dignity, or applicable laws, and to suspend or terminate accounts engaged in false reporting, abuse, or exploitation. Suspended or banned accounts receive a 14-day grace period to download their account data and media files before permanent deletion.',
             ),
             (
               'Account Security & Deletion',

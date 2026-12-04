@@ -1,3 +1,4 @@
+import 'dart:convert' show JsonEncoder;
 import 'dart:io' show SocketException;
 
 import 'package:flutter/foundation.dart';
@@ -502,6 +503,38 @@ class AuthRepository {
       throw const AuthFailure('network-request-failed');
     } on ClientException {
       throw const AuthFailure('network-request-failed');
+    }
+  }
+
+  Future<String> exportAccountData() async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw const AuthFailure('requires-recent-login');
+    try {
+      final response = await _client.functions.invoke('export-account-data');
+      if (response.status < 200 || response.status >= 300) {
+        throw const AuthFailure('unknown');
+      }
+      final data = response.data;
+      if (data is String) {
+        return data;
+      }
+      return const JsonEncoder.withIndent('  ').convert(data ?? const {});
+    } on FunctionException catch (error) {
+      debugPrint('export-account-data function failed: status=${error.status}');
+      if (error.status == 401 || error.status == 403) {
+        throw const AuthFailure('requires-recent-login');
+      }
+      throw const AuthFailure('unknown');
+    } on AuthException catch (error) {
+      throw _mapAuthError(error);
+    } on SocketException {
+      throw const AuthFailure('network-request-failed');
+    } on ClientException {
+      throw const AuthFailure('network-request-failed');
+    } catch (error) {
+      if (error is AuthFailure) rethrow;
+      debugPrint('exportAccountData unexpected error: $error');
+      throw const AuthFailure('unknown');
     }
   }
 
