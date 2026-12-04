@@ -53,7 +53,6 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-
       - name: Setup Flutter (stable)
         uses: subosito/flutter-action@v2
         with:
@@ -62,22 +61,25 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
       - name: Configure Android Release Signing
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/mafqud-release.jks
-          cat <<EOF > android/key.properties
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/mafqud-release.jks
+            cat <<EOF > android/key.properties
           storePassword=$ANDROID_KEYSTORE_PASSWORD
           keyPassword=$ANDROID_KEY_PASSWORD
           keyAlias=$ANDROID_KEY_ALIAS
           storeFile=mafqud-release.jks
           EOF
-
+          else
+            echo "Release keystore secret not set; falling back to debug signing."
+          fi
 
       - name: Build Android Release APKs (split per ABI)
         env:
@@ -94,6 +96,4 @@ jobs:
       - name: Upload Release APKs
         uses: actions/upload-artifact@v4
         with:
-          name: mafqud-android-release-apks
-          path: build/app/outputs/flutter-apk/*.apk
-          retention-days: 14
+          name
