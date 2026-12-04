@@ -3,7 +3,9 @@
 -keep class io.flutter.plugin.** { *; }
 -keep class io.flutter.util.** { *; }
 -keep class io.flutter.view.** { *; }
--keep class io.flutter.embedding.** { *; }
+-keep class io.flutter.embedding.android.FlutterActivity { *; }
+-keep class io.flutter.embedding.android.FlutterFragmentActivity { *; }
+-dontwarn com.google.android.play.core.**
 
 # AndroidX Room & WorkManager (used by OneSignal & InitializationProvider)
 -keep class * extends androidx.room.RoomDatabase { *; }
