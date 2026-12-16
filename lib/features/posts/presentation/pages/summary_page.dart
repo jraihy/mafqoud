@@ -9,6 +9,7 @@ import 'package:mafqud/core/models/post_status.dart';
 import 'package:mafqud/core/models/report_post.dart';
 import 'package:mafqud/core/providers/locale_controller.dart';
 import 'package:mafqud/core/utils/arabic_plural.dart';
+import 'package:mafqud/features/posts/application/ownership_claim_providers.dart';
 import 'package:mafqud/features/posts/application/posts_providers.dart';
 import 'package:mafqud/features/posts/presentation/pages/post_detail_page.dart';
 
@@ -212,6 +213,13 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                     closed,
                     isAr,
                     t,
+                  ),
+                  const SizedBox(height: 16),
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final realCount = ref.watch(realSuccessCountProvider).value ?? 0;
+                      return _buildRealSuccessCard(realCount, isAr, t);
+                    },
                   ),
                   const SizedBox(height: 16),
                   _buildSummaryCard(
@@ -481,6 +489,62 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildRealSuccessCard(int count, bool isAr, AppColorTokens t) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: t.statusFoundContainer,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: t.success.withValues(alpha: 0.3), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: t.success.withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: t.success.withValues(alpha: 0.15),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.verified_rounded, color: t.success, size: 26),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isAr ? 'رقم النجاح الحقيقي والتسليم الفعلي' : 'Real Verified Success Handover Count',
+                  style: GoogleFonts.cairo(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: t.textSecondary,
+                  ),
+                ),
+                Text(
+                  '$count ${isAr ? "حالة تسليم مؤكدة" : "verified handovers"}',
+                  style: GoogleFonts.cairo(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: t.success,
+                    height: 1.2,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

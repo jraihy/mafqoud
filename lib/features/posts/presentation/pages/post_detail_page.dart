@@ -5,9 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:mafqud/core/models/contact_request.dart';
+import 'package:mafqud/core/models/ownership_claim.dart';
 import 'package:mafqud/core/models/report_post.dart';
 import 'package:mafqud/core/models/post_status.dart';
 import 'package:mafqud/core/providers/locale_controller.dart';
+import 'package:mafqud/features/chat/application/chat_providers.dart';
+import 'package:mafqud/features/chat/presentation/pages/private_chat_page.dart';
+import 'package:mafqud/features/posts/application/contact_request_providers.dart';
+import 'package:mafqud/features/posts/application/ownership_claim_providers.dart';
 import 'package:mafqud/core/theme/app_dimens.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/core/utils/time_ago.dart';
@@ -748,9 +754,15 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                 _buildCommentsOnlyCard(isAr, t),
                 const SizedBox(height: AppSpacing.md),
               ] else if (post.phone.isNotEmpty) ...[
-                _buildContactCard(post, isAr, t),
+                _buildContactSection(post, isAr, t, isOwner),
                 const SizedBox(height: AppSpacing.md),
               ],
+              if (!isOwner) ...[
+                _buildPrivateChatCard(post, isAr, t),
+                const SizedBox(height: AppSpacing.md),
+              ],
+              _buildOwnershipClaimSection(post, isAr, t, isOwner),
+              const SizedBox(height: AppSpacing.md),
               _buildPossibleMatches(post, isAr, t),
               _buildCommentsSection(isAr, t, post, isOwner: isOwner),
             ],
@@ -1472,6 +1484,894 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
       digits = digits.replaceFirst(RegExp(r'^0+'), '');
     }
     return digits;
+  }
+
+  Widget _buildOwnershipClaimSection(
+    ReportPost post,
+    bool isAr,
+    AppColorTokens t,
+    bool isOwner,
+  ) {
+    if (isOwner) {
+      final claimsAsync = ref.watch(postClaimsProvider(post.id));
+      final pendingClaims = claimsAsync.value
+              ?.where((c) => c.status.isPending)
+              .toList() ??
+          const [];
+
+      if (pendingClaims.isEmpty) return const SizedBox.shrink();
+
+      return InkWell(
+        onTap: () => _showOwnerClaimsSheet(post, isAr, t),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: t.statusFoundContainer,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: t.success.withValues(alpha: 0.3)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.verified_user_rounded, color: t.success, size: 24),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isAr
+                          ? 'مطالبات الملكية المعلقة (أنا صاحبه) (${pendingClaims.length})'
+                          : 'Pending Ownership Claims (${pendingClaims.length})',
+                      style: GoogleFonts.tajawal(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: t.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isAr
+                          ? 'اضغط لمراجعة إثباتات المطالبين والموافقة لتسجيل النتيجة النجاح الحقيقي.'
+                          : 'Tap to review proofs and confirm handover to record real success metric.',
+                      style: TextStyle(fontSize: 11.5, color: t.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.arrow_forward_ios_rounded, color: t.success, size: 14),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final claimStatusAsync = ref.watch(ownershipClaimStatusProvider(post.id));
+    final claimStatus = claimStatusAsync.value ?? OwnershipClaimStatus.none;
+
+    switch (claimStatus) {
+      case OwnershipClaimStatus.approved:
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: t.statusFoundContainer,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: t.success.withValues(alpha: 0.3)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.task_alt_rounded, color: t.success, size: 24),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isAr
+                          ? 'تهانينا! تم تأكيد ملكيتك وتسليم الغرض بنجاح 🎉'
+                          : 'Congratulations! Ownership confirmed and item handed over 🎉',
+                      style: GoogleFonts.tajawal(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: t.success,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isAr
+                          ? 'تم تسجيل هذه النتيجة بنجاح في الإحصائيات الرسمية للإنقاذ.'
+                          : 'This result has been recorded in official success metrics.',
+                      style: TextStyle(fontSize: 11.5, color: t.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+
+      case OwnershipClaimStatus.pending:
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: t.statusWarningContainer,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: t.statusWarning.withValues(alpha: 0.3)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.hourglass_top_rounded, color: t.statusWarning, size: 24),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isAr
+                          ? 'طلب المطالبة بالملكية (أنا صاحبه) قيد المراجعة'
+                          : 'Ownership Claim Pending Review',
+                      style: GoogleFonts.tajawal(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: t.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isAr
+                          ? 'تم إرسال إثباتك وفي انتظار موافقة الناشر لتأكيد التسليم.'
+                          : 'Your claim proof was sent. Waiting for publisher confirmation.',
+                      style: TextStyle(fontSize: 11.5, color: t.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+
+      case OwnershipClaimStatus.rejected:
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: t.surfaceElevated,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: t.borderSubtle),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.block_rounded, color: t.textMuted, size: 24),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  isAr
+                      ? 'اعتذر الناشر عن تأكيد المطالبة بالملكية لهذا البلاغ.'
+                      : 'The publisher declined the ownership claim for this post.',
+                  style: TextStyle(fontSize: 12.5, color: t.textSecondary),
+                ),
+              ),
+            ],
+          ),
+        );
+
+      case OwnershipClaimStatus.none:
+      default:
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: t.surfaceCard,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: t.borderSubtle),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: t.brandPrimary.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.back_hand_rounded, color: t.brandPrimary, size: 18),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isAr ? 'هل هذا الغرض ملكك؟' : 'Is this item yours?',
+                          style: GoogleFonts.tajawal(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: t.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          isAr
+                              ? 'أرسل طلب إثبات ملكية للناشر لاستعادته وتسجيل التسليم الحقيقي.'
+                              : 'Send an ownership claim to the publisher to recover it.',
+                          style: TextStyle(fontSize: 11.5, color: t.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                onPressed: () => _showSubmitClaimSheet(post, isAr, t),
+                icon: const Icon(Icons.verified_user_outlined, size: 16),
+                label: Text(
+                  isAr ? 'أنا صاحبه - المطالبة بالملكية' : 'I am the owner - Claim item',
+                  style: GoogleFonts.cairo(fontWeight: FontWeight.w800, fontSize: 13),
+                ),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(44),
+                  backgroundColor: t.brandPrimary,
+                  foregroundColor: t.brandOnPrimary,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ],
+          ),
+        );
+    }
+  }
+
+  void _showSubmitClaimSheet(ReportPost post, bool isAr, AppColorTokens t) {
+    final noteController = TextEditingController();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        var isSubmitting = false;
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(sheetContext).bottom + 20,
+                left: 20,
+                right: 20,
+                top: 16,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isAr ? 'المطالبة بالملكية (أنا صاحبه)' : 'Claim Ownership',
+                    style: GoogleFonts.tajawal(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: t.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    isAr
+                        ? 'اكتب ملاحظة أو إثبات بسيط للناشر لتأكيد أن الغرض يخصك.'
+                        : 'Provide a short proof or note for the publisher to verify ownership.',
+                    style: TextStyle(fontSize: 12.5, color: t.textMuted),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: noteController,
+                    maxLines: 3,
+                    style: GoogleFonts.tajawal(fontSize: 13.5),
+                    decoration: InputDecoration(
+                      hintText: isAr
+                          ? 'مثال: علامة مميزة على الغرض، الرقم التسلسلي، أو مكان فقدانه...'
+                          : 'E.g., distinctive mark, serial number, or exact location lost...',
+                      filled: true,
+                      fillColor: t.surfaceElevated,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  ElevatedButton(
+                    onPressed: isSubmitting
+                        ? null
+                        : () async {
+                            final myUid = ref.read(supabaseUserStreamProvider).value?.id;
+                            if (myUid == null) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    isAr
+                                        ? 'يرجى تسجيل الدخول أولاً لإرسال المطالبة.'
+                                        : 'Please sign in to submit a claim.',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
+                            setSheetState(() => isSubmitting = true);
+                            final ok = await ref
+                                .read(ownershipClaimControllerProvider.notifier)
+                                .submitClaim(
+                                  postId: post.id,
+                                  ownerUid: post.ownerUid,
+                                  proofNote: noteController.text,
+                                );
+                            if (!sheetContext.mounted) return;
+                            Navigator.pop(sheetContext);
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  ok
+                                      ? (isAr
+                                          ? 'تم إرسال طلب المطالبة بالملكية للناشر بنجاح!'
+                                          : 'Ownership claim sent successfully!')
+                                      : (isAr
+                                          ? 'تعذر إرسال طلب المطالبة.'
+                                          : 'Failed to send claim.'),
+                                ),
+                                backgroundColor: ok ? t.success : t.danger,
+                              ),
+                            );
+                          },
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(46),
+                      backgroundColor: t.brandPrimary,
+                      foregroundColor: t.brandOnPrimary,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    child: isSubmitting
+                        ? SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: t.brandOnPrimary,
+                            ),
+                          )
+                        : Text(
+                            isAr ? 'إرسال طلب إثبات الملكية' : 'Submit Claim',
+                            style: GoogleFonts.cairo(fontWeight: FontWeight.w800, fontSize: 14),
+                          ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showOwnerClaimsSheet(ReportPost post, bool isAr, AppColorTokens t) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return Consumer(
+          builder: (context, sheetRef, _) {
+            final claimsAsync = sheetRef.watch(postClaimsProvider(post.id));
+            final claims = claimsAsync.value ?? const [];
+            final pendingClaims = claims.where((c) => c.status.isPending).toList();
+
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isAr ? 'مطالبات الملكية (أنا صاحبه)' : 'Ownership Claims',
+                      style: GoogleFonts.tajawal(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: t.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (pendingClaims.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 20),
+                        child: Center(
+                          child: Text(
+                            isAr ? 'لا توجد مطالبات معلقة حالياً' : 'No pending claims',
+                            style: TextStyle(color: t.textMuted),
+                          ),
+                        ),
+                      )
+                    else
+                      ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: pendingClaims.length,
+                        separatorBuilder: (_, __) => Divider(color: t.borderSubtle),
+                        itemBuilder: (context, index) {
+                          final claim = pendingClaims[index];
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              isAr ? 'مطالبة بالملكية' : 'Ownership Claim',
+                              style: GoogleFonts.tajawal(fontWeight: FontWeight.w800),
+                            ),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (claim.proofNote.isNotEmpty) ...[
+                                  Text(
+                                    '«${claim.proofNote}»',
+                                    style: TextStyle(fontSize: 12, color: t.textPrimary),
+                                  ),
+                                  const SizedBox(height: 2),
+                                ],
+                                Text(
+                                  timeAgoLabel(claim.createdAt, isArabic: isAr),
+                                  style: TextStyle(fontSize: 11, color: t.textMuted),
+                                ),
+                              ],
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: t.success,
+                                    foregroundColor: t.brandOnPrimary,
+                                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                                  ),
+                                  onPressed: () async {
+                                    final ok = await sheetRef
+                                        .read(ownershipClaimControllerProvider.notifier)
+                                        .approveAndHandover(claim);
+                                    if (!sheetContext.mounted) return;
+                                    if (ok) Navigator.pop(sheetContext);
+                                  },
+                                  child: Text(
+                                    isAr ? 'تأكيد التسليم ✅' : 'Approve ✅',
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                IconButton(
+                                  icon: const Icon(Icons.cancel_rounded, color: Colors.red),
+                                  onPressed: () async {
+                                    await sheetRef
+                                        .read(ownershipClaimControllerProvider.notifier)
+                                        .rejectClaim(claim.id);
+                                  },
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildPrivateChatCard(ReportPost post, bool isAr, AppColorTokens t) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: t.brandPrimary.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: t.brandPrimary.withValues(alpha: 0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.lock_person_outlined, color: t.brandPrimary, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  isAr ? 'التحقق عبر الرسائل الخاصة' : 'Private Verification Chat',
+                  style: GoogleFonts.tajawal(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: t.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            isAr
+                ? 'تراسل بشكل آمن وخاص مع صاحب البلاغ للتحقق من تفاصيل أو ملكية الغرض بعيداً عن التعليقات العامة.'
+                : 'Message the post author privately to verify details away from public comments.',
+            style: TextStyle(fontSize: 12, color: t.textSecondary, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () async {
+              HapticFeedback.lightImpact();
+              final myUid = ref.read(supabaseUserStreamProvider).value?.id;
+              if (myUid == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      isAr
+                          ? 'يرجى تسجيل الدخول أولاً للمراسلة الخاصة.'
+                          : 'Please sign in to send a private message.',
+                    ),
+                  ),
+                );
+                return;
+              }
+              final conv = await ref
+                  .read(chatControllerProvider.notifier)
+                  .openOrCreateConversation(
+                    postId: post.id,
+                    ownerUid: post.ownerUid,
+                  );
+              if (!mounted || conv == null) return;
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => PrivateChatPage(conversation: conv),
+                ),
+              );
+            },
+            icon: const Icon(Icons.chat_outlined, size: 16),
+            label: Text(
+              isAr ? 'مراسلة الناشر خاص' : 'Private Message Author',
+              style: GoogleFonts.cairo(fontWeight: FontWeight.w800, fontSize: 13),
+            ),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(42),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContactSection(
+    ReportPost post,
+    bool isAr,
+    AppColorTokens t,
+    bool isOwner,
+  ) {
+    if (isOwner) {
+      final requestsAsync = ref.watch(postContactRequestsProvider(post.id));
+      final pendingCount = requestsAsync.value
+              ?.where((r) => r.status.isPending)
+              .length ??
+          0;
+
+      return Column(
+        children: [
+          _buildContactCard(post, isAr, t),
+          if (pendingCount > 0) ...[
+            const SizedBox(height: 10),
+            InkWell(
+              onTap: () => _showOwnerContactRequestsSheet(post, isAr, t),
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: t.brandPrimary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: t.brandPrimary.withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.phone_locked_rounded, color: t.brandPrimary, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        isAr
+                            ? 'طلبات الكشف عن رقم الهاتف المعلقة ($pendingCount)'
+                            : 'Pending contact requests ($pendingCount)',
+                        style: GoogleFonts.tajawal(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: t.brandPrimary,
+                        ),
+                      ),
+                    ),
+                    Icon(Icons.arrow_forward_ios_rounded, size: 14, color: t.brandPrimary),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      );
+    }
+
+    final statusAsync = ref.watch(contactRequestStatusProvider(post.id));
+    final status = statusAsync.value ?? ContactRequestStatus.none;
+
+    switch (status) {
+      case ContactRequestStatus.approved:
+        return _buildContactCard(post, isAr, t);
+
+      case ContactRequestStatus.pending:
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: t.statusWarningContainer,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: t.statusWarning.withValues(alpha: 0.3)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.hourglass_top_rounded, color: t.statusWarning, size: 24),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isAr ? 'طلب التواصل قيد الانتظار' : 'Contact request pending',
+                      style: GoogleFonts.tajawal(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: t.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isAr
+                          ? 'تم إرسال طلبك بنجاح، وسيتم كشف الرقم فور موافقة الناشر.'
+                          : 'Your request was sent. Number will be unlocked once approved.',
+                      style: TextStyle(fontSize: 12, color: t.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+
+      case ContactRequestStatus.rejected:
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: t.surfaceElevated,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: t.borderSubtle),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.block_rounded, color: t.textMuted, size: 24),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  isAr
+                      ? 'اعتذر صاحب البلاغ عن قبول طلب التواصل.'
+                      : 'The post author declined the contact request.',
+                  style: TextStyle(fontSize: 12.5, color: t.textSecondary),
+                ),
+              ),
+            ],
+          ),
+        );
+
+      case ContactRequestStatus.none:
+      default:
+        final isSending = ref.watch(contactRequestControllerProvider).isLoading;
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: t.surfaceCard,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: t.borderSubtle),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: t.brandPrimary.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.phone_locked_rounded, color: t.brandPrimary, size: 18),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isAr ? 'رقم الهاتف محمي' : 'Protected Phone Number',
+                          style: GoogleFonts.tajawal(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: t.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          isAr
+                              ? 'يتطلب موافقة الناشر أولاً لكشف رقم الهاتف.'
+                              : 'Requires author approval to unlock phone number.',
+                          style: TextStyle(fontSize: 11.5, color: t.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                onPressed: isSending
+                    ? null
+                    : () async {
+                        HapticFeedback.mediumImpact();
+                        final myUid = ref.read(supabaseUserStreamProvider).value?.id;
+                        if (myUid == null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                isAr
+                                    ? 'يرجى تسجيل الدخول أولاً لإرسال طلب تواصل.'
+                                    : 'Please sign in to send a contact request.',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        final ok = await ref
+                            .read(contactRequestControllerProvider.notifier)
+                            .sendRequest(postId: post.id, ownerUid: post.ownerUid);
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              ok
+                                  ? (isAr
+                                      ? 'تم إرسال طلب التواصل بنجاح!'
+                                      : 'Contact request sent successfully!')
+                                  : (isAr
+                                      ? 'تعذر إرسال طلب التواصل.'
+                                      : 'Failed to send contact request.'),
+                            ),
+                            backgroundColor: ok ? t.success : t.danger,
+                          ),
+                        );
+                      },
+                icon: isSending
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: t.brandOnPrimary,
+                        ),
+                      )
+                    : const Icon(Icons.send_rounded, size: 16),
+                label: Text(
+                  isAr ? 'طلب إظهار رقم الهاتف' : 'Request Contact Phone',
+                  style: GoogleFonts.cairo(fontWeight: FontWeight.w800, fontSize: 13),
+                ),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(44),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ],
+          ),
+        );
+    }
+  }
+
+  void _showOwnerContactRequestsSheet(ReportPost post, bool isAr, AppColorTokens t) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return Consumer(
+          builder: (context, sheetRef, _) {
+            final requestsAsync = sheetRef.watch(postContactRequestsProvider(post.id));
+            final requests = requestsAsync.value ?? const [];
+            final pendingRequests = requests.where((r) => r.status.isPending).toList();
+
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isAr ? 'طلبات التواصل لكشف رقم الهاتف' : 'Contact Requests',
+                      style: GoogleFonts.tajawal(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: t.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (pendingRequests.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 20),
+                        child: Center(
+                          child: Text(
+                            isAr ? 'لا توجد طلبات معلقة حالياً' : 'No pending requests',
+                            style: TextStyle(color: t.textMuted),
+                          ),
+                        ),
+                      )
+                    else
+                      ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: pendingRequests.length,
+                        separatorBuilder: (_, __) => Divider(color: t.borderSubtle),
+                        itemBuilder: (context, index) {
+                          final req = pendingRequests[index];
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              isAr ? 'طلب إظهار رقم الهاتف' : 'Contact Request',
+                              style: GoogleFonts.tajawal(fontWeight: FontWeight.w700),
+                            ),
+                            subtitle: Text(
+                              timeAgoLabel(req.createdAt, isArabic: isAr),
+                              style: TextStyle(fontSize: 11, color: t.textMuted),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.check_circle_rounded, color: Colors.green),
+                                  onPressed: () async {
+                                    await sheetRef
+                                        .read(contactRequestControllerProvider.notifier)
+                                        .updateStatus(
+                                          requestId: req.id,
+                                          status: ContactRequestStatus.approved,
+                                        );
+                                  },
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.cancel_rounded, color: Colors.red),
+                                  onPressed: () async {
+                                    await sheetRef
+                                        .read(contactRequestControllerProvider.notifier)
+                                        .updateStatus(
+                                          requestId: req.id,
+                                          status: ContactRequestStatus.rejected,
+                                        );
+                                  },
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   Widget _buildContactCard(ReportPost post, bool isAr, AppColorTokens t) {

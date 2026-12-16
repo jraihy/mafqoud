@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mafqud/core/constants/app_strings.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
+import 'package:mafqud/features/chat/presentation/pages/conversations_list_page.dart';
 import 'package:mafqud/features/notifications/application/notifications_providers.dart';
 import 'package:mafqud/features/posts/presentation/pages/summary_page.dart';
 
@@ -111,6 +112,29 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const ConversationsListPage(),
+                ),
+              );
+            },
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: softFill,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                CupertinoIcons.chat_bubble_text,
+                size: 20,
+                color: t.textSecondary,
               ),
             ),
           ),
