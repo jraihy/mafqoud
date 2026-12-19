@@ -23,9 +23,11 @@ class HomeHeroBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final missingCount = posts
-        .where((p) => p.status == PostStatus.missing)
+        .where((p) => p.status == PostStatus.missing && !p.resolution.isClosed)
         .length;
-    final foundCount = posts.where((p) => p.status == PostStatus.found).length;
+    final foundCount = posts
+        .where((p) => p.status == PostStatus.found && !p.resolution.isClosed)
+        .length;
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -57,7 +59,9 @@ class HomeHeroBanner extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: _QuickStatPill(
-                  label: isAr ? 'بلاغات موجودات' : 'Found reports',
+                  label: isAr
+                      ? 'بلاغات موجودات'
+                      : (foundCount == 1 ? 'Found report' : 'Found reports'),
                   count: '$foundCount',
                   icon: Icons.check_circle_outline_rounded,
                   accentColor: t.success,

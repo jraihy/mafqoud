@@ -198,7 +198,7 @@ class _MafqudCommunitiesPageState extends ConsumerState<MafqudCommunitiesPage> {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: GestureDetector(
-                onTap: joined.isEmpty
+                onTap: (joined.isEmpty && !_showMyCommunitiesOnly)
                     ? null
                     : () => setState(
                         () => _showMyCommunitiesOnly = !_showMyCommunitiesOnly,
@@ -317,12 +317,23 @@ class _MafqudCommunitiesPageState extends ConsumerState<MafqudCommunitiesPage> {
               ),
               error: (_, _) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 18),
-                child: Text(
-                  isAr
-                      ? 'ØªØ¹Ø°Ø± ØªØ­Ù…ÙŠÙ„ Ø¨Ù„Ø§ØºØ§Øª Ø§Ù„Ù…Ø¬ØªÙ…Ø¹Ø§Øª.'
-                      : 'Couldn\'t load community reports.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: t.textMuted),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      isAr
+                          ? 'تعذر تحميل بلاغات المجتمعات.'
+                          : 'Couldn\'t load community reports.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: t.textMuted),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: () => ref.invalidate(publicFeedProvider),
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: Text(isAr ? 'إعادة المحاولة' : 'Retry'),
+                    ),
+                  ],
                 ),
               ),
               data: (posts) {
@@ -334,7 +345,7 @@ class _MafqudCommunitiesPageState extends ConsumerState<MafqudCommunitiesPage> {
                     padding: const EdgeInsets.symmetric(vertical: 18),
                     child: Text(
                       isAr
-                          ? 'Ù„Ø§ ØªÙˆØ¬Ø¯ Ø¨Ù„Ø§ØºØ§Øª Ù…Ù†Ø´ÙˆØ±Ø© ÙÙŠ Ù…Ø¬ØªÙ…Ø¹Ø§ØªÙƒ Ø­Ø§Ù„ÙŠÙ‹Ø§.'
+                          ? 'لا توجد بلاغات منشورة في مجتمعاتك حاليًا.'
                           : 'No community reports have been posted yet.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: t.textMuted),
