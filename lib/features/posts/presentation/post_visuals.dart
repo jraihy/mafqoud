@@ -7,14 +7,21 @@ import 'package:mafqud/core/theme/app_color_tokens.dart';
 /// baked into the model — this is what makes post-status colors
 /// correctly repaint when the user switches to dark mode.
 extension PostVisuals on ReportPost {
-  Color accent(AppColorTokens t) =>
-      status == PostStatus.missing ? t.statusUrgent : t.statusFound;
+  Color accent(AppColorTokens t) => switch (status) {
+    PostStatus.missing => t.statusUrgent,
+    PostStatus.found => t.statusFound,
+    PostStatus.announcement => t.brandPrimary,
+  };
 
-  Color accentContainer(AppColorTokens t) => status == PostStatus.missing
-      ? t.statusUrgentContainer
-      : t.statusFoundContainer;
+  Color accentContainer(AppColorTokens t) => switch (status) {
+    PostStatus.missing => t.statusUrgentContainer,
+    PostStatus.found => t.statusFoundContainer,
+    PostStatus.announcement => t.brandPrimary.withValues(alpha: 0.1),
+  };
 
-  IconData get statusIcon => status == PostStatus.missing
-      ? Icons.search_rounded
-      : Icons.check_circle_rounded;
+  IconData get statusIcon => switch (status) {
+    PostStatus.missing => Icons.search_rounded,
+    PostStatus.found => Icons.check_circle_rounded,
+    PostStatus.announcement => Icons.campaign_rounded,
+  };
 }

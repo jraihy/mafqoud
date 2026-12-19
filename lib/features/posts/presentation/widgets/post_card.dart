@@ -19,6 +19,8 @@ import 'package:mafqud/features/posts/presentation/widgets/post_author_avatar.da
 import 'package:mafqud/core/models/report_post.dart';
 import 'package:mafqud/core/models/report_issue.dart';
 import 'package:mafqud/features/posts/data/moderation_repository.dart';
+import 'package:mafqud/features/chat/application/chat_providers.dart';
+import 'package:mafqud/features/chat/presentation/pages/private_chat_page.dart';
 
 class PostCard extends ConsumerWidget {
   const PostCard({
@@ -49,55 +51,65 @@ class PostCard extends ConsumerWidget {
       savedPostIdsProvider.select((s) => s.value?.contains(post.id) ?? false),
     );
     final accent = post.accent(t);
+    final isOwner = myUid == post.ownerUid;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => _openDetail(context),
-      child:
-          Container(
-                margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                decoration: BoxDecoration(
-                  color: t.surfaceCard,
-                  borderRadius: BorderRadius.circular(AppRadius.xl),
-                  border: Border.all(color: t.borderSubtle, width: 1.2),
-                  boxShadow: [
-                    BoxShadow(
-                      color: t.shadow.withValues(alpha: 0.04),
-                      blurRadius: 14,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.xl),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildContent(
-                        context,
-                        t,
-                        isAr,
-                        accent,
-                        myUid == post.ownerUid,
-                        ref,
-                      ),
-                      _buildImageBanner(context, t, accent, isAr),
-                      _buildActionBar(
-                        context,
-                        ref,
-                        t,
-                        accent,
-                        liked,
-                        isSaved,
-                        isAr,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: 4),
+              child: _buildActionsMenu(context, ref, t, isAr, isOwner),
+            ),
+          ),
+          const SizedBox(height: 4),
+          GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _openDetail(context),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: t.surfaceElevated,
+                    borderRadius: BorderRadius.circular(AppRadius.xl),
+                    border: Border.all(color: t.borderSubtle, width: 1.2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: t.shadow.withValues(alpha: 0.04),
+                        blurRadius: 14,
+                        offset: const Offset(0, 6),
                       ),
                     ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.xl),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildContent(context, t, isAr, accent),
+                        _buildImageBanner(context, t, accent, isAr),
+                        _buildActionBar(
+                          context,
+                          ref,
+                          t,
+                          accent,
+                          liked,
+                          isSaved,
+                          isAr,
+                          isOwner,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               )
               .animate()
               .fadeIn(duration: 250.ms)
               .slideY(begin: 0.03, end: 0, curve: Curves.easeOut),
+        ],
+      ),
     );
   }
 
@@ -211,7 +223,7 @@ class PostCard extends ConsumerWidget {
     if (post.imageUrl.isEmpty) return fallback();
     return Image.network(
       post.imageUrl,
-      fit: BoxFit.contain,
+      fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,
       cacheWidth: 800,
@@ -238,6 +250,7 @@ class PostCard extends ConsumerWidget {
     bool liked,
     bool isSaved,
     bool isAr,
+    bool isOwner,
   ) {
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -245,7 +258,7 @@ class PostCard extends ConsumerWidget {
         vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: t.surfaceCard,
+        color: t.surfaceElevated,
         border: Border(top: BorderSide(color: t.borderSubtle, width: 0.8)),
       ),
       child: Row(
@@ -343,6 +356,26 @@ class PostCard extends ConsumerWidget {
               ],
             ),
           ),
+          if (!isOwner) ...[
+            const SizedBox(width: 6),
+            Tooltip(
+              message: isAr ? 'مراسلة الناشر على الخاص' : 'Message author',
+              child: IconButton(
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _openPrivateChat(context, ref, isAr),
+                icon: Icon(
+                  CupertinoIcons.chat_bubble_text,
+                  size: 19,
+                  color: t.brandPrimary,
+                ),
+              ),
+            ),
+          ],
           const Spacer(),
           Tooltip(
             message: isSaved
@@ -420,6 +453,50 @@ class PostCard extends ConsumerWidget {
     );
   }
 
+  Future<void> _openPrivateChat(
+    BuildContext context,
+    WidgetRef ref,
+    bool isAr,
+  ) async {
+    final myUid = ref.read(supabaseUserStreamProvider).value?.id;
+    if (myUid == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'يرجى تسجيل الدخول لمراسلة الناشر.'
+                : 'Please sign in to message the author.',
+          ),
+        ),
+      );
+      return;
+    }
+    if (myUid == post.ownerUid) return;
+
+    try {
+      final conversation = await ref
+          .read(chatControllerProvider.notifier)
+          .openOrCreateConversation(postId: post.id, ownerUid: post.ownerUid);
+      if (!context.mounted || conversation == null) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PrivateChatPage(conversation: conversation),
+        ),
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'تعذر فتح المحادثة. حاول مرة أخرى.'
+                : 'Could not open the conversation. Try again.',
+          ),
+        ),
+      );
+    }
+  }
+
   Widget _actionPill({
     required BuildContext context,
     required VoidCallback onTap,
@@ -450,13 +527,78 @@ class PostCard extends ConsumerWidget {
     );
   }
 
+  Widget _buildActionsMenu(
+    BuildContext context,
+    WidgetRef ref,
+    AppColorTokens t,
+    bool isAr,
+    bool isOwner,
+  ) {
+    return PopupMenuButton<_PostCardAction>(
+      enabled: !ref.watch(deletePostControllerProvider).isLoading,
+      tooltip: isAr ? 'إجراءات البلاغ' : 'Report actions',
+      padding: EdgeInsets.zero,
+      position: PopupMenuPosition.under,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Icon(Icons.more_vert_rounded, color: t.textMuted, size: 22),
+      ),
+      onSelected: (action) {
+        switch (action) {
+          case _PostCardAction.edit:
+            _editPost(context);
+          case _PostCardAction.delete:
+            _confirmDelete(context, ref, isAr);
+          case _PostCardAction.report:
+            _showReportReason(context, ref, isAr);
+        }
+      },
+      itemBuilder: (context) => [
+        if (isOwner)
+          PopupMenuItem(
+            value: _PostCardAction.edit,
+            child: Row(
+              children: [
+                const Icon(Icons.edit_outlined, size: 18),
+                const SizedBox(width: 10),
+                Text(isAr ? 'تعديل البلاغ' : 'Edit report'),
+              ],
+            ),
+          ),
+        if (!isOwner)
+          PopupMenuItem(
+            value: _PostCardAction.report,
+            child: Row(
+              children: [
+                Icon(Icons.flag_outlined, size: 18, color: t.statusUrgent),
+                const SizedBox(width: 10),
+                Text(isAr ? 'الإبلاغ عن البلاغ' : 'Report post'),
+              ],
+            ),
+          ),
+        if (isOwner)
+          PopupMenuItem(
+            value: _PostCardAction.delete,
+            child: Row(
+              children: [
+                Icon(Icons.delete_outline, size: 18, color: t.danger),
+                const SizedBox(width: 10),
+                Text(
+                  isAr ? 'حذف البلاغ' : 'Delete report',
+                  style: TextStyle(color: t.danger),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _buildContent(
     BuildContext context,
     AppColorTokens t,
     bool isAr,
     Color accent,
-    bool isOwner,
-    WidgetRef ref,
   ) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 12, AppSpacing.lg, 12),
@@ -464,109 +606,65 @@ class PostCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                child: Row(
                   children: [
-                    _pill(post.status.label(isAr), accent, t.textOnBrand),
-                    _pill(post.category.label(isAr), t.scrim, t.textOnBrand),
-                    if (post.resolution != PostResolution.open)
-                      _pill(
-                        post.resolution.label(isAr),
-                        post.resolution == PostResolution.resolved
-                            ? t.success
-                            : t.scrim,
-                        t.textOnBrand,
+                    PostAuthorAvatar(
+                      photoUrl: post.authorPhotoUrl,
+                      tokens: t,
+                      radius: 17,
+                    ),
+                    const SizedBox(width: 7),
+                    Flexible(
+                      child: Text(
+                        post.reporterName.isNotEmpty
+                            ? post.reporterName
+                            : (isAr ? 'مستخدم' : 'User'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.tajawal(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: t.textPrimary,
+                        ),
                       ),
+                    ),
+                    if (post.isAuthorVerified) ...[
+                      const SizedBox(width: 4),
+                      Tooltip(
+                        message: isAr ? 'حساب موثق' : 'Verified account',
+                        child: Icon(
+                          Icons.verified_rounded,
+                          size: 14,
+                          color: t.brandPrimary,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
-              if (isOwner)
-                PopupMenuButton<_PostCardAction>(
-                  enabled: !ref.watch(deletePostControllerProvider).isLoading,
-                  tooltip: isAr ? 'إجراءات البلاغ' : 'Report actions',
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 48),
-                  icon: Icon(
-                    Icons.more_vert_rounded,
-                    color: t.textMuted,
-                    size: 22,
-                  ),
-                  onSelected: (action) {
-                    if (action == _PostCardAction.edit) {
-                      _editPost(context);
-                    } else {
-                      _confirmDelete(context, ref, isAr);
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      value: _PostCardAction.edit,
-                      child: Row(
-                        children: [
-                          const Icon(Icons.edit_outlined, size: 18),
-                          const SizedBox(width: 10),
-                          Text(isAr ? 'تعديل البلاغ' : 'Edit report'),
-                        ],
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: _PostCardAction.delete,
-                      child: Row(
-                        children: [
-                          Icon(Icons.delete_outline, size: 18, color: t.danger),
-                          const SizedBox(width: 10),
-                          Text(
-                            isAr ? 'حذف البلاغ' : 'Delete report',
-                            style: TextStyle(color: t.danger),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+              const SizedBox(width: 8),
+              _pill(post.status.label(isAr), accent, t.textOnBrand),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _pill(post.category.label(isAr), t.scrim, t.textOnBrand),
+              if (post.resolution != PostResolution.open)
+                _pill(
+                  post.resolution.label(isAr),
+                  post.resolution == PostResolution.resolved
+                      ? t.success
+                      : t.scrim,
+                  t.textOnBrand,
                 ),
             ],
           ),
           const SizedBox(height: 8),
-          if (post.reporterName.isNotEmpty) ...[
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Row(
-                children: [
-                  PostAuthorAvatar(photoUrl: post.authorPhotoUrl, tokens: t),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      post.reporterName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.start,
-                      style: GoogleFonts.tajawal(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: t.textSecondary,
-                      ),
-                    ),
-                  ),
-                  if (post.isAuthorVerified) ...[
-                    const SizedBox(width: 4),
-                    Tooltip(
-                      message: isAr ? 'حساب موثق' : 'Verified account',
-                      child: Icon(
-                        Icons.verified_rounded,
-                        size: 14,
-                        color: t.brandPrimary,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 5),
-          ],
           Text(
             post.title,
             maxLines: 2,
@@ -824,4 +922,4 @@ class PostCard extends ConsumerWidget {
   }
 }
 
-enum _PostCardAction { edit, delete }
+enum _PostCardAction { edit, delete, report }

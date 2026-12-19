@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:mafqud/core/models/chat_conversation.dart';
 import 'package:mafqud/core/models/chat_message.dart';
 import 'package:mafqud/core/providers/locale_controller.dart';
+import 'package:mafqud/core/theme/app_color_tokens.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/core/utils/time_ago.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
@@ -65,25 +66,31 @@ class _PrivateChatPageState extends ConsumerState<PrivateChatPage> {
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         appBar: AppBar(
-          titleSpacing: 0,
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                isAr ? 'محادثة خاصة' : 'Private Message',
-                style: GoogleFonts.cairo(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Text(
-                isAr ? 'تواصل آمن للتحقق من البلاغ' : 'Secure chat for post verification',
-                style: TextStyle(fontSize: 11, color: t.textMuted),
-              ),
-            ],
+          toolbarHeight: 68,
+          backgroundColor: t.brandPrimary,
+          foregroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          centerTitle: true,
+          automaticallyImplyLeading: false,
+          leading: IconButton(
+            tooltip: isAr ? 'رجوع' : 'Back',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: Icon(
+              isAr ? Icons.arrow_forward_rounded : Icons.arrow_back_rounded,
+              color: Colors.white,
+            ),
           ),
-        ),
-        body: Column(
+          title: Text(
+            isAr ? 'الرسائل الخاصة' : 'Private Messages',
+            style: GoogleFonts.tajawal(
+              fontSize: 20,
+              fontWeight: FontWeight.w900,
+              color: Colors.white,
+            ),
+          ),
+        ),        body: Column(
           children: [
             Expanded(
               child: messagesAsync.when(

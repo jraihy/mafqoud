@@ -116,11 +116,10 @@ void main() {
       },
     );
 
-    testWidgets('HomeHeroBanner filters by status and opens new report', (
+    testWidgets('HomeHeroBanner filters by missing and found status', (
       tester,
     ) async {
       PostStatus? selectedStatus;
-      var reported = false;
       final posts = [
         _samplePost('1', PostStatus.missing),
         _samplePost('2', PostStatus.missing),
@@ -134,7 +133,6 @@ void main() {
             isAr: true,
             currentStatusFilter: null,
             onStatusFilterChanged: (s) => selectedStatus = s,
-            onReportNowTap: () => reported = true,
           ),
         ),
       );
@@ -147,9 +145,7 @@ void main() {
 
       await tester.tap(find.text('بلاغات موجودات'));
       expect(selectedStatus, PostStatus.found);
-
-      await tester.tap(find.text('إبلاغ جديد'));
-      expect(reported, isTrue);
+      expect(find.text('إبلاغ جديد'), findsNothing);
     });
 
     testWidgets('HomeSearchAndFilters handles text input and clear', (

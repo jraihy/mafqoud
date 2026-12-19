@@ -97,10 +97,12 @@ class HomeBottomNav extends StatelessWidget {
             Expanded(
               child: _NavItem(
                 index: 2,
-                inactiveIcon: CupertinoIcons.bell,
-                activeIcon: CupertinoIcons.bell_fill,
+                inactiveIcon: CupertinoIcons.chat_bubble,
+                activeIcon: CupertinoIcons.chat_bubble_fill,
+                label: isAr ? 'الدردشة' : 'Chat',
+                /*
                 label: isAr ? 'الإشعارات' : 'Alerts',
-                currentIndex: currentIndex,
+                */ currentIndex: currentIndex,
                 onTap: onTabSelected,
               ),
             ),

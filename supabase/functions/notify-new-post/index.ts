@@ -275,12 +275,25 @@ Deno.serve(async (request) => {
   const authorName = author?.full_name?.trim() || post.reporter_name.trim() ||
     "مستخدم";
   const isMissing = post.status === "missing";
-  const titleAr = isMissing ? "بلاغ مفقود جديد" : "بلاغ عن شيء تم العثور عليه";
-  const titleEn = isMissing ? "New missing report" : "New found report";
-  const bodyAr = isMissing
+  const isAnnouncement = post.status === "announcement";
+  const titleAr = isAnnouncement
+    ? "منشور إداري جديد"
+    : isMissing
+    ? "بلاغ مفقود جديد"
+    : "بلاغ عن شيء تم العثور عليه";
+  const titleEn = isAnnouncement
+    ? "New admin post"
+    : isMissing
+    ? "New missing report"
+    : "New found report";
+  const bodyAr = isAnnouncement
+    ? `${authorName} نشر منشورًا إداريًا: ${post.title}`
+    : isMissing
     ? `${authorName} نشر بلاغًا عن مفقود: ${post.title}`
     : `${authorName} نشر بلاغًا عن شيء تم العثور عليه: ${post.title}`;
-  const bodyEn = isMissing
+  const bodyEn = isAnnouncement
+    ? `${authorName} published an admin post: ${post.title}`
+    : isMissing
     ? `${authorName} posted a missing report: ${post.title}`
     : `${authorName} posted a found report: ${post.title}`;
   const notificationType = post.audience === "community"

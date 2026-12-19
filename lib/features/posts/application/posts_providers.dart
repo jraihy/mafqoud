@@ -107,7 +107,9 @@ final possibleMatchesProvider = FutureProvider.autoDispose
     .family<List<ReportPost>, String>((ref, postId) async {
       final repo = ref.read(postsRepositoryProvider);
       final post = await repo.fetchById(postId);
-      if (post == null) return const [];
+      if (post == null || post.status == PostStatus.announcement) {
+        return const [];
+      }
 
       final keywords = SearchKeywords.forPost(
         title: post.title,

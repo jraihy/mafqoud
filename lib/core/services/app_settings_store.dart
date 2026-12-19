@@ -13,15 +13,17 @@ class AppSettingsStore extends ChangeNotifier {
   static const _kLocale = 'settings_locale';
   static const _kHideEmail = 'settings_hide_email';
   static const _kHidePhone = 'settings_hide_phone';
+  static const _kRememberMe = 'settings_remember_me';
 
   bool notificationsEnabled = true;
   bool soundVibrationEnabled = true;
   bool emailDigestEnabled = false;
   bool locationEnabled = false;
-  bool darkModeEnabled = true;
+  bool darkModeEnabled = false;
   bool hideEmail = false;
   bool hidePhone = false;
-  String localeCode = 'en';
+  bool rememberMe = true;
+  String localeCode = _systemLocaleCode();
 
   SharedPreferences? _prefs;
   bool _loaded = false;
@@ -54,10 +56,11 @@ class AppSettingsStore extends ChangeNotifier {
     soundVibrationEnabled = prefs.getBool(_kSoundVibration) ?? true;
     emailDigestEnabled = prefs.getBool(_kEmailDigest) ?? false;
     locationEnabled = prefs.getBool(_kLocation) ?? false;
-    darkModeEnabled = prefs.getBool(_kDarkMode) ?? true;
+    darkModeEnabled = prefs.getBool(_kDarkMode) ?? false;
     hideEmail = prefs.getBool(_kHideEmail) ?? false;
     hidePhone = prefs.getBool(_kHidePhone) ?? false;
-    localeCode = prefs.getString(_kLocale) ?? 'en';
+    rememberMe = prefs.getBool(_kRememberMe) ?? true;
+    localeCode = prefs.getString(_kLocale) ?? _systemLocaleCode();
     _loaded = true;
     notifyListeners();
   }
@@ -118,6 +121,19 @@ class AppSettingsStore extends ChangeNotifier {
     await _persistBool(_kHidePhone, value);
   }
 
+  Future<void> setRememberMe(bool value) async {
+    if (rememberMe == value) return;
+    rememberMe = value;
+    notifyListeners();
+    await _persistBool(_kRememberMe, value);
+  }
+
   bool get isArabic =>
       localeCode.toLowerCase().split(RegExp('[_-]')).first == 'ar';
+
+  static String _systemLocaleCode() {
+    final languageCode = PlatformDispatcher.instance.locale.languageCode
+        .toLowerCase();
+    return languageCode == 'ar' ? 'ar' : 'en';
+  }
 }

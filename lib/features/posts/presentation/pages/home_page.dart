@@ -16,11 +16,13 @@ import 'package:mafqud/core/utils/time_ago.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/communities/presentation/pages/communities_page.dart';
 import 'package:mafqud/features/communities/presentation/pages/community_statistics_page.dart';
+import 'package:mafqud/features/chat/presentation/pages/conversations_list_page.dart';
 import 'package:mafqud/features/notifications/application/notifications_providers.dart';
 import 'package:mafqud/features/notifications/domain/app_notification.dart';
 import 'package:mafqud/features/posts/application/posts_providers.dart';
 import 'package:mafqud/features/posts/data/moderation_repository.dart';
 import 'package:mafqud/features/posts/presentation/pages/create_post_page.dart';
+import 'package:mafqud/features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'package:mafqud/features/posts/presentation/pages/post_detail_page.dart';
 import 'package:mafqud/features/posts/presentation/pages/summary_page.dart';
 import 'package:mafqud/features/posts/presentation/widgets/home/compact_post_card.dart';
@@ -68,6 +70,12 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
 
   void _onTabChanged(int index) {
     HapticFeedback.selectionClick();
+    if (index == 2) {
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const ConversationsListPage()));
+      return;
+    }
     if (index != 3 && _showProfileSettings) {
       _profilePageKey.currentState?.setSettingsVisible(false);
     }
@@ -96,6 +104,7 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
     _onSearchChanged('');
   }
 
+  // ignore: unused_element
   void _showPostTypeSheet(bool isAr) {
     HapticFeedback.mediumImpact();
     var status = PostStatus.missing;
@@ -460,6 +469,8 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
   Widget build(BuildContext context) {
     final isAr = ref.watch(isArabicProvider);
     final theme = Theme.of(context);
+    final isPlatformAdmin =
+        ref.watch(currentUserProfileProvider).value?.isPlatformAdmin ?? false;
 
     return Directionality(
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
@@ -467,16 +478,23 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
         backgroundColor: theme.scaffoldBackgroundColor,
         appBar: HomeAppBar(
           isAr: isAr,
-          onNotificationTap: () => _onTabChanged(2),
+          onNotificationTap: () {
+            setState(() {
+              _currentTab = 2;
+              _showProfileSettings = false;
+            });
+          },
           onStatsTap: () {
             final page = _currentTab == 1
                 ? const CommunitiesStatisticsPage()
                 : const SummaryPage();
-            Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => page));
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
           },
           isProfileTab: _currentTab == 3,
+          isPlatformAdmin: isPlatformAdmin,
+          onAdminTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AdminDashboardPage()),
+          ),
           isSettingsOpen: _showProfileSettings,
           onSettingsTap: _toggleProfileSettings,
         ),
@@ -491,9 +509,18 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
         ),
         bottomNavigationBar: HomeBottomNav(
           isAr: isAr,
-          currentIndex: _currentTab,
+          currentIndex: _currentTab == 2 ? -1 : _currentTab,
           onTabSelected: _onTabChanged,
-          onMiddleActionTap: () => _showPostTypeSheet(isAr),
+          onMiddleActionTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const CreatePostPage(
+                  postStatus: PostStatus.missing,
+                  category: PostCategory.people,
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -550,7 +577,6 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
                     currentStatusFilter: _statusFilter,
                     onStatusFilterChanged: (status) =>
                         setState(() => _statusFilter = status),
-                    onReportNowTap: () => _showPostTypeSheet(isAr),
                   ),
                   const SizedBox(height: 18),
                   HomeFeedHeader(
@@ -600,7 +626,6 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
                   currentStatusFilter: _statusFilter,
                   onStatusFilterChanged: (status) =>
                       setState(() => _statusFilter = status),
-                  onReportNowTap: () => _showPostTypeSheet(isAr),
                 ),
                 const SizedBox(height: 18),
 

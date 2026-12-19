@@ -26,9 +26,8 @@ class ConversationsListPage extends ConsumerWidget {
           ),
         ),
         body: conversationsAsync.when(
-          loading: () => const Center(
-            child: CircularProgressIndicator(strokeWidth: 2.5),
-          ),
+          loading: () =>
+              const Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
           error: (e, _) => Center(
             child: Text(
               isAr ? 'تعذر تحميل المحادثات.' : 'Couldn\'t load conversations.',
@@ -43,14 +42,12 @@ class ConversationsListPage extends ConsumerWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.forum_outlined,
-                        size: 48,
-                        color: t.textMuted,
-                      ),
+                      Icon(Icons.forum_outlined, size: 48, color: t.textMuted),
                       const SizedBox(height: 12),
                       Text(
-                        isAr ? 'لا توجد محادثات خاصة بعد' : 'No private messages yet',
+                        isAr
+                            ? 'لا توجد محادثات خاصة بعد'
+                            : 'No private messages yet',
                         style: GoogleFonts.cairo(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -74,7 +71,7 @@ class ConversationsListPage extends ConsumerWidget {
             return ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               itemCount: conversations.length,
-              separatorBuilder: (_, __) => Divider(color: t.borderSubtle),
+              separatorBuilder: (_, _) => Divider(color: t.borderSubtle),
               itemBuilder: (context, index) {
                 final conv = conversations[index];
                 return ListTile(
@@ -102,7 +99,9 @@ class ConversationsListPage extends ConsumerWidget {
                   subtitle: Text(
                     conv.lastMessageText.isNotEmpty
                         ? conv.lastMessageText
-                        : (isAr ? 'بدء المحادثة...' : 'Started conversation...'),
+                        : (isAr
+                              ? 'بدء المحادثة...'
+                              : 'Started conversation...'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12, color: t.textMuted),

@@ -11,6 +11,7 @@ import 'package:mafqud/core/services/app_settings_store.dart';
 import 'package:mafqud/core/services/push_notifications_service.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
+import 'package:mafqud/features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'package:mafqud/features/profile/presentation/pages/account_deletion_page.dart';
 import 'package:mafqud/features/profile/presentation/pages/account_security_page.dart';
 import 'package:mafqud/features/profile/presentation/widgets/profile_settings_card.dart';
@@ -139,6 +140,25 @@ class ProfileSuperAdminSection extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ),
+        Divider(height: 1, color: theme.dividerColor),
+        ListTile(
+          leading: _iconBox(context, Icons.dashboard_customize_rounded),
+          title: Text(
+            isAr ? 'فتح لوحة الإدارة' : 'Open admin dashboard',
+            style: GoogleFonts.notoNaskhArabic(
+              fontWeight: FontWeight.w800,
+              fontSize: 14,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          trailing: Icon(
+            isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+            color: t.textMuted,
+          ),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AdminDashboardPage()),
           ),
         ),
       ],

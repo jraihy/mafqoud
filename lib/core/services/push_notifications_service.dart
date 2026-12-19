@@ -33,8 +33,6 @@ class PushNotificationsService {
   bool _listenersRegistered = false;
   String? _loggedInUid;
   Map<String, dynamic>? _pendingNotificationData;
-  bool _verificationDialogShown = false;
-  OnPushSubscriptionChangeObserver? _pushSubscriptionObserver;
 
   bool get isConfigured => _appId.isNotEmpty;
   bool get isInitialized => _initialized;
@@ -51,7 +49,6 @@ class PushNotificationsService {
 
       await OneSignal.initialize(_appId);
       _registerListeners();
-      _registerPushSubscriptionVerificationObserver();
       _initialized = true;
     } catch (error, stackTrace) {
       debugPrint('OneSignal initialization failed: $error');
@@ -159,61 +156,6 @@ class PushNotificationsService {
     if (data != null) {
       _handleNotificationData(data);
     }
-  }
-
-  void _registerPushSubscriptionVerificationObserver() {
-    if (_pushSubscriptionObserver != null) return;
-
-    _pushSubscriptionObserver =
-        (OSPushSubscriptionChangedState stateChanges) {
-      _handlePushSubscriptionId(stateChanges.current.id);
-    };
-
-    OneSignal.User.pushSubscription.addObserver(_pushSubscriptionObserver!);
-    _handlePushSubscriptionId(
-      OneSignal.User.pushSubscription.id,
-    );
-  }
-
-  void _handlePushSubscriptionId(String? id) {
-    final subscriptionId = id?.trim();
-    if (_verificationDialogShown ||
-        subscriptionId == null ||
-        subscriptionId.isEmpty ||
-        subscriptionId.startsWith('local-')) {
-      return;
-    }
-
-    _verificationDialogShown = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final context = rootNavigatorKey.currentContext;
-      if (context == null || !context.mounted) return;
-
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text(
-            'Your OneSignal SDK integration is complete!',
-          ),
-          content: const Text(
-            'You can now send Push Notifications & In-App Messages through '
-            'OneSignal. Tap below to enable push notifications.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                unawaited(
-                  OneSignal.Notifications.requestPermission(false),
-                );
-              },
-              child: const Text('Got it'),
-            ),
-          ],
-        ),
-      );
-    });
   }
 
   void _registerListeners() {

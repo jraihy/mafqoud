@@ -292,7 +292,7 @@ const lightAppColorTokens = AppColorTokens(
   statusWarning: Color(0xFFC99A24),
   statusWarningContainer: Color(0xFFFBF3DC),
   onStatusWarningContainer: Color(0xFFC99A24),
-  surfaceBase: Color(0xFFFAF7F0),
+  surfaceBase: Color(0xFFFFFFFF),
   surfaceCard: Color(0xFFFFFFFF),
   surfaceElevated: Color(0xFFF6F8FC),
   surfaceSunken: Color(0xFFEEF2F8),

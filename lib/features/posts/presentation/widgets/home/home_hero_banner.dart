@@ -12,106 +12,34 @@ class HomeHeroBanner extends StatelessWidget {
     required this.isAr,
     required this.currentStatusFilter,
     required this.onStatusFilterChanged,
-    required this.onReportNowTap,
   });
 
   final List<ReportPost> posts;
   final bool isAr;
   final PostStatus? currentStatusFilter;
   final ValueChanged<PostStatus?> onStatusFilterChanged;
-  final VoidCallback onReportNowTap;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final missingCount =
-        posts.where((p) => p.status == PostStatus.missing).length;
-    final foundCount =
-        posts.where((p) => p.status == PostStatus.found).length;
+    final missingCount = posts
+        .where((p) => p.status == PostStatus.missing)
+        .length;
+    final foundCount = posts.where((p) => p.status == PostStatus.found).length;
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: t.brandPrimary.withValues(alpha: 0.045),
         borderRadius: BorderRadius.circular(26),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isAr ? 'البلاغات النشطة' : 'Live Community Feed',
-                      style: GoogleFonts.notoNaskhArabic(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: t.brandPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      isAr
-                          ? 'معاً لمساعدة الآخرين'
-                          : 'Together to help everyone',
-                      style: GoogleFonts.tajawal(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w900,
-                        color: t.textPrimary,
-                        height: 1.25,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              GestureDetector(
-                onTap: () {
-                  HapticFeedback.mediumImpact();
-                  onReportNowTap();
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 15,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: t.brandPrimary,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.add_rounded,
-                        color: t.brandOnPrimary,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        isAr ? 'إبلاغ جديد' : 'New Report',
-                        style: GoogleFonts.notoNaskhArabic(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: t.brandOnPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
                 child: _QuickStatPill(
-                  label: isAr ? 'مفقودات نشطة' : 'Active Missing',
+                  label: isAr ? 'مفقودات نشطة' : 'Active missing',
                   count: '$missingCount',
                   icon: Icons.search_rounded,
                   accentColor: t.statusUrgent,
@@ -129,7 +57,7 @@ class HomeHeroBanner extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: _QuickStatPill(
-                  label: isAr ? 'بلاغات موجودات' : 'Found Reports',
+                  label: isAr ? 'بلاغات موجودات' : 'Found reports',
                   count: '$foundCount',
                   icon: Icons.check_circle_outline_rounded,
                   accentColor: t.success,
@@ -190,43 +118,28 @@ class _QuickStatPill extends StatelessWidget {
             width: 1.4,
           ),
         ),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
+            Icon(icon, color: accentColor, size: 22),
+            const SizedBox(height: 6),
+            Text(
+              count,
+              style: GoogleFonts.notoNaskhArabic(
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+                color: accentColor,
+                height: 1.1,
               ),
-              child: Icon(icon, color: accentColor, size: 17),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    count,
-                    style: GoogleFonts.notoNaskhArabic(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w900,
-                      color: accentColor,
-                      height: 1.1,
-                    ),
-                  ),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.notoNaskhArabic(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: t.textSecondary,
-                    ),
-                  ),
-                ],
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.notoNaskhArabic(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: t.textSecondary,
               ),
             ),
           ],

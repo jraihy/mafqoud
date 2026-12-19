@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:mafqud/core/models/post_status.dart';
 import 'package:mafqud/core/models/report_post.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/core/utils/time_ago.dart';
@@ -80,9 +79,7 @@ class CompactPostCard extends StatelessWidget {
                         vertical: 3.5,
                       ),
                       decoration: BoxDecoration(
-                        color: post.status == PostStatus.missing
-                            ? t.statusUrgent
-                            : t.success,
+                        color: post.accent(t),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(

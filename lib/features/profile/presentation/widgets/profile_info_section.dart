@@ -76,53 +76,77 @@ class ProfileInfoSection extends StatelessWidget {
             ),
           ),
           Divider(height: 1, color: theme.dividerColor),
-          _InfoTile(
-            label: isAr ? 'رقم الهاتف' : 'Phone Number',
-            value: settings.hidePhone && phone.isNotEmpty
-                ? (isAr ? 'مخفي عن الآخرين' : 'Hidden from public')
-                : _valueOrPlaceholder(phone),
-            icon: Icons.phone_outlined,
-            isLast: false,
-            showToggle: phone.isNotEmpty,
-            hidden: settings.hidePhone,
-            onToggle: () => settings.setHidePhone(!settings.hidePhone),
-          ),
-          _InfoTile(
-            label: isAr ? 'البريد الإلكتروني' : 'Email',
-            value: settings.hideEmail && email.isNotEmpty
-                ? (isAr ? 'مخفي عن الآخرين' : 'Hidden from public')
-                : _valueOrPlaceholder(email),
-            icon: Icons.email_outlined,
-            isLast: false,
-            showToggle: email.isNotEmpty,
-            hidden: settings.hideEmail,
-            onToggle: () => settings.setHideEmail(!settings.hideEmail),
-          ),
-          _InfoTile(
-            label: isAr ? 'المهنة أو الوظيفة' : 'Profession or occupation',
-            value: _valueOrPlaceholder(profession),
-            icon: Icons.work_outline_rounded,
-            isLast: false,
-          ),
-          _InfoTile(
-            label: isAr ? 'العنوان' : 'Address',
-            value: _valueOrPlaceholder(address),
-            icon: Icons.location_on_outlined,
-            isLast: false,
-          ),
-          _InfoTile(
-            label: isAr ? 'المؤهل الدراسي' : 'Education',
-            value: _valueOrPlaceholder(education),
-            icon: Icons.school_outlined,
-            isLast: true,
-          ),
+          ..._addedInfoTiles(),
         ],
       ),
     );
   }
 
-  String _valueOrPlaceholder(String value) =>
-      value.isEmpty ? (isAr ? 'لم يُضف بعد' : 'Not added yet') : value;
+  List<Widget> _addedInfoTiles() {
+    final tiles = <_InfoTile>[];
+
+    void add({
+      required String label,
+      required String value,
+      required IconData icon,
+      bool showToggle = false,
+      bool hidden = false,
+      VoidCallback? onToggle,
+    }) {
+      if (value.trim().isEmpty) return;
+      tiles.add(
+        _InfoTile(
+          label: label,
+          value: hidden
+              ? (isAr ? 'مخفي عن الآخرين' : 'Hidden from public')
+              : value,
+          icon: icon,
+          isLast: false,
+          showToggle: showToggle,
+          hidden: hidden,
+          onToggle: onToggle,
+        ),
+      );
+    }
+
+    add(
+      label: isAr ? 'رقم الهاتف' : 'Phone Number',
+      value: phone,
+      icon: Icons.phone_outlined,
+      showToggle: true,
+      hidden: settings.hidePhone,
+      onToggle: () => settings.setHidePhone(!settings.hidePhone),
+    );
+    add(
+      label: isAr ? 'البريد الإلكتروني' : 'Email',
+      value: email,
+      icon: Icons.email_outlined,
+      showToggle: true,
+      hidden: settings.hideEmail,
+      onToggle: () => settings.setHideEmail(!settings.hideEmail),
+    );
+    add(
+      label: isAr ? 'المهنة أو الوظيفة' : 'Profession or occupation',
+      value: profession,
+      icon: Icons.work_outline_rounded,
+    );
+    add(
+      label: isAr ? 'العنوان' : 'Address',
+      value: address,
+      icon: Icons.location_on_outlined,
+    );
+    add(
+      label: isAr ? 'المؤهل الدراسي' : 'Education',
+      value: education,
+      icon: Icons.school_outlined,
+    );
+
+    if (tiles.isNotEmpty) {
+      final last = tiles.removeLast();
+      tiles.add(last.copyWith(isLast: true));
+    }
+    return tiles;
+  }
 }
 
 class _InfoTile extends StatelessWidget {
@@ -143,6 +167,16 @@ class _InfoTile extends StatelessWidget {
   final bool showToggle;
   final bool hidden;
   final VoidCallback? onToggle;
+
+  _InfoTile copyWith({required bool isLast}) => _InfoTile(
+    label: label,
+    value: value,
+    icon: icon,
+    isLast: isLast,
+    showToggle: showToggle,
+    hidden: hidden,
+    onToggle: onToggle,
+  );
 
   @override
   Widget build(BuildContext context) {

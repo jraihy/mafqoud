@@ -31,6 +31,7 @@ class CreatePostPage extends ConsumerStatefulWidget {
     required this.category,
     this.existingPost,
     this.communityId,
+    this.isAdminAnnouncement = false,
     super.key,
   });
 
@@ -38,6 +39,7 @@ class CreatePostPage extends ConsumerStatefulWidget {
   final PostCategory category;
   final ReportPost? existingPost;
   final String? communityId;
+  final bool isAdminAnnouncement;
 
   @override
   ConsumerState<CreatePostPage> createState() => _CreatePostPageState();
@@ -78,19 +80,24 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
           _phoneController.text.trim().isNotEmpty ||
           _newPhotos.isNotEmpty;
     }
-    return _titleController.text.trim() != existing.title ||
-        _descController.text.trim() != existing.body ||
-        _locationController.text.trim() != existing.location ||
-        _phoneController.text.trim() != existing.phone ||
+    final current = existing;
+    return _titleController.text.trim() != current.title ||
+        _descController.text.trim() != current.body ||
+        _locationController.text.trim() != current.location ||
+        _phoneController.text.trim() != current.phone ||
         _newPhotos.isNotEmpty ||
-        _existingPhotoUrls.length != existing.imageUrls.length ||
-        _geoPoint != existing.geoPoint ||
-        _status != existing.status ||
-        _category != existing.category ||
-        _audience != existing.audience ||
-        _commentsOnly != existing.commentsOnly ||
-        _sharePhone != existing.phone.isNotEmpty;
+        _existingPhotoUrls.length != current.imageUrls.length ||
+        _geoPoint != current.geoPoint ||
+        _status != current.status ||
+        _category != current.category ||
+        _audience != current.audience ||
+        _commentsOnly != current.commentsOnly ||
+        _sharePhone != current.phone.isNotEmpty;
   }
+
+  bool get _isAdminAnnouncement =>
+      widget.isAdminAnnouncement ||
+      widget.existingPost?.status == PostStatus.announcement;
 
   void _onTextChanged() {
     final dirty = _hasUnsavedChanges;
@@ -112,7 +119,9 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
   void initState() {
     super.initState();
     final existing = widget.existingPost;
-    _status = existing?.status ?? widget.postStatus;
+    _status = _isAdminAnnouncement
+        ? PostStatus.announcement
+        : (existing?.status ?? widget.postStatus);
     _category = existing?.category ?? widget.category;
     _audience =
         existing?.audience ??
@@ -137,6 +146,12 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
     _locationController.addListener(_onTextChanged);
     _descController.addListener(_onTextChanged);
     _phoneController.addListener(_onPhoneChanged);
+
+    if (existing == null && (Platform.isAndroid || Platform.isIOS)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _attachCurrentLocation(ref.read(isArabicProvider));
+      });
+    }
   }
 
   @override
@@ -686,9 +701,11 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
         child: Scaffold(
           appBar: AppBar(
             title: Text(
-              widget.existingPost != null
-                  ? (isAr ? 'تعديل البلاغ' : 'Edit Report')
-                  : (isAr ? 'إضافة بلاغ جديد' : 'Add New Report'),
+              _isAdminAnnouncement
+                  ? (isAr ? 'منشور إداري جديد' : 'New Admin Post')
+                  : (widget.existingPost != null
+                      ? (isAr ? 'تعديل البلاغ' : 'Edit Report')
+                      : (isAr ? 'إضافة بلاغ جديد' : 'Add New Report')),
             ),
           ),
           body: ListView(
@@ -699,9 +716,11 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
               _buildStatusCategoryCard(isAr, t),
               const SizedBox(height: AppSpacing.xl),
               AppTextField(
-                label: _category == PostCategory.people
+                label: isAr ? 'عنوان البلاغ' : 'Report title',
+                /*
                     ? (isAr ? 'اسم الشخص' : 'Person name')
                     : (isAr ? 'اسم العنصر' : 'Item name'),
+                */
                 controller: _titleController,
                 prefixIcon: Icons.label_outline,
               ),
@@ -732,7 +751,9 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                   value: _sharePhone,
                   onChanged: (value) => setState(() => _sharePhone = value),
                   title: Text(
-                    isAr ? 'إظهار الرقم للآخرين' : 'Show phone number to others',
+                    isAr
+                        ? 'إظهار الرقم للآخرين'
+                        : 'Show phone number to others',
                     style: GoogleFonts.tajawal(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -1034,8 +1055,9 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       );
     }
 
-    final validValue =
-        joinedCommunities.any((c) => c.id == _communityId) ? _communityId : null;
+    final validValue = joinedCommunities.any((c) => c.id == _communityId)
+        ? _communityId
+        : null;
 
     return DropdownButtonFormField<String>(
       initialValue: validValue,
@@ -1178,6 +1200,7 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (!_isAdminAnnouncement) ...[
           _buildDisclosureHeader(
             title: isAr ? 'حالة البلاغ' : 'Report status',
             summary: _status.label(isAr),
@@ -1210,6 +1233,7 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                   )
                 : const SizedBox.shrink(),
           ),
+          ],
           const SizedBox(height: AppSpacing.md),
           Text(
             isAr ? 'نوع العنصر' : 'Category',

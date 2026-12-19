@@ -8,7 +8,8 @@
 /// entire class of bug: there is only ever one canonical value.
 enum PostStatus {
   missing,
-  found;
+  found,
+  announcement;
 
   String get storageValue => name;
 
@@ -22,5 +23,6 @@ enum PostStatus {
   String label(bool isArabic) => switch (this) {
     PostStatus.missing => isArabic ? 'مفقود' : 'Missing',
     PostStatus.found => isArabic ? 'موجود' : 'Found',
+    PostStatus.announcement => isArabic ? 'منشور إداري' : 'Admin post',
   };
 }

@@ -57,6 +57,8 @@ class AppUser {
 
   bool get isSuperUser => isSuperAdmin || role == 'super_admin';
 
+  bool get isPlatformAdmin => isSuperUser || role == 'admin';
+
   bool get isBannedGrace => accountStatus == 'banned_grace';
 
   int get daysUntilDeletion {

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:mafqud/core/providers/locale_controller.dart';
+import 'package:mafqud/core/services/app_settings_store.dart';
 import 'package:mafqud/core/theme/app_color_tokens.dart';
 import 'package:mafqud/core/theme/app_dimens.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
@@ -24,6 +25,7 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  bool _rememberMe = AppSettingsStore.instance.rememberMe;
 
   @override
   void dispose() {
@@ -48,6 +50,9 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
           password: _passwordController.text,
         );
 
+    if (failure == null) {
+      await AppSettingsStore.instance.setRememberMe(_rememberMe);
+    }
     if (!mounted || failure == null) return;
     ScaffoldMessenger.of(
       context,
@@ -152,11 +157,56 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
                                 ? null
                                 : () => _openForgotPassword(isAr),
                             child: Text(
-                              isAr ? 'هل نسيت كلمة المرور؟' : 'Forgot password?',
+                              isAr
+                                  ? 'هل نسيت كلمة المرور؟'
+                                  : 'Forgot password?',
                             ),
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.sm),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: t.surfaceCard.withValues(alpha: 0.82),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            border: Border.all(
+                              color: _rememberMe
+                                  ? t.brandPrimary.withValues(alpha: 0.45)
+                                  : t.borderSubtle,
+                            ),
+                          ),
+                          child: CheckboxListTile(
+                            contentPadding: const EdgeInsetsDirectional.only(
+                              start: 10,
+                              end: 14,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            value: _rememberMe,
+                            activeColor: t.brandPrimary,
+                            checkColor: t.brandOnPrimary,
+                            onChanged: isAnyLoading
+                                ? null
+                                : (value) => setState(
+                                    () => _rememberMe = value ?? false,
+                                  ),
+                            controlAffinity: ListTileControlAffinity.leading,
+                            title: Text(
+                              isAr ? 'تذكرني' : 'Remember me',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: t.textPrimary,
+                              ),
+                            ),
+                            subtitle: Text(
+                              isAr
+                                  ? 'احفظ تسجيل دخولي للمرات القادمة'
+                                  : 'Keep me signed in on this device',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: t.textMuted,
+                              ),
+                            ),
+                          ),
+                        ),                        const SizedBox(height: AppSpacing.sm),
                         AppButton(
                           label: isAr ? 'تسجيل الدخول' : 'Log In',
                           icon: Icons.arrow_forward_rounded,
@@ -347,6 +397,9 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
     final failure = await ref
         .read(googleSignInControllerProvider.notifier)
         .signIn();
+    if (failure == null) {
+      await AppSettingsStore.instance.setRememberMe(_rememberMe);
+    }
     if (!mounted || failure == null) return;
     ScaffoldMessenger.of(
       context,
@@ -443,10 +496,7 @@ class _LtrEmailFieldState extends State<_LtrEmailField> {
 }
 
 class _ForgotPasswordDialog extends ConsumerStatefulWidget {
-  const _ForgotPasswordDialog({
-    required this.initialEmail,
-    required this.isAr,
-  });
+  const _ForgotPasswordDialog({required this.initialEmail, required this.isAr});
 
   final String initialEmail;
   final bool isAr;

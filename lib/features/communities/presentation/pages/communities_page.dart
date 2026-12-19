@@ -12,6 +12,9 @@ import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/communities/application/communities_providers.dart';
 import 'package:mafqud/features/communities/domain/community.dart';
 import 'package:mafqud/features/communities/presentation/pages/community_detail_page.dart';
+import 'package:mafqud/core/models/report_post.dart';
+import 'package:mafqud/features/posts/application/posts_providers.dart';
+import 'package:mafqud/features/posts/presentation/widgets/post_card.dart';
 import 'package:mafqud/shared/widgets/app_button.dart';
 import 'package:mafqud/shared/widgets/app_text_field.dart';
 
@@ -32,6 +35,7 @@ class MafqudCommunitiesPage extends ConsumerStatefulWidget {
 
 class _MafqudCommunitiesPageState extends ConsumerState<MafqudCommunitiesPage> {
   String _searchQuery = '';
+  bool _showMyCommunitiesOnly = false;
   final _searchController = TextEditingController();
 
   @override
@@ -61,6 +65,7 @@ class _MafqudCommunitiesPageState extends ConsumerState<MafqudCommunitiesPage> {
     final myUid = ref.watch(supabaseUserStreamProvider).value?.id;
     final joinedIds =
         ref.watch(joinedCommunityIdsProvider).value ?? const <String>{};
+    final communityFeedAsync = ref.watch(publicFeedProvider);
 
     return communitiesAsync.when(
       loading: () => Center(
@@ -88,6 +93,7 @@ class _MafqudCommunitiesPageState extends ConsumerState<MafqudCommunitiesPage> {
                   (myUid != null && c.isAdmin(myUid)),
             )
             .toList();
+        final visibleCommunities = _showMyCommunitiesOnly ? joined : filtered;
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(_kPad, 20, _kPad, 100),
@@ -189,9 +195,71 @@ class _MafqudCommunitiesPageState extends ConsumerState<MafqudCommunitiesPage> {
               ),
             ),
             const SizedBox(height: 22),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: GestureDetector(
+                onTap: joined.isEmpty
+                    ? null
+                    : () => setState(
+                        () => _showMyCommunitiesOnly = !_showMyCommunitiesOnly,
+                      ),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _showMyCommunitiesOnly
+                        ? t.brandPrimary
+                        : t.brandPrimary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.groups_rounded,
+                        size: 17,
+                        color: _showMyCommunitiesOnly
+                            ? t.textOnBrand
+                            : t.brandPrimary,
+                      ),
+                      const SizedBox(width: 7),
+                      Text(
+                        isAr ? 'مجتمعاتي' : 'My Communities',
+                        style: GoogleFonts.tajawal(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: _showMyCommunitiesOnly
+                              ? t.textOnBrand
+                              : t.brandPrimary,
+                        ),
+                      ),
+                      if (joined.isNotEmpty) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          '${joined.length}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: _showMyCommunitiesOnly
+                                ? t.textOnBrand
+                                : t.brandPrimary,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
 
             // ── Joined strip ────────────────────────────────────────────
-            if (joined.isNotEmpty && query.isEmpty) ...[
+            if (!_showMyCommunitiesOnly &&
+                joined.isNotEmpty &&
+                query.isEmpty) ...[
               _SectionHeader(
                 title: isAr ? 'مجتمعاتي' : 'My Communities',
                 count: joined.length,
@@ -217,10 +285,10 @@ class _MafqudCommunitiesPageState extends ConsumerState<MafqudCommunitiesPage> {
             ],
 
             // ── Communities list / empty state ──────────────────────────
-            if (filtered.isEmpty)
+            if (visibleCommunities.isEmpty)
               _EmptyState(noneAtAll: all.isEmpty, isAr: isAr)
             else
-              ...filtered.map(
+              ...visibleCommunities.map(
                 (c) => _CommunityCard(
                   key: ValueKey(c.id),
                   community: c,
@@ -229,6 +297,62 @@ class _MafqudCommunitiesPageState extends ConsumerState<MafqudCommunitiesPage> {
                       (myUid != null && c.isAdmin(myUid)),
                 ),
               ),
+            const SizedBox(height: 20),
+            Divider(height: 1, thickness: 1, color: t.borderSubtle),
+            const SizedBox(height: 18),
+            _SectionHeader(
+              title: isAr ? 'Ø¨Ù„Ø§ØºØ§Øª Ø§Ù„Ù…Ø¬ØªÙ…Ø¹Ø§Øª' : 'Community Reports',
+              count: communityFeedAsync.value
+                      ?.where((post) => post.audience == PostAudience.community)
+                      .length ??
+                  0,
+            ),
+            const SizedBox(height: 10),
+            communityFeedAsync.when(
+              loading: () => const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(20),
+                  child: CircularProgressIndicator(strokeWidth: 2.2),
+                ),
+              ),
+              error: (_, _) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 18),
+                child: Text(
+                  isAr
+                      ? 'ØªØ¹Ø°Ø± ØªØ­Ù…ÙŠÙ„ Ø¨Ù„Ø§ØºØ§Øª Ø§Ù„Ù…Ø¬ØªÙ…Ø¹Ø§Øª.'
+                      : 'Couldn\'t load community reports.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: t.textMuted),
+                ),
+              ),
+              data: (posts) {
+                final communityPosts = posts
+                    .where((post) => post.audience == PostAudience.community)
+                    .toList();
+                if (communityPosts.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    child: Text(
+                      isAr
+                          ? 'Ù„Ø§ ØªÙˆØ¬Ø¯ Ø¨Ù„Ø§ØºØ§Øª Ù…Ù†Ø´ÙˆØ±Ø© ÙÙŠ Ù…Ø¬ØªÙ…Ø¹Ø§ØªÙƒ Ø­Ø§Ù„ÙŠÙ‹Ø§.'
+                          : 'No community reports have been posted yet.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: t.textMuted),
+                    ),
+                  );
+                }
+                return Column(
+                  children: communityPosts
+                      .map(
+                        (post) => PostCard(
+                          post: post,
+                          heroTagPrefix: 'communities-feed',
+                        ),
+                      )
+                      .toList(),
+                );
+              },
+            ),
           ],
         );
       },
@@ -573,9 +697,7 @@ class _CreateCommunitySheetState extends ConsumerState<_CreateCommunitySheet> {
   Widget build(BuildContext sheetCtx) {
     final isAr = widget.isAr;
     final t = sheetCtx.tokens;
-    final isSubmitting = ref
-        .watch(createCommunityControllerProvider)
-        .isLoading;
+    final isSubmitting = ref.watch(createCommunityControllerProvider).isLoading;
 
     return Directionality(
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,

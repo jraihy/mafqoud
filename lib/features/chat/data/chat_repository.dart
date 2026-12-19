@@ -24,31 +24,20 @@ class ChatRepository {
     final p2 = ownerUid.compareTo(currentUid) < 0 ? currentUid : ownerUid;
 
     try {
-      final existing = await _client
+      // The unique constraint makes this a single round-trip instead of a
+      // SELECT followed by an INSERT. Only provide the conflict-key columns:
+      // on an existing conversation this leaves its last-message fields intact.
+      final conversation = await _client
           .from('chat_conversations')
-          .select()
-          .eq('post_id', postId)
-          .eq('participant_one_uid', p1)
-          .eq('participant_two_uid', p2)
-          .maybeSingle();
-
-      if (existing != null) {
-        return ChatConversation.fromRow(existing);
-      }
-
-      final created = await _client
-          .from('chat_conversations')
-          .insert({
+          .upsert({
             'post_id': postId,
             'participant_one_uid': p1,
             'participant_two_uid': p2,
-            'last_message_text': '',
-            'last_message_time': DateTime.now().toUtc().toIso8601String(),
-          })
+          }, onConflict: 'post_id,participant_one_uid,participant_two_uid')
           .select()
           .single();
 
-      return ChatConversation.fromRow(created);
+      return ChatConversation.fromRow(conversation);
     } catch (e) {
       debugPrint('ChatRepository.getOrCreateConversation error: $e');
       return null;

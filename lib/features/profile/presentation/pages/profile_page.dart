@@ -299,11 +299,13 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                   if (profile != null) _openEditProfileSheet(isAr, profile);
                 },
               ),
-              const SizedBox(height: _sectionGap),
-              _buildSavedReportsCard(context, isAr),
-              const SizedBox(height: _sectionGap),
-              Divider(height: 1, color: context.tokens.borderSubtle),
-              const SizedBox(height: _sectionGap),
+              const SizedBox(height: 20),
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: context.tokens.borderSubtle,
+              ),
+              const SizedBox(height: 16),
               ProfileMyReportsSection(isAr: isAr),
             ],
           ),
@@ -312,6 +314,8 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
     );
   }
 
+  // Retained for the saved-reports destination, which can be restored later.
+  // ignore: unused_element
   Widget _buildSavedReportsCard(BuildContext context, bool isAr) {
     final theme = Theme.of(context);
     final t = context.tokens;
@@ -327,9 +331,9 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         onTap: () {
           AppFeedback.selection();
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const SavedPostsPage()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const SavedPostsPage()));
         },
         leading: Container(
           width: 40,
@@ -338,11 +342,7 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
             color: t.brandPrimary.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(
-            Icons.bookmark_rounded,
-            color: t.brandPrimary,
-            size: 20,
-          ),
+          child: Icon(Icons.bookmark_rounded, color: t.brandPrimary, size: 20),
         ),
         title: Text(
           isAr ? 'البلاغات المحفوظة' : 'Saved Reports',
@@ -519,7 +519,9 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                         ),
                         const SizedBox(height: 22),
                         Text(
-                          isAr ? 'تعديل البيانات الشخصية' : 'Edit Profile Details',
+                          isAr
+                              ? 'تعديل البيانات الشخصية'
+                              : 'Edit Profile Details',
                           style: GoogleFonts.notoNaskhArabic(
                             fontSize: 19,
                             fontWeight: FontWeight.w800,
@@ -554,7 +556,9 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                         const SizedBox(height: 14),
                         textField(
                           professionController,
-                          isAr ? 'المهنة أو الوظيفة' : 'Profession or occupation',
+                          isAr
+                              ? 'المهنة أو الوظيفة'
+                              : 'Profession or occupation',
                           Icons.work_outline_rounded,
                         ),
                         const SizedBox(height: 14),
@@ -630,7 +634,8 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
 
                                   final success = await sheetRef
                                       .read(
-                                        updateProfileControllerProvider.notifier,
+                                        updateProfileControllerProvider
+                                            .notifier,
                                       )
                                       .submit(
                                         phone: phoneController.text,
@@ -655,7 +660,8 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                                   if (emailChanged) {
                                     final emailFailure = await sheetRef
                                         .read(
-                                          updateProfileControllerProvider.notifier,
+                                          updateProfileControllerProvider
+                                              .notifier,
                                         )
                                         .requestEmailChange(email);
                                     if (!sheetContext.mounted) return;

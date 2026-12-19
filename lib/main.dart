@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_localizations/flutter_localizations.dart' hide GlobalMaterialLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    hide GlobalMaterialLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:forui/forui.dart';
@@ -41,6 +42,10 @@ Future<void> main() async {
       url: SupabaseConfig.url,
       anonKey: SupabaseConfig.anonKey,
     );
+    if (!AppSettingsStore.instance.rememberMe &&
+        Supabase.instance.client.auth.currentSession != null) {
+      await Supabase.instance.client.auth.signOut();
+    }
     runApp(const ProviderScope(child: MafqudApp()));
     unawaited(
       PushNotificationsService.instance.initialize().catchError((
@@ -162,9 +167,7 @@ class _MafqudAppState extends State<MafqudApp> with WidgetsBindingObserver {
       _passwordRecoveryPending = false;
       _isRecoveryPageOpen = true;
       navigator
-          .push(
-            MaterialPageRoute(builder: (_) => const PasswordRecoveryPage()),
-          )
+          .push(MaterialPageRoute(builder: (_) => const PasswordRecoveryPage()))
           .whenComplete(() {
             _isRecoveryPageOpen = false;
           });

@@ -757,10 +757,6 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                 _buildContactSection(post, isAr, t, isOwner),
                 const SizedBox(height: AppSpacing.md),
               ],
-              if (!isOwner) ...[
-                _buildPrivateChatCard(post, isAr, t),
-                const SizedBox(height: AppSpacing.md),
-              ],
               _buildOwnershipClaimSection(post, isAr, t, isOwner),
               const SizedBox(height: AppSpacing.md),
               _buildPossibleMatches(post, isAr, t),
@@ -768,11 +764,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
             ],
           ),
         ),
-        _buildCommentInput(
-          isAr,
-          t,
-          canComment: !post.resolution.isClosed,
-        ),
+        if (!isOwner) _buildPrivateChatFab(post, isAr, t),
       ],
     );
   }
@@ -872,8 +864,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
             children: [
               _circleIcon(Icons.link_rounded, () {
                 HapticFeedback.lightImpact();
-                final postUrl =
-                    'https://mafqoud-81185.web.app/post/${post.id}';
+                final postUrl = 'https://mafqoud-81185.web.app/post/${post.id}';
                 Clipboard.setData(ClipboardData(text: postUrl));
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -890,8 +881,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
               _circleIcon(Icons.share_outlined, () {
                 HapticFeedback.lightImpact();
                 final box = context.findRenderObject() as RenderBox?;
-                final postUrl =
-                    'https://mafqoud-81185.web.app/post/${post.id}';
+                final postUrl = 'https://mafqoud-81185.web.app/post/${post.id}';
                 final locationLine = post.location.isNotEmpty
                     ? (isAr
                           ? '📍 الموقع: ${post.location}\n'
@@ -1494,9 +1484,8 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
   ) {
     if (isOwner) {
       final claimsAsync = ref.watch(postClaimsProvider(post.id));
-      final pendingClaims = claimsAsync.value
-              ?.where((c) => c.status.isPending)
-              .toList() ??
+      final pendingClaims =
+          claimsAsync.value?.where((c) => c.status.isPending).toList() ??
           const [];
 
       if (pendingClaims.isEmpty) return const SizedBox.shrink();
@@ -1600,7 +1589,11 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
           ),
           child: Row(
             children: [
-              Icon(Icons.hourglass_top_rounded, color: t.statusWarning, size: 24),
+              Icon(
+                Icons.hourglass_top_rounded,
+                color: t.statusWarning,
+                size: 24,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -1655,7 +1648,6 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
         );
 
       case OwnershipClaimStatus.none:
-      default:
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -1675,7 +1667,11 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                       color: t.brandPrimary.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(Icons.back_hand_rounded, color: t.brandPrimary, size: 18),
+                    child: Icon(
+                      Icons.back_hand_rounded,
+                      color: t.brandPrimary,
+                      size: 18,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -1706,14 +1702,21 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                 onPressed: () => _showSubmitClaimSheet(post, isAr, t),
                 icon: const Icon(Icons.verified_user_outlined, size: 16),
                 label: Text(
-                  isAr ? 'أنا صاحبه - المطالبة بالملكية' : 'I am the owner - Claim item',
-                  style: GoogleFonts.cairo(fontWeight: FontWeight.w800, fontSize: 13),
+                  isAr
+                      ? 'أنا صاحبه - المطالبة بالملكية'
+                      : 'I am the owner - Claim item',
+                  style: GoogleFonts.cairo(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
                 ),
                 style: ElevatedButton.styleFrom(
                   minimumSize: const Size.fromHeight(44),
                   backgroundColor: t.brandPrimary,
                   foregroundColor: t.brandOnPrimary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ],
@@ -1782,7 +1785,10 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                     onPressed: isSubmitting
                         ? null
                         : () async {
-                            final myUid = ref.read(supabaseUserStreamProvider).value?.id;
+                            final myUid = ref
+                                .read(supabaseUserStreamProvider)
+                                .value
+                                ?.id;
                             if (myUid == null) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
@@ -1811,11 +1817,11 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                                 content: Text(
                                   ok
                                       ? (isAr
-                                          ? 'تم إرسال طلب المطالبة بالملكية للناشر بنجاح!'
-                                          : 'Ownership claim sent successfully!')
+                                            ? 'تم إرسال طلب المطالبة بالملكية للناشر بنجاح!'
+                                            : 'Ownership claim sent successfully!')
                                       : (isAr
-                                          ? 'تعذر إرسال طلب المطالبة.'
-                                          : 'Failed to send claim.'),
+                                            ? 'تعذر إرسال طلب المطالبة.'
+                                            : 'Failed to send claim.'),
                                 ),
                                 backgroundColor: ok ? t.success : t.danger,
                               ),
@@ -1825,7 +1831,9 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                       minimumSize: const Size.fromHeight(46),
                       backgroundColor: t.brandPrimary,
                       foregroundColor: t.brandOnPrimary,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
                     child: isSubmitting
                         ? SizedBox(
@@ -1838,7 +1846,10 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                           )
                         : Text(
                             isAr ? 'إرسال طلب إثبات الملكية' : 'Submit Claim',
-                            style: GoogleFonts.cairo(fontWeight: FontWeight.w800, fontSize: 14),
+                            style: GoogleFonts.cairo(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                            ),
                           ),
                   ),
                 ],
@@ -1861,7 +1872,9 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
           builder: (context, sheetRef, _) {
             final claimsAsync = sheetRef.watch(postClaimsProvider(post.id));
             final claims = claimsAsync.value ?? const [];
-            final pendingClaims = claims.where((c) => c.status.isPending).toList();
+            final pendingClaims = claims
+                .where((c) => c.status.isPending)
+                .toList();
 
             return SafeArea(
               child: Padding(
@@ -1884,7 +1897,9 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                         padding: const EdgeInsets.symmetric(vertical: 20),
                         child: Center(
                           child: Text(
-                            isAr ? 'لا توجد مطالبات معلقة حالياً' : 'No pending claims',
+                            isAr
+                                ? 'لا توجد مطالبات معلقة حالياً'
+                                : 'No pending claims',
                             style: TextStyle(color: t.textMuted),
                           ),
                         ),
@@ -1893,14 +1908,17 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                       ListView.separated(
                         shrinkWrap: true,
                         itemCount: pendingClaims.length,
-                        separatorBuilder: (_, __) => Divider(color: t.borderSubtle),
+                        separatorBuilder: (_, _) =>
+                            Divider(color: t.borderSubtle),
                         itemBuilder: (context, index) {
                           final claim = pendingClaims[index];
                           return ListTile(
                             contentPadding: EdgeInsets.zero,
                             title: Text(
                               isAr ? 'مطالبة بالملكية' : 'Ownership Claim',
-                              style: GoogleFonts.tajawal(fontWeight: FontWeight.w800),
+                              style: GoogleFonts.tajawal(
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                             subtitle: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1908,13 +1926,19 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                                 if (claim.proofNote.isNotEmpty) ...[
                                   Text(
                                     '«${claim.proofNote}»',
-                                    style: TextStyle(fontSize: 12, color: t.textPrimary),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: t.textPrimary,
+                                    ),
                                   ),
                                   const SizedBox(height: 2),
                                 ],
                                 Text(
                                   timeAgoLabel(claim.createdAt, isArabic: isAr),
-                                  style: TextStyle(fontSize: 11, color: t.textMuted),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: t.textMuted,
+                                  ),
                                 ),
                               ],
                             ),
@@ -1925,26 +1949,40 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: t.success,
                                     foregroundColor: t.brandOnPrimary,
-                                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
                                   ),
                                   onPressed: () async {
                                     final ok = await sheetRef
-                                        .read(ownershipClaimControllerProvider.notifier)
+                                        .read(
+                                          ownershipClaimControllerProvider
+                                              .notifier,
+                                        )
                                         .approveAndHandover(claim);
                                     if (!sheetContext.mounted) return;
                                     if (ok) Navigator.pop(sheetContext);
                                   },
                                   child: Text(
                                     isAr ? 'تأكيد التسليم ✅' : 'Approve ✅',
-                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 4),
                                 IconButton(
-                                  icon: const Icon(Icons.cancel_rounded, color: Colors.red),
+                                  icon: const Icon(
+                                    Icons.cancel_rounded,
+                                    color: Colors.red,
+                                  ),
                                   onPressed: () async {
                                     await sheetRef
-                                        .read(ownershipClaimControllerProvider.notifier)
+                                        .read(
+                                          ownershipClaimControllerProvider
+                                              .notifier,
+                                        )
                                         .rejectClaim(claim.id);
                                   },
                                 ),
@@ -1963,6 +2001,81 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     );
   }
 
+  Widget _buildPrivateChatFab(ReportPost post, bool isAr, AppColorTokens t) {
+    return SafeArea(
+      top: false,
+      child: Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Material(
+            color: t.brandPrimary,
+            elevation: 6,
+            shadowColor: t.brandPrimary.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(28),
+            child: InkWell(
+              onTap: () => _openPrivateChat(post, isAr),
+              borderRadius: BorderRadius.circular(28),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 16, 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    PostAuthorAvatar(
+                      photoUrl: post.authorPhotoUrl,
+                      tokens: t,
+                      radius: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      isAr ? 'مراسلة الناشر' : 'Message author',
+                      style: GoogleFonts.tajawal(
+                        color: t.textOnBrand,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Icon(
+                      Icons.chat_bubble_outline_rounded,
+                      color: t.textOnBrand,
+                      size: 18,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openPrivateChat(ReportPost post, bool isAr) async {
+    HapticFeedback.lightImpact();
+    final myUid = ref.read(supabaseUserStreamProvider).value?.id;
+    if (myUid == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'يرجى تسجيل الدخول أولاً للمراسلة الخاصة.'
+                : 'Please sign in to send a private message.',
+          ),
+        ),
+      );
+      return;
+    }
+    final conv = await ref
+        .read(chatControllerProvider.notifier)
+        .openOrCreateConversation(postId: post.id, ownerUid: post.ownerUid);
+    if (!mounted || conv == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => PrivateChatPage(conversation: conv)),
+    );
+  }
+
+  // ignore: unused_element
   Widget _buildPrivateChatCard(ReportPost post, bool isAr, AppColorTokens t) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1980,7 +2093,9 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  isAr ? 'التحقق عبر الرسائل الخاصة' : 'Private Verification Chat',
+                  isAr
+                      ? 'التحقق عبر الرسائل الخاصة'
+                      : 'Private Verification Chat',
                   style: GoogleFonts.tajawal(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
@@ -2030,7 +2145,10 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
             icon: const Icon(Icons.chat_outlined, size: 16),
             label: Text(
               isAr ? 'مراسلة الناشر خاص' : 'Private Message Author',
-              style: GoogleFonts.cairo(fontWeight: FontWeight.w800, fontSize: 13),
+              style: GoogleFonts.cairo(
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+              ),
             ),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(42),
@@ -2052,10 +2170,8 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
   ) {
     if (isOwner) {
       final requestsAsync = ref.watch(postContactRequestsProvider(post.id));
-      final pendingCount = requestsAsync.value
-              ?.where((r) => r.status.isPending)
-              .length ??
-          0;
+      final pendingCount =
+          requestsAsync.value?.where((r) => r.status.isPending).length ?? 0;
 
       return Column(
         children: [
@@ -2066,15 +2182,24 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
               onTap: () => _showOwnerContactRequestsSheet(post, isAr, t),
               borderRadius: BorderRadius.circular(14),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: t.brandPrimary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: t.brandPrimary.withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: t.brandPrimary.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.phone_locked_rounded, color: t.brandPrimary, size: 20),
+                    Icon(
+                      Icons.phone_locked_rounded,
+                      color: t.brandPrimary,
+                      size: 20,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -2088,7 +2213,11 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                         ),
                       ),
                     ),
-                    Icon(Icons.arrow_forward_ios_rounded, size: 14, color: t.brandPrimary),
+                    Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 14,
+                      color: t.brandPrimary,
+                    ),
                   ],
                 ),
               ),
@@ -2115,14 +2244,20 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
           ),
           child: Row(
             children: [
-              Icon(Icons.hourglass_top_rounded, color: t.statusWarning, size: 24),
+              Icon(
+                Icons.hourglass_top_rounded,
+                color: t.statusWarning,
+                size: 24,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isAr ? 'طلب التواصل قيد الانتظار' : 'Contact request pending',
+                      isAr
+                          ? 'طلب التواصل قيد الانتظار'
+                          : 'Contact request pending',
                       style: GoogleFonts.tajawal(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w800,
@@ -2168,7 +2303,6 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
         );
 
       case ContactRequestStatus.none:
-      default:
         final isSending = ref.watch(contactRequestControllerProvider).isLoading;
         return Container(
           padding: const EdgeInsets.all(16),
@@ -2189,7 +2323,11 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                       color: t.brandPrimary.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(Icons.phone_locked_rounded, color: t.brandPrimary, size: 18),
+                    child: Icon(
+                      Icons.phone_locked_rounded,
+                      color: t.brandPrimary,
+                      size: 18,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -2221,7 +2359,10 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                     ? null
                     : () async {
                         HapticFeedback.mediumImpact();
-                        final myUid = ref.read(supabaseUserStreamProvider).value?.id;
+                        final myUid = ref
+                            .read(supabaseUserStreamProvider)
+                            .value
+                            ?.id;
                         if (myUid == null) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
@@ -2236,18 +2377,21 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                         }
                         final ok = await ref
                             .read(contactRequestControllerProvider.notifier)
-                            .sendRequest(postId: post.id, ownerUid: post.ownerUid);
+                            .sendRequest(
+                              postId: post.id,
+                              ownerUid: post.ownerUid,
+                            );
                         if (!mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
                               ok
                                   ? (isAr
-                                      ? 'تم إرسال طلب التواصل بنجاح!'
-                                      : 'Contact request sent successfully!')
+                                        ? 'تم إرسال طلب التواصل بنجاح!'
+                                        : 'Contact request sent successfully!')
                                   : (isAr
-                                      ? 'تعذر إرسال طلب التواصل.'
-                                      : 'Failed to send contact request.'),
+                                        ? 'تعذر إرسال طلب التواصل.'
+                                        : 'Failed to send contact request.'),
                             ),
                             backgroundColor: ok ? t.success : t.danger,
                           ),
@@ -2265,11 +2409,16 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                     : const Icon(Icons.send_rounded, size: 16),
                 label: Text(
                   isAr ? 'طلب إظهار رقم الهاتف' : 'Request Contact Phone',
-                  style: GoogleFonts.cairo(fontWeight: FontWeight.w800, fontSize: 13),
+                  style: GoogleFonts.cairo(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
                 ),
                 style: ElevatedButton.styleFrom(
                   minimumSize: const Size.fromHeight(44),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ],
@@ -2278,7 +2427,11 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     }
   }
 
-  void _showOwnerContactRequestsSheet(ReportPost post, bool isAr, AppColorTokens t) {
+  void _showOwnerContactRequestsSheet(
+    ReportPost post,
+    bool isAr,
+    AppColorTokens t,
+  ) {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -2287,9 +2440,13 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
       builder: (sheetContext) {
         return Consumer(
           builder: (context, sheetRef, _) {
-            final requestsAsync = sheetRef.watch(postContactRequestsProvider(post.id));
+            final requestsAsync = sheetRef.watch(
+              postContactRequestsProvider(post.id),
+            );
             final requests = requestsAsync.value ?? const [];
-            final pendingRequests = requests.where((r) => r.status.isPending).toList();
+            final pendingRequests = requests
+                .where((r) => r.status.isPending)
+                .toList();
 
             return SafeArea(
               child: Padding(
@@ -2299,7 +2456,9 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isAr ? 'طلبات التواصل لكشف رقم الهاتف' : 'Contact Requests',
+                      isAr
+                          ? 'طلبات التواصل لكشف رقم الهاتف'
+                          : 'Contact Requests',
                       style: GoogleFonts.tajawal(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
@@ -2312,7 +2471,9 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                         padding: const EdgeInsets.symmetric(vertical: 20),
                         child: Center(
                           child: Text(
-                            isAr ? 'لا توجد طلبات معلقة حالياً' : 'No pending requests',
+                            isAr
+                                ? 'لا توجد طلبات معلقة حالياً'
+                                : 'No pending requests',
                             style: TextStyle(color: t.textMuted),
                           ),
                         ),
@@ -2321,27 +2482,39 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                       ListView.separated(
                         shrinkWrap: true,
                         itemCount: pendingRequests.length,
-                        separatorBuilder: (_, __) => Divider(color: t.borderSubtle),
+                        separatorBuilder: (_, _) =>
+                            Divider(color: t.borderSubtle),
                         itemBuilder: (context, index) {
                           final req = pendingRequests[index];
                           return ListTile(
                             contentPadding: EdgeInsets.zero,
                             title: Text(
                               isAr ? 'طلب إظهار رقم الهاتف' : 'Contact Request',
-                              style: GoogleFonts.tajawal(fontWeight: FontWeight.w700),
+                              style: GoogleFonts.tajawal(
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                             subtitle: Text(
                               timeAgoLabel(req.createdAt, isArabic: isAr),
-                              style: TextStyle(fontSize: 11, color: t.textMuted),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: t.textMuted,
+                              ),
                             ),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  icon: const Icon(Icons.check_circle_rounded, color: Colors.green),
+                                  icon: const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: Colors.green,
+                                  ),
                                   onPressed: () async {
                                     await sheetRef
-                                        .read(contactRequestControllerProvider.notifier)
+                                        .read(
+                                          contactRequestControllerProvider
+                                              .notifier,
+                                        )
                                         .updateStatus(
                                           requestId: req.id,
                                           status: ContactRequestStatus.approved,
@@ -2349,10 +2522,16 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                                   },
                                 ),
                                 IconButton(
-                                  icon: const Icon(Icons.cancel_rounded, color: Colors.red),
+                                  icon: const Icon(
+                                    Icons.cancel_rounded,
+                                    color: Colors.red,
+                                  ),
                                   onPressed: () async {
                                     await sheetRef
-                                        .read(contactRequestControllerProvider.notifier)
+                                        .read(
+                                          contactRequestControllerProvider
+                                              .notifier,
+                                        )
                                         .updateStatus(
                                           requestId: req.id,
                                           status: ContactRequestStatus.rejected,
@@ -2692,11 +2871,11 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                 ),
               ),
               const Spacer(),
-              if (!post.resolution.isClosed)
+              if (!post.resolution.isClosed && !isOwner)
                 InkWell(
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                   onTap: () {
-                    HapticFeedback.lightImpact();
+                    HapticFeedback.selectionClick();
                     setState(() => _asClue = true);
                     _commentFocus.requestFocus();
                   },
@@ -2784,6 +2963,8 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
               );
             },
           ),
+          const SizedBox(height: 8),
+          _buildCommentInput(isAr, t, canComment: !post.resolution.isClosed),
         ],
       ),
     );
@@ -3003,109 +3184,91 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     required bool canComment,
   }) {
     final isSending = ref.watch(addCommentControllerProvider).isLoading;
-    return SafeArea(
-      top: false,
-      child: Container(
-        decoration: BoxDecoration(
-          color: t.surfaceCard,
-          border: Border(top: BorderSide(color: t.borderSubtle)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_asClue)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                color: t.statusUrgentContainer,
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.lightbulb_rounded,
-                      size: 16,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_asClue)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            color: t.statusUrgentContainer,
+            child: Row(
+              children: [
+                Icon(Icons.lightbulb_rounded, size: 16, color: t.statusUrgent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    isAr
+                        ? 'أنت تكتب معلومة / طرف خيط مهم لهذا البلاغ'
+                        : 'Writing an important lead for this report',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                       color: t.statusUrgent,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        isAr
-                            ? 'أنت تكتب معلومة / طرف خيط مهم لهذا البلاغ'
-                            : 'Writing an important lead for this report',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: t.statusUrgent,
-                        ),
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () => setState(() => _asClue = false),
-                      child: Icon(
-                        Icons.close_rounded,
-                        size: 18,
-                        color: t.statusUrgent,
-                      ),
-                    ),
-                  ],
+                  ),
+                ),
+                InkWell(
+                  onTap: () => setState(() => _asClue = false),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: t.statusUrgent,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _commentController,
+                  focusNode: _commentFocus,
+                  enabled: canComment,
+                  onSubmitted: canComment
+                      ? (_) {
+                          if (isSending) return;
+                          _addComment(isAr);
+                        }
+                      : null,
+                  decoration: InputDecoration(
+                    hintText: canComment
+                        ? (_asClue
+                              ? (isAr
+                                    ? 'اكتب المعلومة أو المكان بالتفصيل...'
+                                    : 'Type details of the clue/lead...')
+                              : (isAr ? 'أضف تعليقًا...' : 'Add a comment...'))
+                        : (isAr
+                              ? 'التعليقات مغلقة لأن البلاغ مكتمل.'
+                              : 'Comments are closed for this report.'),
+                  ),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _commentController,
-                      focusNode: _commentFocus,
-                      enabled: canComment,
-                      onSubmitted: canComment
-                          ? (_) {
-                              if (isSending) return;
-                              _addComment(isAr);
-                            }
-                          : null,
-                      decoration: InputDecoration(
-                        hintText: canComment
-                            ? (_asClue
-                                  ? (isAr
-                                        ? 'اكتب المعلومة أو المكان بالتفصيل...'
-                                        : 'Type details of the clue/lead...')
-                                  : (isAr
-                                        ? 'أضف تعليقًا...'
-                                        : 'Add a comment...'))
-                            : (isAr
-                                  ? 'التعليقات مغلقة لأن البلاغ مكتمل.'
-                                  : 'Comments are closed for this report.'),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    onPressed: isSending || !canComment
-                        ? null
-                        : () {
-                            HapticFeedback.lightImpact();
-                            _addComment(isAr);
-                          },
-                    icon: isSending
-                        ? SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: t.brandPrimary,
-                            ),
-                          )
-                        : Icon(Icons.send_rounded, color: t.brandPrimary),
-                  ),
-                ],
+              const SizedBox(width: 8),
+              IconButton(
+                onPressed: isSending || !canComment
+                    ? null
+                    : () {
+                        HapticFeedback.lightImpact();
+                        _addComment(isAr);
+                      },
+                icon: isSending
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: t.brandPrimary,
+                        ),
+                      )
+                    : Icon(Icons.send_rounded, color: t.brandPrimary),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

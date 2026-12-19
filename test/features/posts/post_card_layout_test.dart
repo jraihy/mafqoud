@@ -32,7 +32,11 @@ void main() {
     );
 
     await _pumpPostCard(tester, post: post, userId: 'other-user');
-    expect(find.byIcon(Icons.more_vert_rounded), findsNothing);
+    await tester.tap(find.byIcon(Icons.more_vert_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Report post'), findsOneWidget);
+    expect(find.text('Edit report'), findsNothing);
+    expect(find.text('Delete report'), findsNothing);
 
     await _pumpPostCard(tester, post: post, userId: 'owner-1');
     final menuButton = find.byIcon(Icons.more_vert_rounded);
@@ -104,7 +108,7 @@ void main() {
       lessThan(tester.getTopLeft(title).dy),
     );
     expect(tester.getTopLeft(title).dy, lessThan(tester.getTopLeft(image).dy));
-    expect(tester.widget<Image>(image).fit, BoxFit.contain);
+    expect(tester.widget<Image>(image).fit, BoxFit.cover);
     expect(
       tester.getTopLeft(find.byIcon(CupertinoIcons.bookmark)).dy,
       greaterThan(tester.getTopLeft(image).dy),

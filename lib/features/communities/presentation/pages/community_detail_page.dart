@@ -30,15 +30,22 @@ class CommunityDetailPage extends ConsumerWidget {
     final communityAsync = ref.watch(communityByIdProvider(communityId));
     final community = communityAsync.value;
     final myUid = ref.watch(supabaseUserStreamProvider).value?.id;
-    final isSuper = ref.watch(currentUserProfileProvider).value?.isSuperUser ?? false;
+    final isSuper =
+        ref.watch(currentUserProfileProvider).value?.isSuperUser ?? false;
     final isDeleting = ref.watch(deleteCommunityControllerProvider).isLoading;
-    final canDelete = community != null && myUid != null && (community.creatorUid == myUid || isSuper);
+    final canDelete =
+        community != null &&
+        myUid != null &&
+        (community.creatorUid == myUid || isSuper);
 
     return Directionality(
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(community?.name ?? '', style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w800)),
+          title: Text(
+            community?.name ?? '',
+            style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w800),
+          ),
           backgroundColor: theme.cardTheme.color ?? theme.colorScheme.surface,
           foregroundColor: theme.colorScheme.onSurface,
           elevation: 0,
@@ -57,10 +64,18 @@ class CommunityDetailPage extends ConsumerWidget {
             if (canDelete)
               PopupMenuButton<String>(
                 enabled: !isDeleting,
-                icon: Icon(Icons.more_vert_rounded, color: theme.colorScheme.onSurface),
+                icon: Icon(
+                  Icons.more_vert_rounded,
+                  color: theme.colorScheme.onSurface,
+                ),
                 onSelected: (value) {
                   if (value == 'delete' && !isDeleting) {
-                    confirmDeleteCommunity(context: context, ref: ref, community: community, isAr: isAr);
+                    confirmDeleteCommunity(
+                      context: context,
+                      ref: ref,
+                      community: community,
+                      isAr: isAr,
+                    );
                   }
                 },
                 itemBuilder: (context) {
@@ -71,11 +86,18 @@ class CommunityDetailPage extends ConsumerWidget {
                       enabled: !isDeleting,
                       child: Row(
                         children: [
-                          Icon(Icons.delete_outline_rounded, color: t.danger, size: 20),
+                          Icon(
+                            Icons.delete_outline_rounded,
+                            color: t.danger,
+                            size: 20,
+                          ),
                           const SizedBox(width: 8),
                           Text(
                             isAr ? 'حذف المجتمع' : 'Delete Community',
-                            style: GoogleFonts.notoNaskhArabic(color: t.danger, fontWeight: FontWeight.w700),
+                            style: GoogleFonts.notoNaskhArabic(
+                              color: t.danger,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ],
                       ),
@@ -94,7 +116,9 @@ class CommunityDetailPage extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    isAr ? 'تعذر تحميل المجتمع.' : "Couldn't load this community.",
+                    isAr
+                        ? 'تعذر تحميل المجتمع.'
+                        : "Couldn't load this community.",
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
@@ -110,7 +134,13 @@ class CommunityDetailPage extends ConsumerWidget {
           ),
           data: (community) {
             if (community == null) {
-              return Center(child: Text(isAr ? 'هذا المجتمع لم يعد متاحًا.' : 'This community is no longer available.'));
+              return Center(
+                child: Text(
+                  isAr
+                      ? 'هذا المجتمع لم يعد متاحًا.'
+                      : 'This community is no longer available.',
+                ),
+              );
             }
             return _Body(community: community, isAr: isAr);
           },
@@ -138,7 +168,9 @@ class CommunityDetailPage extends ConsumerWidget {
                 .isLoading;
             return AlertDialog(
               backgroundColor: t.surfaceCard,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
               title: Row(
                 children: [
                   Icon(Icons.warning_amber_rounded, color: t.danger, size: 24),
@@ -146,7 +178,11 @@ class CommunityDetailPage extends ConsumerWidget {
                   Flexible(
                     child: Text(
                       isAr ? 'حذف المجتمع' : 'Delete Community',
-                      style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w800, fontSize: 17, color: t.textPrimary),
+                      style: GoogleFonts.notoNaskhArabic(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 17,
+                        color: t.textPrimary,
+                      ),
                     ),
                   ),
                 ],
@@ -155,30 +191,49 @@ class CommunityDetailPage extends ConsumerWidget {
                 isAr
                     ? 'هل أنت متأكد من حذف مجتمع "${community.name}" نهائياً؟ سيتم إلغاء المجتمع ولن يتمكن الأعضاء من الوصول إليه.'
                     : 'Are you sure you want to permanently delete "${community.name}"? This action cannot be undone.',
-                style: GoogleFonts.notoNaskhArabic(fontSize: 13.5, color: t.textSecondary, height: 1.5),
+                style: GoogleFonts.notoNaskhArabic(
+                  fontSize: 13.5,
+                  color: t.textSecondary,
+                  height: 1.5,
+                ),
               ),
               actions: [
                 TextButton(
-                  onPressed: isDeleting ? null : () => Navigator.of(dialogContext).pop(),
-                  child: Text(isAr ? 'إلغاء' : 'Cancel', style: GoogleFonts.notoNaskhArabic(color: t.textMuted, fontWeight: FontWeight.bold)),
+                  onPressed: isDeleting
+                      ? null
+                      : () => Navigator.of(dialogContext).pop(),
+                  child: Text(
+                    isAr ? 'إلغاء' : 'Cancel',
+                    style: GoogleFonts.notoNaskhArabic(
+                      color: t.textMuted,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: t.danger,
                     foregroundColor: t.textOnBrand,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                   onPressed: isDeleting
                       ? null
                       : () async {
                           Navigator.of(dialogContext).pop();
-                          final scaffoldMessenger = ScaffoldMessenger.of(context);
+                          final scaffoldMessenger = ScaffoldMessenger.of(
+                            context,
+                          );
                           final navigator = Navigator.of(context);
 
                           HapticFeedback.mediumImpact();
                           final success = await ref
                               .read(deleteCommunityControllerProvider.notifier)
-                              .deleteCommunity(communityId: community.id, imageUrl: community.imageUrl);
+                              .deleteCommunity(
+                                communityId: community.id,
+                                imageUrl: community.imageUrl,
+                              );
 
                           if (success) {
                             if (context.mounted && navigator.canPop()) {
@@ -186,20 +241,33 @@ class CommunityDetailPage extends ConsumerWidget {
                             }
                             scaffoldMessenger.showSnackBar(
                               SnackBar(
-                                content: Text(isAr ? 'تم حذف المجتمع بنجاح' : 'Community deleted successfully'),
+                                content: Text(
+                                  isAr
+                                      ? 'تم حذف المجتمع بنجاح'
+                                      : 'Community deleted successfully',
+                                ),
                                 backgroundColor: t.success,
                               ),
                             );
                           } else {
                             scaffoldMessenger.showSnackBar(
                               SnackBar(
-                                content: Text(isAr ? 'تعذر حذف المجتمع. تأكد من صلاحياتك.' : 'Failed to delete community.'),
+                                content: Text(
+                                  isAr
+                                      ? 'تعذر حذف المجتمع. تأكد من صلاحياتك.'
+                                      : 'Failed to delete community.',
+                                ),
                                 backgroundColor: t.danger,
                               ),
                             );
                           }
                         },
-                  child: Text(isAr ? 'تأكيد الحذف' : 'Delete', style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w800)),
+                  child: Text(
+                    isAr ? 'تأكيد الحذف' : 'Delete',
+                    style: GoogleFonts.notoNaskhArabic(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
               ],
             );
@@ -220,7 +288,8 @@ class _Body extends ConsumerStatefulWidget {
   ConsumerState<_Body> createState() => _BodyState();
 }
 
-class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixin {
+class _BodyState extends ConsumerState<_Body>
+    with SingleTickerProviderStateMixin {
   late final TabController _tabController;
 
   @override
@@ -241,7 +310,8 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
     final isAr = widget.isAr;
     final community = widget.community;
     final myUid = ref.watch(supabaseUserStreamProvider).value?.id;
-    final isSuper = ref.watch(currentUserProfileProvider).value?.isSuperUser ?? false;
+    final isSuper =
+        ref.watch(currentUserProfileProvider).value?.isSuperUser ?? false;
     final isCreator = myUid != null && community.creatorUid == myUid;
     final canDelete = myUid != null && (isCreator || isSuper);
     final isDeleting = ref.watch(deleteCommunityControllerProvider).isLoading;
@@ -282,8 +352,12 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
                 const SizedBox(height: AppSpacing.md),
                 if (!(joined && isCreator))
                   AppOutlinedActionButton(
-                    label: joined ? (isAr ? 'مغادرة المجتمع' : 'Leave Community') : (isAr ? 'انضمام للمجتمع' : 'Join Community'),
-                    icon: joined ? Icons.logout_rounded : Icons.group_add_rounded,
+                    label: joined
+                        ? (isAr ? 'مغادرة المجتمع' : 'Leave Community')
+                        : (isAr ? 'انضمام للمجتمع' : 'Join Community'),
+                    icon: joined
+                        ? Icons.logout_rounded
+                        : Icons.group_add_rounded,
                     danger: joined,
                     isLoading: isJoinLeaveLoading,
                     onTap: isJoinLeaveLoading
@@ -292,14 +366,21 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
                             final messenger = ScaffoldMessenger.of(context);
                             final success = await ref
                                 .read(joinLeaveControllerProvider.notifier)
-                                .toggle(communityId: community.id, currentlyJoined: joined);
+                                .toggle(
+                                  communityId: community.id,
+                                  currentlyJoined: joined,
+                                );
                             if (!success && context.mounted) {
                               messenger.showSnackBar(
                                 SnackBar(
                                   content: Text(
                                     joined
-                                        ? (isAr ? 'تعذر مغادرة المجتمع. حاول مرة أخرى.' : "Couldn't leave the community. Please try again.")
-                                        : (isAr ? 'تعذر الانضمام إلى المجتمع. حاول مرة أخرى.' : "Couldn't join the community. Please try again."),
+                                        ? (isAr
+                                              ? 'تعذر مغادرة المجتمع. حاول مرة أخرى.'
+                                              : "Couldn't leave the community. Please try again.")
+                                        : (isAr
+                                              ? 'تعذر الانضمام إلى المجتمع. حاول مرة أخرى.'
+                                              : "Couldn't join the community. Please try again."),
                                   ),
                                 ),
                               );
@@ -311,21 +392,39 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
                   ElevatedButton.icon(
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (_) => CreatePostPage(postStatus: PostStatus.missing, category: PostCategory.people, communityId: community.id),
+                        builder: (_) => CreatePostPage(
+                          postStatus: PostStatus.missing,
+                          category: PostCategory.people,
+                          communityId: community.id,
+                        ),
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
-                    icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
-                    label: Text(isAr ? 'انشر داخل المجتمع' : 'Post in Community', style: GoogleFonts.notoNaskhArabic(fontSize: 14, fontWeight: FontWeight.w700)),
+                    icon: const Icon(
+                      Icons.add_circle_outline_rounded,
+                      size: 20,
+                    ),
+                    label: Text(
+                      isAr ? 'انشر داخل المجتمع' : 'Post in Community',
+                      style: GoogleFonts.notoNaskhArabic(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ],
                 const SizedBox(height: AppSpacing.md),
               ],
             ),
           ),
+        ),
+        SliverToBoxAdapter(
+          child: Divider(height: 1, thickness: 1, color: t.borderSubtle),
         ),
         SliverPersistentHeader(
           pinned: true,
@@ -336,8 +435,14 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
               unselectedLabelColor: t.textMuted,
               indicatorColor: t.brandPrimary,
               indicatorWeight: 3,
-              labelStyle: GoogleFonts.tajawal(fontSize: 14, fontWeight: FontWeight.w800),
-              unselectedLabelStyle: GoogleFonts.tajawal(fontSize: 13, fontWeight: FontWeight.w600),
+              labelStyle: GoogleFonts.tajawal(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
+              unselectedLabelStyle: GoogleFonts.tajawal(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
               tabs: [
                 Tab(
                   icon: const Icon(Icons.campaign_outlined, size: 20),
@@ -345,7 +450,8 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
                 ),
                 Tab(
                   icon: const Icon(Icons.group_outlined, size: 20),
-                  text: '${isAr ? 'الأعضاء' : 'Members'} (${community.memberCount})',
+                  text:
+                      '${isAr ? 'الأعضاء' : 'Members'} (${community.memberCount})',
                 ),
                 Tab(
                   icon: const Icon(Icons.info_outline_rounded, size: 20),
@@ -366,7 +472,14 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
           // Tab 1: Reports
           _buildReportsTab(t, joined, joinedAsync, postsAsync, posts, isAr),
           // Tab 2: Members & Admins
-          _buildMembersTab(t, membersAsync, isAdmin, myUid, isAr, isAdminActionLoading),
+          _buildMembersTab(
+            t,
+            membersAsync,
+            isAdmin,
+            myUid,
+            isAr,
+            isAdminActionLoading,
+          ),
           // Tab 3: About & Rules
           _buildAboutTab(t, community, isAdmin, canDelete, isDeleting, isAr),
         ],
@@ -379,21 +492,51 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
     final isAr = widget.isAr;
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: t.surfaceCard, borderRadius: BorderRadius.circular(AppRadius.lg), border: Border.all(color: t.borderSubtle)),
+      decoration: BoxDecoration(
+        color: t.surfaceCard,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: t.borderSubtle),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(community.name, style: GoogleFonts.notoNaskhArabic(fontSize: 19, fontWeight: FontWeight.w900, color: t.textPrimary)),
+          Text(
+            community.name,
+            style: GoogleFonts.notoNaskhArabic(
+              fontSize: 19,
+              fontWeight: FontWeight.w900,
+              color: t.textPrimary,
+            ),
+          ),
           if (community.description.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(community.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: GoogleFonts.notoNaskhArabic(fontSize: 13, color: t.textSecondary, height: 1.5)),
+            Text(
+              community.description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.notoNaskhArabic(
+                fontSize: 13,
+                color: t.textSecondary,
+                height: 1.5,
+              ),
+            ),
           ],
           const SizedBox(height: 12),
           Row(
             children: [
-              _stat(Icons.group_rounded, isAr ? 'أعضاء' : 'Members', '${community.memberCount}', t),
+              _stat(
+                Icons.group_rounded,
+                isAr ? 'أعضاء' : 'Members',
+                '${community.memberCount}',
+                t,
+              ),
               const SizedBox(width: 8),
-              _stat(Icons.calendar_today_outlined, isAr ? 'أُنشئ' : 'Created', _formatDate(community.createdAt), t),
+              _stat(
+                Icons.calendar_today_outlined,
+                isAr ? 'أُنشئ' : 'Created',
+                _formatDate(community.createdAt),
+                t,
+              ),
             ],
           ),
         ],
@@ -401,12 +544,17 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
     );
   }
 
-  String _formatDate(DateTime date) => '${date.year}/${date.month.toString().padLeft(2, '0')}';
+  String _formatDate(DateTime date) =>
+      '${date.year}/${date.month.toString().padLeft(2, '0')}';
 
   Widget _stat(IconData icon, String label, String value, AppColorTokens t) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(color: t.surfaceElevated, borderRadius: BorderRadius.circular(10), border: Border.all(color: t.borderSubtle)),
+      decoration: BoxDecoration(
+        color: t.surfaceElevated,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: t.borderSubtle),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -415,8 +563,21 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: GoogleFonts.notoNaskhArabic(fontSize: 10, color: t.textMuted)),
-              Text(value, style: GoogleFonts.notoNaskhArabic(fontSize: 13, fontWeight: FontWeight.w800, color: t.textPrimary)),
+              Text(
+                label,
+                style: GoogleFonts.notoNaskhArabic(
+                  fontSize: 10,
+                  color: t.textMuted,
+                ),
+              ),
+              Text(
+                value,
+                style: GoogleFonts.notoNaskhArabic(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: t.textPrimary,
+                ),
+              ),
             ],
           ),
         ],
@@ -511,8 +672,9 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
-                onPressed: () =>
-                    ref.invalidate(communityMembersProvider(widget.community.id)),
+                onPressed: () => ref.invalidate(
+                  communityMembersProvider(widget.community.id),
+                ),
                 icon: const Icon(Icons.refresh_rounded, size: 18),
                 label: Text(isAr ? 'إعادة المحاولة' : 'Retry'),
               ),
@@ -522,13 +684,27 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
       ),
       data: (members) {
         if (members.isEmpty) {
-          return Center(child: Text(isAr ? 'لا يوجد أعضاء بعد.' : 'No members yet.', style: TextStyle(color: t.textMuted)));
+          return Center(
+            child: Text(
+              isAr ? 'لا يوجد أعضاء بعد.' : 'No members yet.',
+              style: TextStyle(color: t.textMuted),
+            ),
+          );
         }
         return ListView.separated(
           padding: const EdgeInsets.all(16),
           itemCount: members.length,
-          separatorBuilder: (context, index) => Divider(height: 1, color: t.borderSubtle),
-          itemBuilder: (context, i) => _memberTile(context, t, members[i], isAdmin, myUid, isAr, isAdminActionLoading),
+          separatorBuilder: (context, index) =>
+              Divider(height: 1, color: t.borderSubtle),
+          itemBuilder: (context, i) => _memberTile(
+            context,
+            t,
+            members[i],
+            isAdmin,
+            myUid,
+            isAr,
+            isAdminActionLoading,
+          ),
         );
       },
     );
@@ -545,8 +721,12 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
   ) {
     final community = widget.community;
     final memberIsAdmin = community.isAdmin(member.uid);
-    final canManage = viewerIsAdmin && member.uid != community.creatorUid && member.uid != myUid;
-    final hasPhoto = member.photoUrl != null && member.photoUrl!.trim().isNotEmpty;
+    final canManage =
+        viewerIsAdmin &&
+        member.uid != community.creatorUid &&
+        member.uid != myUid;
+    final hasPhoto =
+        member.photoUrl != null && member.photoUrl!.trim().isNotEmpty;
     final trimmedName = member.displayName.trim();
     final initial = trimmedName.isNotEmpty ? trimmedName.characters.first : '?';
 
@@ -557,10 +737,19 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
           CircleAvatar(
             radius: 18,
             backgroundColor: t.brandPrimary.withValues(alpha: 0.15),
-            backgroundImage: hasPhoto ? NetworkImage(member.photoUrl!.trim()) : null,
+            backgroundImage: hasPhoto
+                ? NetworkImage(member.photoUrl!.trim())
+                : null,
             onBackgroundImageError: hasPhoto ? (_, _) {} : null,
             child: !hasPhoto
-                ? Text(initial, style: TextStyle(color: t.brandPrimary, fontWeight: FontWeight.w800, fontSize: 13))
+                ? Text(
+                    initial,
+                    style: TextStyle(
+                      color: t.brandPrimary,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
+                  )
                 : null,
           ),
           const SizedBox(width: 12),
@@ -571,20 +760,43 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
                 Row(
                   children: [
                     Flexible(
-                      child: Text(member.displayName, overflow: TextOverflow.ellipsis, style: GoogleFonts.tajawal(fontSize: 14, fontWeight: FontWeight.w700, color: t.textPrimary)),
+                      child: Text(
+                        member.displayName,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.tajawal(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: t.textPrimary,
+                        ),
+                      ),
                     ),
                     if (memberIsAdmin) ...[
                       const SizedBox(width: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: t.brandPrimary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
-                        child: Text(isAr ? 'مشرف' : 'Admin', style: GoogleFonts.tajawal(fontSize: 9.5, fontWeight: FontWeight.w800, color: t.brandPrimary)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: t.brandPrimary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          isAr ? 'مشرف' : 'Admin',
+                          style: GoogleFonts.tajawal(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            color: t.brandPrimary,
+                          ),
+                        ),
                       ),
                     ],
                   ],
                 ),
                 Text(
-                  isAr ? 'انضم: ${_formatDate(member.joinedAt)}' : 'Joined: ${_formatDate(member.joinedAt)}',
+                  isAr
+                      ? 'انضم: ${_formatDate(member.joinedAt)}'
+                      : 'Joined: ${_formatDate(member.joinedAt)}',
                   style: TextStyle(fontSize: 11, color: t.textMuted),
                 ),
               ],
@@ -598,32 +810,55 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
                 if (ref.read(adminControllerProvider).isLoading) return;
                 HapticFeedback.selectionClick();
                 final messenger = ScaffoldMessenger.of(context);
-                final adminNotifier = ref.read(adminControllerProvider.notifier);
+                final adminNotifier = ref.read(
+                  adminControllerProvider.notifier,
+                );
                 bool? success;
                 if (action == 'promote') {
-                  success = await adminNotifier.promote(community.id, member.uid);
+                  success = await adminNotifier.promote(
+                    community.id,
+                    member.uid,
+                  );
                 } else if (action == 'demote') {
-                  success = await adminNotifier.demote(community.id, member.uid);
+                  success = await adminNotifier.demote(
+                    community.id,
+                    member.uid,
+                  );
                 } else if (action == 'remove') {
                   final confirm = await showDialog<bool>(
                     context: context,
                     builder: (ctx) => Directionality(
-                      textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
+                      textDirection: isAr
+                          ? TextDirection.rtl
+                          : TextDirection.ltr,
                       child: AlertDialog(
                         title: Text(isAr ? 'إزالة العضو' : 'Remove Member'),
-                        content: Text(isAr ? 'هل أنت متأكد من رغبتك في إزالة ${member.displayName} من المجتمع؟' : 'Are you sure you want to remove ${member.displayName}?'),
+                        content: Text(
+                          isAr
+                              ? 'هل أنت متأكد من رغبتك في إزالة ${member.displayName} من المجتمع؟'
+                              : 'Are you sure you want to remove ${member.displayName}?',
+                        ),
                         actions: [
-                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(isAr ? 'إلغاء' : 'Cancel')),
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx, false),
+                            child: Text(isAr ? 'إلغاء' : 'Cancel'),
+                          ),
                           TextButton(
                             onPressed: () => Navigator.pop(ctx, true),
-                            child: Text(isAr ? 'إزالة' : 'Remove', style: TextStyle(color: t.danger)),
+                            child: Text(
+                              isAr ? 'إزالة' : 'Remove',
+                              style: TextStyle(color: t.danger),
+                            ),
                           ),
                         ],
                       ),
                     ),
                   );
                   if (confirm == true) {
-                    success = await adminNotifier.removeMember(community.id, member.uid);
+                    success = await adminNotifier.removeMember(
+                      community.id,
+                      member.uid,
+                    );
                   }
                 }
                 if (success == false && mounted) {
@@ -641,11 +876,18 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
               itemBuilder: (_) => [
                 PopupMenuItem(
                   value: memberIsAdmin ? 'demote' : 'promote',
-                  child: Text(memberIsAdmin ? (isAr ? 'إلغاء صفة المشرف' : 'Remove Admin') : (isAr ? 'ترقية لمشرف' : 'Make Admin')),
+                  child: Text(
+                    memberIsAdmin
+                        ? (isAr ? 'إلغاء صفة المشرف' : 'Remove Admin')
+                        : (isAr ? 'ترقية لمشرف' : 'Make Admin'),
+                  ),
                 ),
                 PopupMenuItem(
                   value: 'remove',
-                  child: Text(isAr ? 'إزالة من المجتمع' : 'Remove Member', style: TextStyle(color: t.danger)),
+                  child: Text(
+                    isAr ? 'إزالة من المجتمع' : 'Remove Member',
+                    style: TextStyle(color: t.danger),
+                  ),
                 ),
               ],
             ),
@@ -654,29 +896,61 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
     );
   }
 
-  Widget _buildAboutTab(AppColorTokens t, Community community, bool isAdmin, bool canDelete, bool isDeleting, bool isAr) {
-    final rules = community.rules.isNotEmpty ? community.rules : Community.defaultRules(isAr);
+  Widget _buildAboutTab(
+    AppColorTokens t,
+    Community community,
+    bool isAdmin,
+    bool canDelete,
+    bool isDeleting,
+    bool isAr,
+  ) {
+    final rules = community.rules.isNotEmpty
+        ? community.rules
+        : Community.defaultRules(isAr);
 
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: t.surfaceCard, borderRadius: BorderRadius.circular(AppRadius.lg), border: Border.all(color: t.borderSubtle)),
+          decoration: BoxDecoration(
+            color: t.surfaceCard,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: t.borderSubtle),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Icon(Icons.info_outline_rounded, color: t.brandPrimary, size: 20),
+                  Icon(
+                    Icons.info_outline_rounded,
+                    color: t.brandPrimary,
+                    size: 20,
+                  ),
                   const SizedBox(width: 8),
-                  Text(isAr ? 'عن هذا المجتمع' : 'About this community', style: GoogleFonts.notoNaskhArabic(fontSize: 15, fontWeight: FontWeight.w800, color: t.textPrimary)),
+                  Text(
+                    isAr ? 'عن هذا المجتمع' : 'About this community',
+                    style: GoogleFonts.notoNaskhArabic(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: t.textPrimary,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
               Text(
-                community.description.isEmpty ? (isAr ? 'لا يوجد وصف مضاف لهذا المجتمع.' : 'No description provided for this community.') : community.description,
-                style: GoogleFonts.notoNaskhArabic(fontSize: 13.5, color: t.textSecondary, height: 1.6),
+                community.description.isEmpty
+                    ? (isAr
+                          ? 'لا يوجد وصف مضاف لهذا المجتمع.'
+                          : 'No description provided for this community.')
+                    : community.description,
+                style: GoogleFonts.notoNaskhArabic(
+                  fontSize: 13.5,
+                  color: t.textSecondary,
+                  height: 1.6,
+                ),
               ),
             ],
           ),
@@ -684,7 +958,11 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
         const SizedBox(height: AppSpacing.lg),
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: t.surfaceCard, borderRadius: BorderRadius.circular(AppRadius.lg), border: Border.all(color: t.borderSubtle)),
+          decoration: BoxDecoration(
+            color: t.surfaceCard,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: t.borderSubtle),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -694,20 +972,38 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      isAr ? 'قواعد المجتمع وإرشاداته' : 'Community Rules & Guidelines',
-                      style: GoogleFonts.notoNaskhArabic(fontSize: 15, fontWeight: FontWeight.w800, color: t.textPrimary),
+                      isAr
+                          ? 'قواعد المجتمع وإرشاداته'
+                          : 'Community Rules & Guidelines',
+                      style: GoogleFonts.notoNaskhArabic(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: t.textPrimary,
+                      ),
                     ),
                   ),
                   if (isAdmin)
                     TextButton.icon(
-                      onPressed: () => _openEditRulesSheet(context, community, rules, isAr),
-                      icon: Icon(Icons.edit_note_rounded, size: 18, color: t.brandPrimary),
+                      onPressed: () =>
+                          _openEditRulesSheet(context, community, rules, isAr),
+                      icon: Icon(
+                        Icons.edit_note_rounded,
+                        size: 18,
+                        color: t.brandPrimary,
+                      ),
                       label: Text(
                         isAr ? 'تعديل' : 'Edit',
-                        style: GoogleFonts.notoNaskhArabic(fontSize: 12, fontWeight: FontWeight.bold, color: t.brandPrimary),
+                        style: GoogleFonts.notoNaskhArabic(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: t.brandPrimary,
+                        ),
                       ),
                       style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
@@ -716,31 +1012,45 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
               ),
               const SizedBox(height: 12),
               ...rules.asMap().entries.map(
-                    (entry) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 20,
-                            height: 20,
-                            margin: const EdgeInsets.only(top: 2),
-                            decoration: BoxDecoration(
-                              color: t.brandPrimary.withValues(alpha: 0.12),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Center(
-                              child: Text((entry.key + 1).toString(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: t.brandPrimary)),
+                (entry) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 20,
+                        height: 20,
+                        margin: const EdgeInsets.only(top: 2),
+                        decoration: BoxDecoration(
+                          color: t.brandPrimary.withValues(alpha: 0.12),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Center(
+                          child: Text(
+                            (entry.key + 1).toString(),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: t.brandPrimary,
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(entry.value, style: TextStyle(fontSize: 13, color: t.textSecondary, height: 1.45)),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          entry.value,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: t.textSecondary,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+              ),
             ],
           ),
         ),
@@ -765,7 +1075,12 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
     );
   }
 
-  void _openEditRulesSheet(BuildContext context, Community community, List<String> currentRules, bool isAr) {
+  void _openEditRulesSheet(
+    BuildContext context,
+    Community community,
+    List<String> currentRules,
+    bool isAr,
+  ) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -781,15 +1096,30 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
   Widget _emptyPostsState(AppColorTokens t, bool isAr) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 18),
-      decoration: BoxDecoration(color: t.surfaceCard, borderRadius: BorderRadius.circular(18), border: Border.all(color: t.borderSubtle)),
+      decoration: BoxDecoration(
+        color: t.surfaceCard,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: t.borderSubtle),
+      ),
       child: Column(
         children: [
           Icon(Icons.group_outlined, size: 34, color: t.brandPrimary),
           const SizedBox(height: 10),
-          Text(isAr ? 'لا توجد بلاغات داخل هذا المجتمع بعد' : 'No reports yet in this community', style: GoogleFonts.notoNaskhArabic(fontSize: 15, fontWeight: FontWeight.w800, color: t.textPrimary)),
+          Text(
+            isAr
+                ? 'لا توجد بلاغات داخل هذا المجتمع بعد'
+                : 'No reports yet in this community',
+            style: GoogleFonts.notoNaskhArabic(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: t.textPrimary,
+            ),
+          ),
           const SizedBox(height: 6),
           Text(
-            isAr ? 'أضف أول بلاغ وسيظهر هنا للجميع داخل المجتمع.' : 'Add the first report and it will appear here for everyone.',
+            isAr
+                ? 'أضف أول بلاغ وسيظهر هنا للجميع داخل المجتمع.'
+                : 'Add the first report and it will appear here for everyone.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, color: t.textMuted, height: 1.5),
           ),
@@ -801,12 +1131,27 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
   Widget _joinToSeePostsState(AppColorTokens t, bool isAr) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 18),
-      decoration: BoxDecoration(color: t.surfaceCard, borderRadius: BorderRadius.circular(18), border: Border.all(color: t.borderSubtle)),
+      decoration: BoxDecoration(
+        color: t.surfaceCard,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: t.borderSubtle),
+      ),
       child: Row(
         children: [
           Icon(Icons.lock_outline_rounded, color: t.brandPrimary),
           const SizedBox(width: 12),
-          Expanded(child: Text(isAr ? 'انضم للمجتمع لرؤية البلاغات والمشاركة فيها.' : 'Join the community to view and participate in its reports.', style: TextStyle(fontSize: 13, color: t.textSecondary, height: 1.5))),
+          Expanded(
+            child: Text(
+              isAr
+                  ? 'انضم للمجتمع لرؤية البلاغات والمشاركة فيها.'
+                  : 'Join the community to view and participate in its reports.',
+              style: TextStyle(
+                fontSize: 13,
+                color: t.textSecondary,
+                height: 1.5,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -816,12 +1161,18 @@ class _BodyState extends ConsumerState<_Body> with SingleTickerProviderStateMixi
     return Container(
       margin: const EdgeInsets.all(20),
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: t.surfaceCard, borderRadius: BorderRadius.circular(18), border: Border.all(color: t.borderSubtle)),
+      decoration: BoxDecoration(
+        color: t.surfaceCard,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: t.borderSubtle),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            isAr ? 'تعذر تحميل بلاغات المجتمع. حاول مرة أخرى.' : 'Couldn’t load community reports. Please try again.',
+            isAr
+                ? 'تعذر تحميل بلاغات المجتمع. حاول مرة أخرى.'
+                : 'Couldn’t load community reports. Please try again.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, color: t.textMuted),
           ),
@@ -859,11 +1210,12 @@ class _SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
   double get maxExtent => _tabBar.preferredSize.height;
 
   @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    return Container(
-      color: color,
-      child: _tabBar,
-    );
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return Container(color: color, child: _tabBar);
   }
 
   @override
@@ -914,12 +1266,21 @@ class AppOutlinedActionButton extends StatelessWidget {
                 SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: color),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: color,
+                  ),
                 )
               else
                 Icon(icon, color: color, size: 18),
               const SizedBox(width: 8),
-              Text(label, style: GoogleFonts.tajawal(fontWeight: FontWeight.w700, color: color)),
+              Text(
+                label,
+                style: GoogleFonts.tajawal(
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
             ],
           ),
         ),
@@ -952,7 +1313,9 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
   @override
   void initState() {
     super.initState();
-    _controllers = widget.initialRules.map((r) => TextEditingController(text: r)).toList();
+    _controllers = widget.initialRules
+        .map((r) => TextEditingController(text: r))
+        .toList();
   }
 
   @override
@@ -1025,7 +1388,11 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
       Navigator.of(context).pop();
       messenger.showSnackBar(
         SnackBar(
-          content: Text(widget.isAr ? 'تم تحديث قواعد المجتمع بنجاح' : 'Community rules updated successfully'),
+          content: Text(
+            widget.isAr
+                ? 'تم تحديث قواعد المجتمع بنجاح'
+                : 'Community rules updated successfully',
+          ),
         ),
       );
     } else {
@@ -1079,7 +1446,11 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                     Expanded(
                       child: Text(
                         isAr ? 'تعديل قواعد المجتمع' : 'Edit Community Rules',
-                        style: GoogleFonts.notoNaskhArabic(fontSize: 17, fontWeight: FontWeight.w800, color: t.textPrimary),
+                        style: GoogleFonts.notoNaskhArabic(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: t.textPrimary,
+                        ),
                       ),
                     ),
                   ],
@@ -1089,11 +1460,16 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                   isAr
                       ? 'يمكنك إضافة قواعد جديدة أو حذف وتعديل القواعد الحالية لتوجيه الأعضاء.'
                       : 'Add, edit, or remove rules to guide community members.',
-                  style: GoogleFonts.notoNaskhArabic(fontSize: 12.5, color: t.textSecondary),
+                  style: GoogleFonts.notoNaskhArabic(
+                    fontSize: 12.5,
+                    color: t.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.38),
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.38,
+                  ),
                   child: ListView.separated(
                     shrinkWrap: true,
                     itemCount: _controllers.length,
@@ -1111,7 +1487,14 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                               shape: BoxShape.circle,
                             ),
                             child: Center(
-                              child: Text('${index + 1}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: t.brandPrimary)),
+                              child: Text(
+                                '${index + 1}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: t.brandPrimary,
+                                ),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -1119,20 +1502,44 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                             child: TextField(
                               controller: _controllers[index],
                               maxLines: null,
-                              style: GoogleFonts.notoNaskhArabic(fontSize: 13, color: t.textPrimary),
+                              style: GoogleFonts.notoNaskhArabic(
+                                fontSize: 13,
+                                color: t.textPrimary,
+                              ),
                               decoration: InputDecoration(
                                 filled: true,
                                 fillColor: t.surfaceElevated,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: t.borderSubtle)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: t.borderSubtle)),
-                                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: t.brandPrimary, width: 1.5)),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                  borderSide: BorderSide(color: t.borderSubtle),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                  borderSide: BorderSide(color: t.borderSubtle),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                  borderSide: BorderSide(
+                                    color: t.brandPrimary,
+                                    width: 1.5,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                           IconButton(
-                            icon: Icon(Icons.delete_outline_rounded, color: t.danger, size: 22),
-                            onPressed: _isSaving ? null : () => _removeRule(index),
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              color: t.danger,
+                              size: 22,
+                            ),
+                            onPressed: _isSaving
+                                ? null
+                                : () => _removeRule(index),
                             tooltip: isAr ? 'حذف القاعدة' : 'Remove rule',
                           ),
                         ],
@@ -1146,16 +1553,39 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                     Expanded(
                       child: TextField(
                         controller: _newRuleController,
-                        style: GoogleFonts.notoNaskhArabic(fontSize: 13, color: t.textPrimary),
+                        style: GoogleFonts.notoNaskhArabic(
+                          fontSize: 13,
+                          color: t.textPrimary,
+                        ),
                         decoration: InputDecoration(
-                          hintText: isAr ? 'اكتب نص قاعدة جديدة...' : 'Enter new rule text...',
-                          hintStyle: GoogleFonts.notoNaskhArabic(fontSize: 13, color: t.textMuted),
+                          hintText: isAr
+                              ? 'اكتب نص قاعدة جديدة...'
+                              : 'Enter new rule text...',
+                          hintStyle: GoogleFonts.notoNaskhArabic(
+                            fontSize: 13,
+                            color: t.textMuted,
+                          ),
                           filled: true,
                           fillColor: t.surfaceElevated,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: t.borderSubtle)),
-                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: t.borderSubtle)),
-                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: t.brandPrimary, width: 1.5)),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: t.borderSubtle),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: t.borderSubtle),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(
+                              color: t.brandPrimary,
+                              width: 1.5,
+                            ),
+                          ),
                         ),
                         onSubmitted: (_) => _addRule(),
                       ),
@@ -1167,7 +1597,9 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                       style: IconButton.styleFrom(
                         backgroundColor: t.brandPrimary,
                         foregroundColor: t.textOnBrand,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                     ),
                   ],
@@ -1190,17 +1622,25 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                     backgroundColor: t.brandPrimary,
                     foregroundColor: t.textOnBrand,
                     padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   child: _isSaving
                       ? SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: t.textOnBrand),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: t.textOnBrand,
+                          ),
                         )
                       : Text(
                           isAr ? 'حفظ القواعد' : 'Save Rules',
-                          style: GoogleFonts.notoNaskhArabic(fontSize: 15, fontWeight: FontWeight.w800),
+                          style: GoogleFonts.notoNaskhArabic(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                 ),
               ],
