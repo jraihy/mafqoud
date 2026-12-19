@@ -63,7 +63,7 @@ class HomeBottomNav extends StatelessWidget {
                 index: 1,
                 inactiveIcon: CupertinoIcons.person_2,
                 activeIcon: CupertinoIcons.person_2_fill,
-                label: isAr ? 'المجتمعات' : 'Communities',
+                label: isAr ? 'المجتمعات' : 'Groups',
                 currentIndex: currentIndex,
                 onTap: onTabSelected,
               ),
@@ -175,7 +175,7 @@ class _NavItem extends StatelessWidget {
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.notoNaskhArabic(
+              style: GoogleFonts.tajawal(
                 color: isSelected ? t.brandPrimary : t.textMuted,
                 fontSize: 10.5,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,

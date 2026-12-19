@@ -129,7 +129,7 @@ class _QuickStatPill extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               count,
-              style: GoogleFonts.notoNaskhArabic(
+              style: GoogleFonts.tajawal(
                 fontSize: 18,
                 fontWeight: FontWeight.w900,
                 color: accentColor,
@@ -140,7 +140,7 @@ class _QuickStatPill extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.notoNaskhArabic(
+              style: GoogleFonts.tajawal(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: t.textSecondary,
