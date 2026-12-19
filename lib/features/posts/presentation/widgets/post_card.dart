@@ -803,7 +803,7 @@ class PostCard extends ConsumerWidget {
   }
 
   void _showReportReason(BuildContext context, WidgetRef ref, bool isAr) {
-    HapticFeedback.mediumImpact();
+    AppFeedback.medium();
     final myUid = ref.read(supabaseUserStreamProvider).value?.id;
     if (myUid == null) {
       ScaffoldMessenger.of(context).showSnackBar(

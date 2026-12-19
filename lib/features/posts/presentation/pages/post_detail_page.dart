@@ -735,7 +735,6 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
   ) {
     final myUid = ref.watch(supabaseUserStreamProvider).value?.id;
     final isOwner = myUid != null && myUid == post.ownerUid;
-    final liked = post.likedByUser(myUid);
     final accent = post.accent(t);
 
     return Column(
@@ -2046,7 +2045,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
             onPressed: () async {
               HapticFeedback.lightImpact();
               final myUid = ref.read(supabaseUserStreamProvider).value?.id ??
-                  Supabase.instance.client.auth.currentUser?.id;
+                  ref.read(authRepositoryProvider).currentUser?.id;
               if (myUid == null) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(

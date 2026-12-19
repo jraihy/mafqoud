@@ -498,7 +498,8 @@ class ProfileSecuritySection extends ConsumerWidget {
   final Future<void> Function(bool value, bool isAr) onToggleLocation;
 
   Future<bool> _syncPrivacy(
-    BuildContext context,
+    ScaffoldMessengerState messenger,
+    Color dangerColor,
     WidgetRef ref, {
     bool? hidePhone,
     bool? hideEmail,
@@ -519,18 +520,16 @@ class ProfileSecuritySection extends ConsumerWidget {
       return true;
     } catch (e) {
       debugPrint('Failed to sync profile privacy settings: $e');
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              isAr
-                  ? 'تعذر حفظ إعدادات الخصوصية. حاول مرة أخرى.'
-                  : 'Couldn\'t save privacy settings. Please try again.',
-            ),
-            backgroundColor: context.tokens.danger,
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'تعذر حفظ إعدادات الخصوصية. حاول مرة أخرى.'
+                : 'Couldn\'t save privacy settings. Please try again.',
           ),
-        );
-      }
+          backgroundColor: dangerColor,
+        ),
+      );
       return false;
     }
   }
@@ -571,8 +570,10 @@ class ProfileSecuritySection extends ConsumerWidget {
           value: settings.hidePhone,
           onChanged: (val) async {
             AppFeedback.selection();
+            final messenger = ScaffoldMessenger.of(context);
+            final dangerColor = t.danger;
             await settings.setHidePhone(val);
-            final ok = await _syncPrivacy(context, ref, hidePhone: val);
+            final ok = await _syncPrivacy(messenger, dangerColor, ref, hidePhone: val);
             if (!ok) await settings.setHidePhone(!val);
           },
           title: Text(
@@ -595,8 +596,10 @@ class ProfileSecuritySection extends ConsumerWidget {
           value: settings.hideEmail,
           onChanged: (val) async {
             AppFeedback.selection();
+            final messenger = ScaffoldMessenger.of(context);
+            final dangerColor = t.danger;
             await settings.setHideEmail(val);
-            final ok = await _syncPrivacy(context, ref, hideEmail: val);
+            final ok = await _syncPrivacy(messenger, dangerColor, ref, hideEmail: val);
             if (!ok) await settings.setHideEmail(!val);
           },
           title: Text(

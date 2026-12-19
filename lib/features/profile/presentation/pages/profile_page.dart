@@ -299,6 +299,7 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                   if (profile != null) _openEditProfileSheet(isAr, profile);
                 },
                 onToggleHidePhone: () async {
+                  final dangerColor = context.tokens.danger;
                   final next = !_settings.hidePhone;
                   await _settings.setHidePhone(next);
                   final uid =
@@ -317,11 +318,12 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                       isAr
                           ? 'تعذر حفظ إعدادات الخصوصية. حاول مرة أخرى.'
                           : 'Couldn\'t save privacy settings. Please try again.',
-                      color: context.tokens.danger,
+                      color: dangerColor,
                     );
                   }
                 },
                 onToggleHideEmail: () async {
+                  final dangerColor = context.tokens.danger;
                   final next = !_settings.hideEmail;
                   await _settings.setHideEmail(next);
                   final uid =
@@ -340,7 +342,7 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                       isAr
                           ? 'تعذر حفظ إعدادات الخصوصية. حاول مرة أخرى.'
                           : 'Couldn\'t save privacy settings. Please try again.',
-                      color: context.tokens.danger,
+                      color: dangerColor,
                     );
                   }
                 },
