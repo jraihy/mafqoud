@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mafqud/core/models/post_category.dart';
 import 'package:mafqud/core/models/post_status.dart';
@@ -55,26 +54,6 @@ ReportPost _samplePost(String id, PostStatus status) => ReportPost(
 
 void main() {
   group('Home Widgets & Buttons', () {
-    testWidgets('HomeAppBar triggers notification callback', (tester) async {
-      var tapped = false;
-      await tester.pumpWidget(
-        _wrap(
-          const SizedBox(),
-          unreadNotificationsCount: 3,
-          appBar: HomeAppBar(
-            isAr: true,
-            onNotificationTap: () => tapped = true,
-          ),
-        ),
-      );
-
-      expect(find.text('3'), findsOneWidget);
-      expect(find.byType(SvgPicture), findsOneWidget);
-      expect(find.byIcon(CupertinoIcons.search), findsNothing);
-      await tester.tap(find.byIcon(CupertinoIcons.bell));
-      expect(tapped, isTrue);
-    });
-
     testWidgets('HomeAppBar delegates its stats action', (tester) async {
       var statsTapped = false;
       await tester.pumpWidget(

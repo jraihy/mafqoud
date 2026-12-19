@@ -209,35 +209,54 @@ class _MemberCountCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: t.borderSubtle),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: color, size: 22),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.tajawal(fontSize: 11, fontWeight: FontWeight.w700, color: t.textSecondary)),
-                const SizedBox(height: 2),
-                Text(
+          Row(
+            children: [
+              Icon(icon, color: color, size: 18),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.tajawal(
+                    fontSize: 12,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700,
+                    color: t.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
                   loading ? '…' : hasError ? '--' : '${count ?? 0}',
                   style: GoogleFonts.tajawal(
-                    fontSize: 19,
+                    fontSize: 20,
+                    height: 1.1,
                     fontWeight: FontWeight.w900,
                     color: hasError ? t.danger : t.textPrimary,
                   ),
                 ),
-              ],
-            ),
+              ),
+              if (hasError)
+                IconButton(
+                  tooltip: isAr ? 'إعادة المحاولة' : 'Retry',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  onPressed: onRetry,
+                  icon: Icon(Icons.refresh_rounded, color: color, size: 18),
+                ),
+            ],
           ),
-          if (hasError)
-            IconButton(
-              tooltip: isAr ? 'إعادة المحاولة' : 'Retry',
-              visualDensity: VisualDensity.compact,
-              onPressed: onRetry,
-              icon: Icon(Icons.refresh_rounded, color: color, size: 20),
-            ),
         ],
       ),
     );
@@ -821,6 +840,10 @@ class _FilterChip extends StatelessWidget {
       onSelected: (_) => onTap(),
       selectedColor: t.brandPrimary,
       backgroundColor: t.surfaceCard,
+      checkmarkColor: t.brandOnPrimary,
+      side: BorderSide(
+        color: selected ? t.brandPrimary : t.borderSubtle,
+      ),
       labelStyle: TextStyle(
         color: selected ? t.brandOnPrimary : t.textSecondary,
         fontWeight: FontWeight.w700,
