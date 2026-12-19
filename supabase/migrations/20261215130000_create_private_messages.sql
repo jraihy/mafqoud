@@ -31,15 +31,29 @@ create policy "Users can view their own conversations"
   to authenticated
   using (auth.uid()::text = participant_one_uid or auth.uid()::text = participant_two_uid);
 
-create policy "Users can create conversations they belong to"
+create policy "Users can start conversations with the report owner"
   on public.chat_conversations for insert
   to authenticated
-  with check (auth.uid()::text = participant_one_uid or auth.uid()::text = participant_two_uid);
+  with check (
+    (select auth.uid())::text in (participant_one_uid, participant_two_uid)
+    and participant_one_uid <> participant_two_uid
+    and exists (
+      select 1
+      from public.posts p
+      where p.id = chat_conversations.post_id
+        and p.owner_uid::text = case
+          when participant_one_uid = (select auth.uid())::text
+            then participant_two_uid
+          else participant_one_uid
+        end
+    )
+  );
 
 create policy "Participants can update their conversation info"
   on public.chat_conversations for update
   to authenticated
-  using (auth.uid()::text = participant_one_uid or auth.uid()::text = participant_two_uid);
+  using ((select auth.uid())::text = participant_one_uid or (select auth.uid())::text = participant_two_uid)
+  with check ((select auth.uid())::text = participant_one_uid or (select auth.uid())::text = participant_two_uid);
 
 -- Policies for chat_messages
 create policy "Participants can view messages in their conversations"

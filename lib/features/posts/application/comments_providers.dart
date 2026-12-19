@@ -28,6 +28,9 @@ class AddCommentController extends AsyncNotifier<void> {
     }
 
     state = const AsyncLoading();
+    final profile = ref.read(currentUserProfileProvider).value;
+    final photoUrl = profile?.photoUrl ?? authUser.photoUrl;
+
     final result = await AsyncValue.guard(() {
       return ref
           .read(commentsRepositoryProvider)
@@ -41,6 +44,7 @@ class AddCommentController extends AsyncNotifier<void> {
                   : 'User',
               text: cleanText,
               createdAt: DateTime.now(),
+              authorPhotoUrl: photoUrl,
               isClue: isClue,
             ),
           );

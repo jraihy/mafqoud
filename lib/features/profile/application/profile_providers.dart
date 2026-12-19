@@ -1,14 +1,20 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
+import 'package:mafqud/features/auth/domain/app_user.dart';
 import 'package:mafqud/features/auth/domain/auth_failure.dart';
 import 'package:mafqud/features/profile/data/user_storage_repository.dart';
 
 final userStorageRepositoryProvider = Provider<UserStorageRepository>(
   (ref) => UserStorageRepository(),
 );
+
+/// Riverpod family provider for looking up a member's profile by UID.
+final userProfileByUidProvider =
+    FutureProvider.family<AppUser?, String>((ref, uid) async {
+  if (uid.isEmpty) return null;
+  return ref.watch(authRepositoryProvider).fetchProfile(uid);
+});
 
 class UpdateProfileController extends AsyncNotifier<void> {
   @override

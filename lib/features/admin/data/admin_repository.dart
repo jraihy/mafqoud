@@ -7,6 +7,12 @@ class AdminRepository {
 
   final SupabaseClient _client;
 
+  Future<int> fetchRegisteredMemberCount() async {
+    final result = await _client.rpc('admin_registered_member_count');
+    final row = (result as List).first as Map<String, dynamic>;
+    return (row['registered_count'] as num).toInt();
+  }
+
   Future<List<AdminReportItem>> fetchReports(String status) async {
     final rows = await _client.rpc(
       'admin_list_reports',

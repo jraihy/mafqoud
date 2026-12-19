@@ -301,7 +301,7 @@ class _MafqudCommunitiesPageState extends ConsumerState<MafqudCommunitiesPage> {
             Divider(height: 1, thickness: 1, color: t.borderSubtle),
             const SizedBox(height: 18),
             _SectionHeader(
-              title: isAr ? 'Ø¨Ù„Ø§ØºØ§Øª Ø§Ù„Ù…Ø¬ØªÙ…Ø¹Ø§Øª' : 'Community Reports',
+              title: isAr ? 'بلاغات المجتمعات' : 'Community Reports',
               count: communityFeedAsync.value
                       ?.where((post) => post.audience == PostAudience.community)
                       .length ??

@@ -136,10 +136,12 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
             isAr ? 'ملخص البلاغات والإحصائيات' : 'Reports Summary & Stats',
             style: GoogleFonts.tajawal(fontWeight: FontWeight.w800),
           ),
-          backgroundColor: theme.cardTheme.color ?? theme.colorScheme.surface,
-          foregroundColor: theme.colorScheme.onSurface,
+          backgroundColor: t.brandPrimary,
+          foregroundColor: Colors.white,
+          centerTitle: true,
           elevation: 0,
-          surfaceTintColor: theme.cardTheme.color ?? theme.colorScheme.surface,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
         ),
         body: postsAsync.isLoading && !postsAsync.hasValue
             ? const Center(child: CircularProgressIndicator())
@@ -183,29 +185,77 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
             : ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  Text(
-                    isAr ? 'ملخص تفاعلي' : 'Interactive Summary',
-                    style: GoogleFonts.tajawal(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: theme.colorScheme.onSurface,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          isAr ? 'نظرة عامة' : 'Overview',
+                          style: GoogleFonts.tajawal(
+                            fontSize: 21,
+                            fontWeight: FontWeight.w900,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                      Icon(Icons.insights_rounded, color: t.brandPrimary),
+                    ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
                     isAr
-                        ? 'اختر النطاق الزمني واضغط على أي فئة للفلترة.'
-                        : 'Choose time range and tap any card to filter.',
+                        ? 'إحصائيات البلاغات حسب الفترة الزمنية.'
+                        : 'Report activity for the selected time period.',
                     style: GoogleFonts.tajawal(
                       fontSize: 13,
-                      color: theme.hintColor,
+                      color: t.textMuted,
                     ),
                   ),
                   const SizedBox(height: 14),
-                  // Time range chips
                   _buildTimeRangeChips(isAr, t),
                   const SizedBox(height: 16),
-                  // Visual distribution chart
+                  GridView.count(
+                    crossAxisCount: 2,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    childAspectRatio: 1.42,
+                    children: [
+                      _buildSummaryCard(
+                        label: isAr ? 'كل البلاغات' : 'All reports',
+                        value: formatReportCount(totalCount, isArabic: isAr),
+                        color: t.brandPrimary,
+                        icon: Icons.campaign_outlined,
+                        selected: _selection == _SummarySelection.all,
+                        onTap: () => _select(_SummarySelection.all),
+                      ),
+                      _buildSummaryCard(
+                        label: isAr ? 'مفقود نشط' : 'Active missing',
+                        value: formatReportCount(activeMissing, isArabic: isAr),
+                        color: t.statusUrgent,
+                        icon: Icons.search_outlined,
+                        selected: _selection == _SummarySelection.missing,
+                        onTap: () => _select(_SummarySelection.missing),
+                      ),
+                      _buildSummaryCard(
+                        label: isAr ? 'موجود نشط' : 'Active found',
+                        value: formatReportCount(activeFound, isArabic: isAr),
+                        color: t.success,
+                        icon: Icons.check_circle_outline_rounded,
+                        selected: _selection == _SummarySelection.found,
+                        onTap: () => _select(_SummarySelection.found),
+                      ),
+                      _buildSummaryCard(
+                        label: isAr ? 'تم الحل' : 'Resolved',
+                        value: formatReportCount(closed, isArabic: isAr),
+                        color: t.textMuted,
+                        icon: Icons.task_alt_rounded,
+                        selected: _selection == _SummarySelection.closed,
+                        onTap: () => _select(_SummarySelection.closed),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
                   _buildDistributionChart(
                     totalCount,
                     activeMissing,
@@ -214,64 +264,20 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
                     isAr,
                     t,
                   ),
-                  const SizedBox(height: 16),
+                  if (totalCount > 0) const SizedBox(height: 14),
                   Consumer(
                     builder: (context, ref, _) {
-                      final realCount = ref.watch(realSuccessCountProvider).value ?? 0;
+                      final realCount =
+                          ref.watch(realSuccessCountProvider).value ?? 0;
                       return _buildRealSuccessCard(realCount, isAr, t);
                     },
                   ),
-                  const SizedBox(height: 16),
-                  _buildSummaryCard(
-                    label: isAr ? 'مفقودات نشطة' : 'Active Missing',
-                    value: formatReportCount(activeMissing, isArabic: isAr),
-                    color: t.statusUrgent,
-                    icon: Icons.search_outlined,
-                    selected: _selection == _SummarySelection.missing,
-                    onTap: () => _select(_SummarySelection.missing),
-                  ),
-                  const SizedBox(height: 12),
-                  _buildSummaryCard(
-                    label: isAr ? 'موجودات نشطة' : 'Active Found',
-                    value: formatReportCount(activeFound, isArabic: isAr),
-                    color: t.success,
-                    icon: Icons.check_circle_outline,
-                    selected: _selection == _SummarySelection.found,
-                    onTap: () => _select(_SummarySelection.found),
-                  ),
-                  const SizedBox(height: 12),
-                  _buildSummaryCard(
-                    label: isAr ? 'بلاغات مكتملة / مغلقة' : 'Resolved / Closed',
-                    value: formatReportCount(closed, isArabic: isAr),
-                    color: t.textMuted,
-                    icon: Icons.task_alt_rounded,
-                    selected: _selection == _SummarySelection.closed,
-                    onTap: () => _select(_SummarySelection.closed),
-                  ),
-                  const SizedBox(height: 12),
-                  Align(
-                    alignment: isAr
-                        ? Alignment.centerLeft
-                        : Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () => _select(_SummarySelection.all),
-                      child: Text(
-                        isAr
-                            ? 'عرض الكل ($totalCount)'
-                            : 'Show All ($totalCount)',
-                        style: GoogleFonts.tajawal(
-                          fontWeight: FontWeight.w700,
-                          color: t.brandPrimary,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 22),
                   Text(
-                    isAr ? 'التفاصيل حسب الفئة' : 'Details by Category',
+                    isAr ? 'التفاصيل حسب الفئة' : 'By category',
                     style: GoogleFonts.tajawal(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
                       color: theme.colorScheme.onSurface,
                     ),
                   ),
@@ -524,7 +530,9 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isAr ? 'رقم النجاح الحقيقي والتسليم الفعلي' : 'Real Verified Success Handover Count',
+                  isAr
+                      ? 'رقم النجاح الحقيقي والتسليم الفعلي'
+                      : 'Real Verified Success Handover Count',
                   style: GoogleFonts.cairo(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -574,45 +582,52 @@ class _SummaryPageState extends ConsumerState<SummaryPage> {
               width: selected ? 2 : 1,
             ),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: color,
-                child: Icon(icon, color: context.tokens.textOnBrand),
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: color,
+                    child: Icon(
+                      icon,
+                      color: context.tokens.textOnBrand,
+                      size: 19,
+                    ),
+                  ),
+                  const Spacer(),
+                  Icon(
+                    selected
+                        ? Icons.radio_button_checked
+                        : (isAr
+                              ? Icons.chevron_left_rounded
+                              : Icons.chevron_right_rounded),
+                    color: selected ? color : theme.hintColor,
+                    size: 20,
+                  ),
+                ],
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: GoogleFonts.tajawal(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      value,
-                      style: GoogleFonts.tajawal(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        color: color,
-                      ),
-                    ),
-                  ],
+              const Spacer(),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.tajawal(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: theme.colorScheme.onSurface,
                 ),
               ),
-              Icon(
-                selected
-                    ? Icons.radio_button_checked
-                    : (isAr
-                          ? Icons.chevron_left_rounded
-                          : Icons.chevron_right_rounded),
-                color: selected ? color : theme.hintColor,
+              const SizedBox(height: 2),
+              Text(
+                value,
+                maxLines: 1,
+                style: GoogleFonts.tajawal(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  color: color,
+                ),
               ),
             ],
           ),

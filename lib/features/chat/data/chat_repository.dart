@@ -23,22 +23,41 @@ class ChatRepository {
     final p1 = ownerUid.compareTo(currentUid) < 0 ? ownerUid : currentUid;
     final p2 = ownerUid.compareTo(currentUid) < 0 ? currentUid : ownerUid;
 
+    final conversations = _client.from('chat_conversations');
     try {
-      // The unique constraint makes this a single round-trip instead of a
-      // SELECT followed by an INSERT. Only provide the conflict-key columns:
-      // on an existing conversation this leaves its last-message fields intact.
-      final conversation = await _client
-          .from('chat_conversations')
-          .upsert({
+      final existing = await conversations
+          .select()
+          .eq('post_id', postId)
+          .eq('participant_one_uid', p1)
+          .eq('participant_two_uid', p2)
+          .maybeSingle();
+      if (existing != null) return ChatConversation.fromRow(existing);
+
+      final created = await conversations
+          .insert({
             'post_id': postId,
             'participant_one_uid': p1,
             'participant_two_uid': p2,
-          }, onConflict: 'post_id,participant_one_uid,participant_two_uid')
+          })
           .select()
           .single();
-
-      return ChatConversation.fromRow(conversation);
+      return ChatConversation.fromRow(created);
     } catch (e) {
+      // Two users can open the same post at once. If the unique key won the
+      // race for the other request, return the conversation they created.
+      if (e is PostgrestException && e.code == '23505') {
+        try {
+          final existing = await conversations
+              .select()
+              .eq('post_id', postId)
+              .eq('participant_one_uid', p1)
+              .eq('participant_two_uid', p2)
+              .maybeSingle();
+          if (existing != null) return ChatConversation.fromRow(existing);
+        } catch (lookupError) {
+          debugPrint('ChatRepository conversation lookup error: $lookupError');
+        }
+      }
       debugPrint('ChatRepository.getOrCreateConversation error: $e');
       return null;
     }

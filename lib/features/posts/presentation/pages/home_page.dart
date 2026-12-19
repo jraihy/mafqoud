@@ -469,8 +469,15 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
   Widget build(BuildContext context) {
     final isAr = ref.watch(isArabicProvider);
     final theme = Theme.of(context);
+    final signedInEmail = ref
+        .watch(supabaseUserStreamProvider)
+        .value
+        ?.email
+        .trim()
+        .toLowerCase();
     final isPlatformAdmin =
-        ref.watch(currentUserProfileProvider).value?.isPlatformAdmin ?? false;
+        ref.watch(currentUserProfileProvider).value?.isPlatformAdmin == true ||
+        signedInEmail == 'mahmoudeljraihy@gmail.com';
 
     return Directionality(
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
@@ -548,7 +555,9 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
               parent: AlwaysScrollableScrollPhysics(),
             ),
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
-            children: const [
+            children: [
+              _buildSearchBar(isAr),
+              const SizedBox(height: 8),
               SizedBox(height: 8),
               PostCardSkeleton(),
               SizedBox(height: 16),
@@ -569,6 +578,8 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
                 ),
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
                 children: [
+                  _buildSearchBar(isAr),
+                  const SizedBox(height: 8),
                   _buildOfflineBanner(isAr),
                   const SizedBox(height: 12),
                   HomeHeroBanner(
@@ -603,6 +614,8 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
               children: [
+                _buildSearchBar(isAr),
+                const SizedBox(height: 8),
                 _buildLoadError(
                   isAr,
                   onRetry: () => ref.invalidate(publicFeedProvider),
@@ -619,6 +632,8 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
               ),
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
               children: [
+                _buildSearchBar(isAr),
+                const SizedBox(height: 8),
                 // Soft Editorial Hero Banner with Interactive Stats
                 HomeHeroBanner(
                   posts: mergedPosts,
@@ -670,7 +685,9 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
           loading: () => ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
-            children: const [
+            children: [
+              _buildSearchBar(isAr),
+              const SizedBox(height: 8),
               SizedBox(height: 8),
               PostCardSkeleton(),
               SizedBox(height: 14),
@@ -681,6 +698,8 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
             children: [
+              _buildSearchBar(isAr),
+              const SizedBox(height: 8),
               _buildLoadError(
                 isAr,
                 onRetry: () => ref.invalidate(searchResultsProvider(query)),
@@ -693,6 +712,8 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
               children: [
+                _buildSearchBar(isAr),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     Icon(
@@ -742,20 +763,19 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
       );
     }
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
-          child: HomeSearchAndFilters(
-            isAr: isAr,
-            searchController: _searchController,
-            searchQuery: _searchQuery,
-            onSearchChanged: _onSearchChanged,
-            onClearSearch: _clearSearch,
-          ),
-        ),
-        Expanded(child: feedBody),
-      ],
+    return Column(children: [Expanded(child: feedBody)]);
+  }
+
+  Widget _buildSearchBar(bool isAr) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: HomeSearchAndFilters(
+        isAr: isAr,
+        searchController: _searchController,
+        searchQuery: _searchQuery,
+        onSearchChanged: _onSearchChanged,
+        onClearSearch: _clearSearch,
+      ),
     );
   }
 

@@ -10,6 +10,8 @@ import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/core/utils/time_ago.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/chat/application/chat_providers.dart';
+import 'package:mafqud/features/posts/presentation/widgets/post_author_avatar.dart';
+import 'package:mafqud/features/profile/application/profile_providers.dart';
 
 class PrivateChatPage extends ConsumerStatefulWidget {
   const PrivateChatPage({
@@ -60,7 +62,15 @@ class _PrivateChatPageState extends ConsumerState<PrivateChatPage> {
     final isAr = ref.watch(isArabicProvider);
     final t = context.tokens;
     final myUid = ref.watch(supabaseUserStreamProvider).value?.id ?? '';
-    final messagesAsync = ref.watch(conversationMessagesProvider(widget.conversation.id));
+    final otherUid = widget.conversation.getOtherUid(myUid);
+    final otherProfile = ref.watch(userProfileByUidProvider(otherUid)).value;
+    final displayName = (otherProfile?.fullName != null &&
+            otherProfile!.fullName.trim().isNotEmpty)
+        ? otherProfile.fullName
+        : (isAr ? 'عضو في التطبيق' : 'Member');
+
+    final messagesAsync =
+        ref.watch(conversationMessagesProvider(widget.conversation.id));
 
     return Directionality(
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
@@ -72,7 +82,7 @@ class _PrivateChatPageState extends ConsumerState<PrivateChatPage> {
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,
-          centerTitle: true,
+          centerTitle: false,
           automaticallyImplyLeading: false,
           leading: IconButton(
             tooltip: isAr ? 'رجوع' : 'Back',
@@ -82,15 +92,41 @@ class _PrivateChatPageState extends ConsumerState<PrivateChatPage> {
               color: Colors.white,
             ),
           ),
-          title: Text(
-            isAr ? 'الرسائل الخاصة' : 'Private Messages',
-            style: GoogleFonts.tajawal(
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              color: Colors.white,
-            ),
+          title: Row(
+            children: [
+              PostAuthorAvatar(
+                photoUrl: otherProfile?.photoUrl,
+                ownerUid: otherUid,
+                tokens: t,
+                radius: 18,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      displayName,
+                      style: GoogleFonts.tajawal(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Text(
+                      isAr ? 'محادثة خاصة آمنة' : 'Secure private chat',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.white.withValues(alpha: 0.8),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ),        body: Column(
+        ),
+        body: Column(
           children: [
             Expanded(
               child: messagesAsync.when(
@@ -98,9 +134,22 @@ class _PrivateChatPageState extends ConsumerState<PrivateChatPage> {
                   child: CircularProgressIndicator(strokeWidth: 2.5),
                 ),
                 error: (e, _) => Center(
-                  child: Text(
-                    isAr ? 'تعذر تحميل الرسائل.' : 'Couldn\'t load messages.',
-                    style: TextStyle(color: t.danger),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        isAr ? 'تعذر تحميل الرسائل.' : "Couldn't load messages.",
+                        style: TextStyle(color: t.danger),
+                      ),
+                      const SizedBox(height: 10),
+                      TextButton.icon(
+                        onPressed: () => ref.invalidate(
+                          conversationMessagesProvider(widget.conversation.id),
+                        ),
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: Text(isAr ? 'إعادة المحاولة' : 'Try again'),
+                      ),
+                    ],
                   ),
                 ),
                 data: (messages) {
@@ -159,6 +208,7 @@ class _PrivateChatPageState extends ConsumerState<PrivateChatPage> {
                         isMe: isMe,
                         isAr: isAr,
                         t: t,
+                        senderPhotoUrl: isMe ? null : otherProfile?.photoUrl,
                       );
                     },
                   );
@@ -222,56 +272,72 @@ class _ChatBubble extends StatelessWidget {
     required this.isMe,
     required this.isAr,
     required this.t,
+    this.senderPhotoUrl,
   });
 
   final ChatMessage message;
   final bool isMe;
   final bool isAr;
   final AppColorTokens t;
+  final String? senderPhotoUrl;
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.75,
-        ),
-        decoration: BoxDecoration(
-          color: isMe ? t.brandPrimary : t.surfaceElevated,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(isMe ? 16 : 4),
-            bottomRight: Radius.circular(isMe ? 4 : 16),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment:
-              isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-          children: [
-            Text(
-              message.text,
-              style: GoogleFonts.tajawal(
-                fontSize: 13.5,
-                color: isMe ? t.brandOnPrimary : t.textPrimary,
-                height: 1.4,
-              ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (!isMe) ...[
+            PostAuthorAvatar(
+              photoUrl: senderPhotoUrl,
+              ownerUid: message.senderUid,
+              tokens: t,
+              radius: 14,
             ),
-            const SizedBox(height: 3),
-            Text(
-              timeAgoLabel(message.createdAt, isArabic: isAr),
-              style: TextStyle(
-                fontSize: 9.5,
-                color: isMe
-                    ? t.brandOnPrimary.withValues(alpha: 0.7)
-                    : t.textMuted,
-              ),
-            ),
+            const SizedBox(width: 8),
           ],
-        ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * 0.72,
+            ),
+            decoration: BoxDecoration(
+              color: isMe ? t.brandPrimary : t.surfaceElevated,
+              borderRadius: BorderRadius.only(
+                topLeft: const Radius.circular(16),
+                topRight: const Radius.circular(16),
+                bottomLeft: Radius.circular(isMe ? 16 : 4),
+                bottomRight: Radius.circular(isMe ? 4 : 16),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment:
+                  isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+              children: [
+                Text(
+                  message.text,
+                  style: GoogleFonts.tajawal(
+                    fontSize: 13.5,
+                    color: isMe ? t.brandOnPrimary : t.textPrimary,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  timeAgoLabel(message.createdAt, isArabic: isAr),
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    color: isMe
+                        ? t.brandOnPrimary.withValues(alpha: 0.7)
+                        : t.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

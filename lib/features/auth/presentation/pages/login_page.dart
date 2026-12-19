@@ -148,65 +148,57 @@ class _MafqudLoginPageState extends ConsumerState<MafqudLoginPage> {
                             return null;
                           },
                         ),
-                        Align(
-                          alignment: isAr
-                              ? Alignment.centerLeft
-                              : Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: isAnyLoading
-                                ? null
-                                : () => _openForgotPassword(isAr),
-                            child: Text(
-                              isAr
-                                  ? 'هل نسيت كلمة المرور؟'
-                                  : 'Forgot password?',
-                            ),
-                          ),
-                        ),
-                        Container(
-                          decoration: BoxDecoration(
-                            color: t.surfaceCard.withValues(alpha: 0.82),
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                            border: Border.all(
-                              color: _rememberMe
-                                  ? t.brandPrimary.withValues(alpha: 0.45)
-                                  : t.borderSubtle,
-                            ),
-                          ),
-                          child: CheckboxListTile(
-                            contentPadding: const EdgeInsetsDirectional.only(
-                              start: 10,
-                              end: 14,
-                            ),
-                            visualDensity: VisualDensity.compact,
-                            value: _rememberMe,
-                            activeColor: t.brandPrimary,
-                            checkColor: t.brandOnPrimary,
-                            onChanged: isAnyLoading
-                                ? null
-                                : (value) => setState(
-                                    () => _rememberMe = value ?? false,
+                        Row(
+                          textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
+                          children: [
+                            InkWell(
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: isAnyLoading
+                                  ? null
+                                  : () => setState(() => _rememberMe = !_rememberMe),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Checkbox(
+                                    value: _rememberMe,
+                                    activeColor: t.brandPrimary,
+                                    checkColor: t.brandOnPrimary,
+                                    visualDensity: VisualDensity.compact,
+                                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    onChanged: isAnyLoading
+                                        ? null
+                                        : (value) => setState(
+                                            () => _rememberMe = value ?? false,
+                                          ),
                                   ),
-                            controlAffinity: ListTileControlAffinity.leading,
-                            title: Text(
-                              isAr ? 'تذكرني' : 'Remember me',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: t.textPrimary,
+                                  Text(
+                                    isAr ? 'تذكرني' : 'Remember me',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: t.textPrimary,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            subtitle: Text(
-                              isAr
-                                  ? 'احفظ تسجيل دخولي للمرات القادمة'
-                                  : 'Keep me signed in on this device',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: t.textMuted,
+                            const Spacer(),
+                            TextButton(
+                              onPressed: isAnyLoading
+                                  ? null
+                                  : () => _openForgotPassword(isAr),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                minimumSize: const Size(0, 40),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                isAr ? 'هل نسيت كلمة المرور؟' : 'Forgot password?',
                               ),
                             ),
-                          ),
-                        ),                        const SizedBox(height: AppSpacing.sm),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
                         AppButton(
                           label: isAr ? 'تسجيل الدخول' : 'Log In',
                           icon: Icons.arrow_forward_rounded,

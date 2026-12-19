@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:mafqud/core/models/admin_dashboard_models.dart';
 import 'package:mafqud/features/admin/data/admin_repository.dart';
 import 'package:mafqud/features/posts/application/posts_providers.dart';
@@ -7,6 +8,24 @@ import 'package:mafqud/features/posts/application/posts_providers.dart';
 final adminRepositoryProvider = Provider<AdminRepository>(
   (ref) => AdminRepository(),
 );
+
+final adminRegisteredMemberCountProvider = StreamProvider.autoDispose<int>((ref) {
+  final client = Supabase.instance.client;
+  if (client.auth.currentUser == null) {
+    return Stream<int>.error(StateError('An authenticated admin session is required.'));
+  }
+
+  return client
+      .from('admin_member_stats')
+      .stream(primaryKey: ['id'])
+      .eq('id', 'registered_members')
+      .map((rows) {
+        if (rows.isEmpty) {
+          throw StateError('The registered-member statistic is not initialized.');
+        }
+        return (rows.first['registered_count'] as num).toInt();
+      });
+});
 
 final adminReportsProvider =
     FutureProvider.autoDispose.family<List<AdminReportItem>, String>(

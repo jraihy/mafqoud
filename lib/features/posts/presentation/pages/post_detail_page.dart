@@ -740,7 +740,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
               _buildHero(post, accent, isAr, isOwner),
               const SizedBox(height: AppSpacing.lg),
@@ -761,10 +761,13 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
               const SizedBox(height: AppSpacing.md),
               _buildPossibleMatches(post, isAr, t),
               _buildCommentsSection(isAr, t, post, isOwner: isOwner),
+              if (!isOwner) ...[
+                const SizedBox(height: AppSpacing.md),
+                _buildPrivateChatButton(post, isAr, t),
+              ],
             ],
           ),
         ),
-        if (!isOwner) _buildPrivateChatFab(post, isAr, t),
       ],
     );
   }
@@ -2001,56 +2004,49 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     );
   }
 
-  Widget _buildPrivateChatFab(ReportPost post, bool isAr, AppColorTokens t) {
-    return SafeArea(
-      top: false,
-      child: Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Material(
-            color: t.brandPrimary,
-            elevation: 6,
-            shadowColor: t.brandPrimary.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(28),
-            child: InkWell(
-              onTap: () => _openPrivateChat(post, isAr),
-              borderRadius: BorderRadius.circular(28),
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 16, 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    PostAuthorAvatar(
-                      photoUrl: post.authorPhotoUrl,
-                      tokens: t,
-                      radius: 20,
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      isAr ? 'مراسلة الناشر' : 'Message author',
-                      style: GoogleFonts.tajawal(
-                        color: t.textOnBrand,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Icon(
-                      Icons.chat_bubble_outline_rounded,
-                      color: t.textOnBrand,
-                      size: 18,
-                    ),
-                  ],
+  Widget _buildPrivateChatButton(
+    ReportPost post,
+    bool isAr,
+    AppColorTokens t,
+  ) {
+    return SizedBox(
+      width: double.infinity,
+      height: 56,
+      child: FilledButton(
+        onPressed: () => _openPrivateChat(post, isAr),
+        style: FilledButton.styleFrom(
+          backgroundColor: t.brandPrimary,
+          foregroundColor: t.brandOnPrimary,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+          ),
+        ),
+        child: Row(
+          children: [
+            PostAuthorAvatar(
+              photoUrl: post.authorPhotoUrl,
+              tokens: t,
+              radius: 18,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                isAr ? 'مراسلة الناشر برسالة خاصة' : 'Message author privately',
+                style: GoogleFonts.tajawal(
+                  color: t.brandOnPrimary,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14,
                 ),
               ),
             ),
-          ),
+            const SizedBox(width: 8),
+            Icon(Icons.chat_bubble_outline_rounded, color: t.brandOnPrimary),
+          ],
         ),
       ),
     );
   }
-
   Future<void> _openPrivateChat(ReportPost post, bool isAr) async {
     HapticFeedback.lightImpact();
     final myUid = ref.read(supabaseUserStreamProvider).value?.id;
@@ -3003,21 +2999,11 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
+          PostAuthorAvatar(
+            photoUrl: comment.authorPhotoUrl,
+            ownerUid: comment.authorUid,
+            tokens: t,
             radius: 16,
-            backgroundColor: comment.isPinned
-                ? t.brandPrimary.withValues(alpha: 0.2)
-                : (isClue
-                      ? t.statusUrgent.withValues(alpha: 0.2)
-                      : t.brandPrimary.withValues(alpha: 0.15)),
-            child: Text(
-              initial,
-              style: TextStyle(
-                color: isClue ? t.statusUrgent : t.brandPrimary,
-                fontWeight: FontWeight.w800,
-                fontSize: 12,
-              ),
-            ),
           ),
           const SizedBox(width: 10),
           Expanded(

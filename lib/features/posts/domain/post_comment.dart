@@ -5,6 +5,7 @@ class PostComment {
     required this.authorName,
     required this.text,
     required this.createdAt,
+    this.authorPhotoUrl,
     this.isClue = false,
     this.isPinned = false,
   });
@@ -14,6 +15,7 @@ class PostComment {
   final String authorName;
   final String text;
   final DateTime createdAt;
+  final String? authorPhotoUrl;
   final bool isClue;
   final bool isPinned;
 
@@ -26,6 +28,8 @@ class PostComment {
       createdAt:
           DateTime.tryParse(data['created_at']?.toString() ?? '') ??
           DateTime.now(),
+      authorPhotoUrl:
+          data['author_photo_url']?.toString() ?? data['photo_url']?.toString(),
       isClue: (data['is_clue'] as bool?) ?? false,
       isPinned: (data['is_pinned'] as bool?) ?? false,
     );
@@ -38,6 +42,7 @@ class PostComment {
       'author_name': authorName,
       'text': text,
       'is_clue': isClue,
+      'author_photo_url': authorPhotoUrl,
     };
   }
 }

@@ -9,6 +9,7 @@ import 'package:forui/forui.dart';
 import 'package:mafqud/core/theme/app_theme.dart';
 import 'package:mafqud/core/constants/app_strings.dart';
 import 'package:mafqud/core/navigation/root_navigator.dart';
+import 'package:mafqud/core/providers/online_member_count_provider.dart';
 import 'package:mafqud/core/services/app_settings_store.dart';
 import 'package:mafqud/core/services/auth_session.dart';
 import 'package:mafqud/core/services/error_reporting_service.dart';
@@ -282,6 +283,7 @@ class _AuthenticatedHomeGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(onlineMemberCountProvider);
     final profile = ref.watch(currentUserProfileProvider).asData?.value;
     if (profile != null && profile.isBannedGrace) {
       return BannedAccountPage(profile: profile);

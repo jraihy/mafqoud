@@ -5,6 +5,7 @@ import 'package:mafqud/core/models/report_post.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 import 'package:mafqud/core/utils/time_ago.dart';
 import 'package:mafqud/features/posts/presentation/pages/post_detail_page.dart';
+import 'package:mafqud/features/posts/presentation/widgets/post_author_avatar.dart';
 import 'package:mafqud/features/posts/presentation/post_visuals.dart';
 
 class CompactPostCard extends StatelessWidget {
@@ -97,7 +98,7 @@ class CompactPostCard extends StatelessWidget {
             ),
             // Text Info
             Expanded(
-              flex: 4,
+              flex: 5,
               child: Padding(
                 padding: const EdgeInsets.all(10),
                 child: Column(
@@ -134,6 +135,30 @@ class CompactPostCard extends StatelessWidget {
                               fontSize: 10.5,
                               color: t.textMuted,
                               fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        PostAuthorAvatar(
+                          photoUrl: post.authorPhotoUrl,
+                          tokens: t,
+                          radius: 10,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            post.reporterName.isNotEmpty
+                                ? post.reporterName
+                                : (isAr ? 'مستخدم' : 'User'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.notoNaskhArabic(
+                              fontSize: 10.5,
+                              color: t.textSecondary,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
