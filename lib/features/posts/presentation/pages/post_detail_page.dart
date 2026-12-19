@@ -1,5 +1,6 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:mafqud/core/theme/app_color_tokens.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -43,6 +44,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
   final _commentController = TextEditingController();
   final _commentFocus = FocusNode();
   bool _asClue = false;
+  int _selectedTabIndex = 0;
 
   @override
   void dispose() {
@@ -743,32 +745,126 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
               _buildHero(post, accent, isAr, isOwner),
-              const SizedBox(height: AppSpacing.lg),
-              _buildStatusBanner(post, accent, isAr, liked),
               const SizedBox(height: AppSpacing.md),
-              _buildLifecycleCard(post, isAr, t, isOwner),
+              _buildSegmentedTabPicker(isAr, t),
               const SizedBox(height: AppSpacing.md),
-              _buildInfoCard(post, isAr, t),
-              const SizedBox(height: AppSpacing.md),
-              if (post.commentsOnly) ...[
-                _buildCommentsOnlyCard(isAr, t),
+              if (_selectedTabIndex == 0) ...[
+                _buildInfoCard(post, isAr, t),
                 const SizedBox(height: AppSpacing.md),
-              ] else if (post.phone.isNotEmpty) ...[
-                _buildContactSection(post, isAr, t, isOwner),
+                if (post.commentsOnly) ...[
+                  _buildCommentsOnlyCard(isAr, t),
+                  const SizedBox(height: AppSpacing.md),
+                ] else if (post.phone.isNotEmpty) ...[
+                  _buildContactSection(post, isAr, t, isOwner),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+                if (!isOwner) ...[
+                  _buildPrivateChatCard(post, isAr, t),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+              ] else ...[
+                _buildOwnershipClaimSection(post, isAr, t, isOwner),
+                const SizedBox(height: AppSpacing.md),
+                _buildLifecycleCard(post, isAr, t, isOwner),
                 const SizedBox(height: AppSpacing.md),
               ],
-              _buildOwnershipClaimSection(post, isAr, t, isOwner),
-              const SizedBox(height: AppSpacing.md),
               _buildPossibleMatches(post, isAr, t),
+              const SizedBox(height: AppSpacing.md),
               _buildCommentsSection(isAr, t, post, isOwner: isOwner),
-              if (!isOwner) ...[
-                const SizedBox(height: AppSpacing.md),
-                _buildPrivateChatButton(post, isAr, t),
-              ],
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildSegmentedTabPicker(bool isAr, AppColorTokens t) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: t.surfaceElevated,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: t.borderSubtle),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _tabButton(
+              index: 0,
+              label: isAr ? 'تفاصيل البلاغ والتواصل' : 'Details & Contact',
+              icon: Icons.article_outlined,
+              isAr: isAr,
+              t: t,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: _tabButton(
+              index: 1,
+              label: isAr ? 'الملكية ومسار البلاغ' : 'Ownership & Progress',
+              icon: Icons.verified_user_outlined,
+              isAr: isAr,
+              t: t,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabButton({
+    required int index,
+    required String label,
+    required IconData icon,
+    required bool isAr,
+    required AppColorTokens t,
+  }) {
+    final selected = _selectedTabIndex == index;
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        setState(() => _selectedTabIndex = index);
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? t.surfaceCard : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: t.shadow.withValues(alpha: 0.06),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: selected ? t.brandPrimary : t.textMuted,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.tajawal(
+                  fontSize: 12.5,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  color: selected ? t.brandPrimary : t.textMuted,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -951,101 +1047,6 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
           ],
         ),
         child: Icon(icon, color: color ?? Colors.white, size: 18),
-      ),
-    );
-  }
-
-  Widget _buildStatusBanner(
-    ReportPost post,
-    Color accent,
-    bool isAr,
-    bool liked,
-  ) {
-    final t = context.tokens;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: post.accentContainer(t),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: accent.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: accent,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(
-              Icons.info_outline_rounded,
-              color: Colors.white,
-              size: 24,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.l10n.statusLabel(post.status.label(isAr)),
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: accent,
-                  ),
-                ),
-                Text(
-                  context.l10n.categoryWithTime(
-                    post.category.label(isAr),
-                    timeAgoLabel(post.createdAt, isArabic: isAr),
-                  ),
-                  style: GoogleFonts.tajawal(
-                    fontSize: 12.5,
-                    color: t.textPrimary.withValues(alpha: 0.9),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          InkWell(
-            onTap: () {
-              HapticFeedback.lightImpact();
-              ref.read(likeControllerProvider.notifier).toggle(post);
-            },
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    liked
-                        ? Icons.favorite_rounded
-                        : Icons.favorite_border_rounded,
-                    size: 16,
-                    color: accent,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    context.l10n.likesCount(post.likesCount),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: accent,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -2004,74 +2005,6 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     );
   }
 
-  Widget _buildPrivateChatButton(
-    ReportPost post,
-    bool isAr,
-    AppColorTokens t,
-  ) {
-    return SizedBox(
-      width: double.infinity,
-      height: 56,
-      child: FilledButton(
-        onPressed: () => _openPrivateChat(post, isAr),
-        style: FilledButton.styleFrom(
-          backgroundColor: t.brandPrimary,
-          foregroundColor: t.brandOnPrimary,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-          ),
-        ),
-        child: Row(
-          children: [
-            PostAuthorAvatar(
-              photoUrl: post.authorPhotoUrl,
-              tokens: t,
-              radius: 18,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                isAr ? 'مراسلة الناشر برسالة خاصة' : 'Message author privately',
-                style: GoogleFonts.tajawal(
-                  color: t.brandOnPrimary,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(Icons.chat_bubble_outline_rounded, color: t.brandOnPrimary),
-          ],
-        ),
-      ),
-    );
-  }
-  Future<void> _openPrivateChat(ReportPost post, bool isAr) async {
-    HapticFeedback.lightImpact();
-    final myUid = ref.read(supabaseUserStreamProvider).value?.id;
-    if (myUid == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isAr
-                ? 'يرجى تسجيل الدخول أولاً للمراسلة الخاصة.'
-                : 'Please sign in to send a private message.',
-          ),
-        ),
-      );
-      return;
-    }
-    final conv = await ref
-        .read(chatControllerProvider.notifier)
-        .openOrCreateConversation(postId: post.id, ownerUid: post.ownerUid);
-    if (!mounted || conv == null) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => PrivateChatPage(conversation: conv)),
-    );
-  }
-
-  // ignore: unused_element
   Widget _buildPrivateChatCard(ReportPost post, bool isAr, AppColorTokens t) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -2112,7 +2045,8 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
           OutlinedButton.icon(
             onPressed: () async {
               HapticFeedback.lightImpact();
-              final myUid = ref.read(supabaseUserStreamProvider).value?.id;
+              final myUid = ref.read(supabaseUserStreamProvider).value?.id ??
+                  Supabase.instance.client.auth.currentUser?.id;
               if (myUid == null) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -2974,7 +2908,6 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     required ReportPost post,
     required bool isPostOwner,
   }) {
-    final initial = comment.authorName.isNotEmpty ? comment.authorName[0] : '?';
     final isClue = comment.isClue;
 
     return Container(

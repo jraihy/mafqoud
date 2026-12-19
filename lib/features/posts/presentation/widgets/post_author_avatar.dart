@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mafqud/core/presentation/widgets/app_cached_network_image.dart';
 import 'package:mafqud/core/theme/app_color_tokens.dart';
 import 'package:mafqud/features/profile/application/profile_providers.dart';
 
@@ -34,12 +33,15 @@ class PostAuthorAvatar extends ConsumerWidget {
     return ClipOval(
       child: SizedBox.square(
         dimension: radius * 2,
-        child: AppCachedNetworkImage(
-          imageUrl: url,
+        child: Image.network(
+          url,
           fit: BoxFit.cover,
-          memCacheWidth: (radius * 2 * 3).round(),
-          placeholderWidget: (context) => _placeholder(),
-          errorWidget: (context) => _placeholder(),
+          cacheWidth: (radius * 2 * 3).round(),
+          loadingBuilder: (context, child, progress) {
+            if (progress == null) return child;
+            return _placeholder();
+          },
+          errorBuilder: (context, error, stackTrace) => _placeholder(),
         ),
       ),
     );
