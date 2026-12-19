@@ -297,10 +297,18 @@ class CommunityStatisticsPage extends ConsumerWidget {
                     ),
                     data: (posts) {
                       final missing = posts
-                          .where((post) => post.status == PostStatus.missing)
+                          .where(
+                            (post) =>
+                                post.status == PostStatus.missing &&
+                                !post.resolution.isClosed,
+                          )
                           .length;
                       final found = posts
-                          .where((post) => post.status == PostStatus.found)
+                          .where(
+                            (post) =>
+                                post.status == PostStatus.found &&
+                                !post.resolution.isClosed,
+                          )
                           .length;
                       final resolved = posts
                           .where((post) => post.resolution.isClosed)

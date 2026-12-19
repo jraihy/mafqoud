@@ -350,45 +350,7 @@ class _BodyState extends ConsumerState<_Body>
                 ],
                 _buildInfoCard(t),
                 const SizedBox(height: AppSpacing.md),
-                if (!(joined && isCreator))
-                  AppOutlinedActionButton(
-                    label: joined
-                        ? (isAr ? 'مغادرة المجتمع' : 'Leave Community')
-                        : (isAr ? 'انضمام للمجتمع' : 'Join Community'),
-                    icon: joined
-                        ? Icons.logout_rounded
-                        : Icons.group_add_rounded,
-                    danger: joined,
-                    isLoading: isJoinLeaveLoading,
-                    onTap: isJoinLeaveLoading
-                        ? null
-                        : () async {
-                            final messenger = ScaffoldMessenger.of(context);
-                            final success = await ref
-                                .read(joinLeaveControllerProvider.notifier)
-                                .toggle(
-                                  communityId: community.id,
-                                  currentlyJoined: joined,
-                                );
-                            if (!success && context.mounted) {
-                              messenger.showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    joined
-                                        ? (isAr
-                                              ? 'تعذر مغادرة المجتمع. حاول مرة أخرى.'
-                                              : "Couldn't leave the community. Please try again.")
-                                        : (isAr
-                                              ? 'تعذر الانضمام إلى المجتمع. حاول مرة أخرى.'
-                                              : "Couldn't join the community. Please try again."),
-                                  ),
-                                ),
-                              );
-                            }
-                          },
-                  ),
                 if (joined) ...[
-                  const SizedBox(height: AppSpacing.sm),
                   ElevatedButton.icon(
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute(
@@ -417,7 +379,97 @@ class _BodyState extends ConsumerState<_Body>
                       ),
                     ),
                   ),
+                  const SizedBox(height: AppSpacing.sm),
                 ],
+                if (!(joined && isCreator))
+                  AppOutlinedActionButton(
+                    label: joined
+                        ? (isAr ? 'مغادرة المجتمع' : 'Leave Community')
+                        : (isAr ? 'انضمام للمجتمع' : 'Join Community'),
+                    icon: joined
+                        ? Icons.logout_rounded
+                        : Icons.group_add_rounded,
+                    danger: joined,
+                    isLoading: isJoinLeaveLoading,
+                    onTap: isJoinLeaveLoading
+                        ? null
+                        : () async {
+                            final messenger = ScaffoldMessenger.of(context);
+                            if (joined) {
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (dialogContext) => AlertDialog(
+                                  title: Text(
+                                    isAr ? 'مغادرة المجتمع' : 'Leave Community',
+                                    style: GoogleFonts.notoNaskhArabic(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  content: Text(
+                                    isAr
+                                        ? 'هل أنت متأكد من مغادرة هذا المجتمع؟ لن تتمكن من رؤية بلاغاته الخاصة بعد المغادرة.'
+                                        : 'Are you sure you want to leave this community? Its private reports will be hidden until you rejoin.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(dialogContext, false),
+                                      child: Text(isAr ? 'إلغاء' : 'Cancel'),
+                                    ),
+                                    ElevatedButton(
+                                      onPressed: () =>
+                                          Navigator.pop(dialogContext, true),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: t.danger,
+                                      ),
+                                      child: Text(
+                                        isAr ? 'مغادرة' : 'Leave',
+                                        style: TextStyle(color: t.textOnBrand),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirmed != true || !context.mounted) return;
+                            }
+                            final success = await ref
+                                .read(joinLeaveControllerProvider.notifier)
+                                .toggle(
+                                  communityId: community.id,
+                                  currentlyJoined: joined,
+                                );
+                            if (!context.mounted) return;
+                            if (!success) {
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    joined
+                                        ? (isAr
+                                              ? 'تعذر مغادرة المجتمع. حاول مرة أخرى.'
+                                              : "Couldn't leave the community. Please try again.")
+                                        : (isAr
+                                              ? 'تعذر الانضمام إلى المجتمع. حاول مرة أخرى.'
+                                              : "Couldn't join the community. Please try again."),
+                                  ),
+                                ),
+                              );
+                            } else {
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    joined
+                                        ? (isAr
+                                              ? 'تمت مغادرة المجتمع.'
+                                              : 'Left the community.')
+                                        : (isAr
+                                              ? 'تم الانضمام إلى المجتمع.'
+                                              : 'Joined the community.'),
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                  ),
                 const SizedBox(height: AppSpacing.md),
               ],
             ),

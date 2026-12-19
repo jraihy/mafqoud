@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:mafqud/core/services/app_feedback.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
 
 class HomeBottomNav extends StatelessWidget {
@@ -70,7 +70,7 @@ class HomeBottomNav extends StatelessWidget {
             ),
             GestureDetector(
               onTap: () {
-                HapticFeedback.mediumImpact();
+                AppFeedback.medium();
                 onMiddleActionTap();
               },
               child: Container(
@@ -148,13 +148,13 @@ class _NavItem extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
-        HapticFeedback.selectionClick();
+        AppFeedback.selection();
         onTap(index);
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 7),
         decoration: BoxDecoration(
           color: isSelected
               ? t.brandPrimary.withValues(alpha: 0.08)

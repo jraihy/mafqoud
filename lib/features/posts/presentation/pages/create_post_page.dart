@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:mafqud/core/services/app_settings_store.dart';
 import 'package:mafqud/core/theme/app_color_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/cupertino.dart';
@@ -58,8 +60,8 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
   late PostStatus _status;
   late PostCategory _category;
   late PostAudience _audience;
-  bool _isAudienceExpanded = false;
-  bool _isStatusExpanded = false;
+  bool _isAudienceExpanded = true;
+  bool _isStatusExpanded = true;
   String? _communityId;
   Set<String> _selectedRecipients = {};
   GeoPoint? _geoPoint;
@@ -147,7 +149,10 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
     _descController.addListener(_onTextChanged);
     _phoneController.addListener(_onPhoneChanged);
 
-    if (existing == null && (Platform.isAndroid || Platform.isIOS)) {
+    if (existing == null &&
+        !kIsWeb &&
+        (Platform.isAndroid || Platform.isIOS) &&
+        AppSettingsStore.instance.locationEnabled) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _attachCurrentLocation(ref.read(isArabicProvider));
       });
@@ -561,6 +566,13 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                     : '${_newPhotos.length + _existingPhotoUrls.length} photos • ${_status.label(false)} • ${_category.label(false)}',
                 style: TextStyle(fontSize: 12, color: context.tokens.textMuted),
               ),
+              const SizedBox(height: 6),
+              Text(
+                isAr
+                    ? 'الظهور: ${_audience == PostAudience.public ? 'عام' : _audience == PostAudience.community ? 'المجتمع فقط' : 'أعضاء محددون'} • الهاتف: ${_sharePhone && !_commentsOnly ? 'مرئي' : 'مخفي'} • الموقع: ${_geoPoint != null ? 'مرفق' : 'غير مرفق'}'
+                    : 'Visibility: ${_audience == PostAudience.public ? 'Public' : _audience == PostAudience.community ? 'Community' : 'Specific members'} • Phone: ${_sharePhone && !_commentsOnly ? 'Shown' : 'Hidden'} • GPS: ${_geoPoint != null ? 'Attached' : 'Not attached'}',
+                style: TextStyle(fontSize: 11.5, color: context.tokens.textMuted),
+              ),
             ],
           ),
           actions: [
@@ -583,13 +595,7 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
 
       HapticFeedback.mediumImpact();
 
-      if (widget.existingPost == null &&
-          _audience == PostAudience.public &&
-          _geoPoint == null &&
-          !_userClearedGeo) {
-        await _attachCurrentLocation(isAr);
-        if (!mounted) return;
-      }
+      // Do not trigger an unexpected GPS permission prompt after Publish confirmation.
 
       final resolvedLocation = _locationController.text.trim().isNotEmpty
           ? _locationController.text.trim()

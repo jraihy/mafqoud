@@ -298,7 +298,55 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                 onEditTap: () {
                   if (profile != null) _openEditProfileSheet(isAr, profile);
                 },
+                onToggleHidePhone: () async {
+                  final next = !_settings.hidePhone;
+                  await _settings.setHidePhone(next);
+                  final uid =
+                      ref.read(supabaseUserStreamProvider).value?.id ??
+                      ref.read(authRepositoryProvider).currentUser?.id;
+                  if (uid == null) return;
+                  try {
+                    await ref
+                        .read(authRepositoryProvider)
+                        .updatePrivacySettings(uid: uid, hidePhone: next);
+                    ref.invalidate(currentUserProfileProvider);
+                  } catch (_) {
+                    await _settings.setHidePhone(!next);
+                    if (!mounted) return;
+                    _showSnack(
+                      isAr
+                          ? 'تعذر حفظ إعدادات الخصوصية. حاول مرة أخرى.'
+                          : 'Couldn\'t save privacy settings. Please try again.',
+                      color: context.tokens.danger,
+                    );
+                  }
+                },
+                onToggleHideEmail: () async {
+                  final next = !_settings.hideEmail;
+                  await _settings.setHideEmail(next);
+                  final uid =
+                      ref.read(supabaseUserStreamProvider).value?.id ??
+                      ref.read(authRepositoryProvider).currentUser?.id;
+                  if (uid == null) return;
+                  try {
+                    await ref
+                        .read(authRepositoryProvider)
+                        .updatePrivacySettings(uid: uid, hideEmail: next);
+                    ref.invalidate(currentUserProfileProvider);
+                  } catch (_) {
+                    await _settings.setHideEmail(!next);
+                    if (!mounted) return;
+                    _showSnack(
+                      isAr
+                          ? 'تعذر حفظ إعدادات الخصوصية. حاول مرة أخرى.'
+                          : 'Couldn\'t save privacy settings. Please try again.',
+                      color: context.tokens.danger,
+                    );
+                  }
+                },
               ),
+              const SizedBox(height: 16),
+              _buildSavedReportsCard(context, isAr),
               const SizedBox(height: 20),
               Divider(
                 height: 1,
@@ -314,8 +362,6 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
     );
   }
 
-  // Retained for the saved-reports destination, which can be restored later.
-  // ignore: unused_element
   Widget _buildSavedReportsCard(BuildContext context, bool isAr) {
     final theme = Theme.of(context);
     final t = context.tokens;
@@ -368,21 +414,27 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
   }
 
   Widget _buildSettingsPage(bool isAr) {
-    return ListView(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(_pagePadding, 20, _pagePadding, 110),
-      children: [
-        Text(
-          isAr ? 'إعدادات الحساب' : 'Account Settings',
-          style: GoogleFonts.notoNaskhArabic(
-            fontSize: 22,
-            fontWeight: FontWeight.w900,
-            color: context.tokens.textPrimary,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setSettingsVisible(false);
+      },
+      child: ListView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(_pagePadding, 28, _pagePadding, 110),
+        children: [
+          Text(
+            isAr ? 'إعدادات الحساب' : 'Account Settings',
+            style: GoogleFonts.notoNaskhArabic(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              color: context.tokens.textPrimary,
+            ),
           ),
-        ),
-        const SizedBox(height: _sectionGap),
-        _buildSettingsContent(isAr),
-      ],
+          const SizedBox(height: _sectionGap),
+          _buildSettingsContent(isAr),
+        ],
+      ),
     );
   }
 
