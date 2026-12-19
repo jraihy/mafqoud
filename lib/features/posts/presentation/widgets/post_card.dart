@@ -3,8 +3,8 @@ import 'package:mafqud/core/presentation/widgets/app_shimmer.dart';
 import 'package:mafqud/core/theme/app_color_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mafqud/core/services/app_feedback.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mafqud/core/providers/locale_controller.dart';
 import 'package:mafqud/core/theme/app_dimens.dart';
@@ -266,7 +266,7 @@ class PostCard extends ConsumerWidget {
           _actionPill(
             context: context,
             onTap: () async {
-              HapticFeedback.lightImpact();
+              AppFeedback.light();
               final messenger = ScaffoldMessenger.of(context);
               final myUid = ref.read(supabaseUserStreamProvider).value?.id;
               if (myUid == null) {
@@ -331,7 +331,7 @@ class PostCard extends ConsumerWidget {
           _actionPill(
             context: context,
             onTap: () {
-              HapticFeedback.selectionClick();
+              AppFeedback.selection();
               _openDetail(context);
             },
             tooltip: isAr ? 'فتح التعليقات' : 'Open comments',
@@ -356,7 +356,7 @@ class PostCard extends ConsumerWidget {
               ],
             ),
           ),
-          if (!isOwner) ...[
+          if (!isOwner && !post.commentsOnly) ...[
             const SizedBox(width: 6),
             Tooltip(
               message: isAr ? 'مراسلة الناشر على الخاص' : 'Message author',
@@ -383,7 +383,7 @@ class PostCard extends ConsumerWidget {
                 : (isAr ? 'حفظ للمتابعة لاحقًا' : 'Save for later'),
             child: IconButton(
               onPressed: () async {
-                HapticFeedback.lightImpact();
+                AppFeedback.light();
                 final messenger = ScaffoldMessenger.of(context);
                 final myUid = ref.read(supabaseUserStreamProvider).value?.id;
                 if (myUid == null) {
@@ -423,31 +423,32 @@ class PostCard extends ConsumerWidget {
               ),
             ),
           ),
-          Semantics(
-            button: true,
-            label: isAr ? 'الإبلاغ عن البلاغ' : 'Report this post',
-            child: InkWell(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              onTap: () => _showReportReason(context, ref, isAr),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                child: Row(
-                  children: [
-                    Text(
-                      isAr ? 'إبلاغ عن مخالفة' : 'Report',
-                      style: GoogleFonts.tajawal(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: t.statusUrgent,
+          if (!isOwner)
+            Semantics(
+              button: true,
+              label: isAr ? 'الإبلاغ عن البلاغ' : 'Report this post',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                onTap: () => _showReportReason(context, ref, isAr),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                  child: Row(
+                    children: [
+                      Text(
+                        isAr ? 'إبلاغ عن مخالفة' : 'Report',
+                        style: GoogleFonts.tajawal(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: t.statusUrgent,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 3),
-                    Icon(CupertinoIcons.flag, size: 14, color: t.statusUrgent),
-                  ],
+                      const SizedBox(width: 3),
+                      Icon(CupertinoIcons.flag, size: 14, color: t.statusUrgent),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );

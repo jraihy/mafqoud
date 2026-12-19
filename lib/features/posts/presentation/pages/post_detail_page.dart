@@ -408,60 +408,60 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      Icons.report_outlined,
-                      color: context.tokens.statusUrgent,
-                    ),
-                    title: Text(
-                      isAr ? 'الإبلاغ عن هذا البلاغ' : 'Report this post',
-                      style: GoogleFonts.tajawal(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: Text(
-                      isAr
-                          ? 'محتوى مضلل، احتيال، أو صور غير لائقة'
-                          : 'Misleading info, scam, or inappropriate photos',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: context.tokens.textMuted,
-                      ),
-                    ),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      _openReasonPicker(isAr, ReportTargetType.post, post.id);
-                    },
-                  ),
-                  Divider(height: 1, color: context.tokens.borderSubtle),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      Icons.person_off_outlined,
-                      color: context.tokens.statusUrgent,
-                    ),
-                    title: Text(
-                      isAr ? 'الإبلاغ عن صاحب البلاغ' : 'Report user',
-                      style: GoogleFonts.tajawal(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: Text(
-                      isAr
-                          ? 'حساب زائف، إساءة، أو تكرار مزعج'
-                          : 'Fake account, harassment, or spam',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: context.tokens.textMuted,
-                      ),
-                    ),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      _openReasonPicker(
-                        isAr,
-                        ReportTargetType.user,
-                        post.ownerUid,
-                      );
-                    },
-                  ),
                   if (myUid != post.ownerUid) ...[
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        Icons.report_outlined,
+                        color: context.tokens.statusUrgent,
+                      ),
+                      title: Text(
+                        isAr ? 'الإبلاغ عن هذا البلاغ' : 'Report this post',
+                        style: GoogleFonts.tajawal(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(
+                        isAr
+                            ? 'محتوى مضلل، احتيال، أو صور غير لائقة'
+                            : 'Misleading info, scam, or inappropriate photos',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: context.tokens.textMuted,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _openReasonPicker(isAr, ReportTargetType.post, post.id);
+                      },
+                    ),
+                    Divider(height: 1, color: context.tokens.borderSubtle),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        Icons.person_off_outlined,
+                        color: context.tokens.statusUrgent,
+                      ),
+                      title: Text(
+                        isAr ? 'الإبلاغ عن صاحب البلاغ' : 'Report user',
+                        style: GoogleFonts.tajawal(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(
+                        isAr
+                            ? 'حساب زائف، إساءة، أو تكرار مزعج'
+                            : 'Fake account, harassment, or spam',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: context.tokens.textMuted,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _openReasonPicker(
+                          isAr,
+                          ReportTargetType.user,
+                          post.ownerUid,
+                        );
+                      },
+                    ),
                     Divider(height: 1, color: context.tokens.borderSubtle),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
@@ -758,7 +758,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                   _buildContactSection(post, isAr, t, isOwner),
                   const SizedBox(height: AppSpacing.md),
                 ],
-                if (!isOwner) ...[
+                if (!isOwner && !post.commentsOnly) ...[
                   _buildPrivateChatCard(post, isAr, t),
                   const SizedBox(height: AppSpacing.md),
                 ],

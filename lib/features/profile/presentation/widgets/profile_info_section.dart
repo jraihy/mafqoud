@@ -14,6 +14,8 @@ class ProfileInfoSection extends StatelessWidget {
     required this.education,
     required this.settings,
     required this.onEditTap,
+    this.onToggleHidePhone,
+    this.onToggleHideEmail,
   });
 
   final bool isAr;
@@ -24,6 +26,8 @@ class ProfileInfoSection extends StatelessWidget {
   final String education;
   final AppSettingsStore settings;
   final VoidCallback onEditTap;
+  final VoidCallback? onToggleHidePhone;
+  final VoidCallback? onToggleHideEmail;
 
   @override
   Widget build(BuildContext context) {
@@ -115,7 +119,7 @@ class ProfileInfoSection extends StatelessWidget {
       icon: Icons.phone_outlined,
       showToggle: true,
       hidden: settings.hidePhone,
-      onToggle: () => settings.setHidePhone(!settings.hidePhone),
+      onToggle: onToggleHidePhone ?? () => settings.setHidePhone(!settings.hidePhone),
     );
     add(
       label: isAr ? 'البريد الإلكتروني' : 'Email',
@@ -123,7 +127,7 @@ class ProfileInfoSection extends StatelessWidget {
       icon: Icons.email_outlined,
       showToggle: true,
       hidden: settings.hideEmail,
-      onToggle: () => settings.setHideEmail(!settings.hideEmail),
+      onToggle: onToggleHideEmail ?? () => settings.setHideEmail(!settings.hideEmail),
     );
     add(
       label: isAr ? 'المهنة أو الوظيفة' : 'Profession or occupation',

@@ -448,6 +448,18 @@ class ProfileNotificationsSection extends ConsumerWidget {
                 ref.invalidate(currentUserProfileProvider);
               } catch (e) {
                 debugPrint('Failed to sync email_digest_enabled: $e');
+                await settings.setEmailDigest(!val);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        isAr
+                            ? 'تعذر حفظ إعداد الملخص الأسبوعي. حاول مرة أخرى.'
+                            : 'Couldn\'t save weekly digest preference. Please try again.',
+                      ),
+                    ),
+                  );
+                }
               }
             }
           },
@@ -485,7 +497,8 @@ class ProfileSecuritySection extends ConsumerWidget {
   final AppSettingsStore settings;
   final Future<void> Function(bool value, bool isAr) onToggleLocation;
 
-  Future<void> _syncPrivacy(
+  Future<bool> _syncPrivacy(
+    BuildContext context,
     WidgetRef ref, {
     bool? hidePhone,
     bool? hideEmail,
@@ -493,7 +506,7 @@ class ProfileSecuritySection extends ConsumerWidget {
     final uid =
         ref.read(supabaseUserStreamProvider).value?.id ??
         ref.read(authRepositoryProvider).currentUser?.id;
-    if (uid == null) return;
+    if (uid == null) return false;
     try {
       await ref
           .read(authRepositoryProvider)
@@ -503,8 +516,22 @@ class ProfileSecuritySection extends ConsumerWidget {
             hideEmail: hideEmail,
           );
       ref.invalidate(currentUserProfileProvider);
+      return true;
     } catch (e) {
       debugPrint('Failed to sync profile privacy settings: $e');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isAr
+                  ? 'تعذر حفظ إعدادات الخصوصية. حاول مرة أخرى.'
+                  : 'Couldn\'t save privacy settings. Please try again.',
+            ),
+            backgroundColor: context.tokens.danger,
+          ),
+        );
+      }
+      return false;
     }
   }
 
@@ -533,8 +560,8 @@ class ProfileSecuritySection extends ConsumerWidget {
           ),
           subtitle: Text(
             isAr
-                ? 'تسهيل تحديد أماكن المفقودات على الخريطة'
-                : 'Help pinpoint missing locations on map',
+                ? 'يتحكم في تحديد الموقع على الجهاز فقط (تنبيهات القرب تستخدم آخر موقع محفوظ)'
+                : 'Controls live device GPS only (nearby alerts use your saved location)',
             style: TextStyle(fontSize: 11, color: t.textMuted),
           ),
           secondary: _iconBox(context, Icons.my_location_rounded),
@@ -545,7 +572,8 @@ class ProfileSecuritySection extends ConsumerWidget {
           onChanged: (val) async {
             AppFeedback.selection();
             await settings.setHidePhone(val);
-            await _syncPrivacy(ref, hidePhone: val);
+            final ok = await _syncPrivacy(context, ref, hidePhone: val);
+            if (!ok) await settings.setHidePhone(!val);
           },
           title: Text(
             isAr ? 'إخفاء رقم الهاتف' : 'Hide Phone Number',
@@ -568,7 +596,8 @@ class ProfileSecuritySection extends ConsumerWidget {
           onChanged: (val) async {
             AppFeedback.selection();
             await settings.setHideEmail(val);
-            await _syncPrivacy(ref, hideEmail: val);
+            final ok = await _syncPrivacy(context, ref, hideEmail: val);
+            if (!ok) await settings.setHideEmail(!val);
           },
           title: Text(
             isAr ? 'إخفاء البريد الإلكتروني' : 'Hide Email Address',
@@ -687,6 +716,36 @@ class ProfileLinkedAccountsSection extends ConsumerWidget {
 
   Future<void> _unlinkGoogle(WidgetRef ref, BuildContext context) async {
     AppFeedback.selection();
+    final t = context.tokens;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          isAr ? 'إلغاء ربط حساب Google' : 'Unlink Google Account',
+          style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w800),
+        ),
+        content: Text(
+          isAr
+              ? 'لن تتمكن من تسجيل الدخول باستخدام Google بعد إلغاء الربط.'
+              : 'You won\'t be able to sign in with Google after unlinking it.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(isAr ? 'إلغاء' : 'Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(backgroundColor: t.danger),
+            child: Text(
+              isAr ? 'إلغاء الربط' : 'Unlink',
+              style: TextStyle(color: t.textOnBrand),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
     final failure = await ref
         .read(linkedAccountsControllerProvider.notifier)
         .unlinkGoogle();
@@ -1035,22 +1094,24 @@ class _ProfileNearbyAlertsSectionState
                           color: hasLocation ? t.success : t.brandPrimary,
                         ),
                       const SizedBox(width: 6),
-                      Text(
-                        _isCapturingLocation
-                            ? (isAr
-                                  ? 'جارٍ تحديد موقعك...'
-                                  : 'Getting your location...')
-                            : hasLocation
-                            ? (isAr
-                                  ? 'تم تحديد موقعك — اضغط للتحديث'
-                                  : 'Location set — tap to update')
-                            : (isAr
-                                  ? 'حدد موقعك الحالي'
-                                  : 'Set your current location'),
-                        style: GoogleFonts.notoNaskhArabic(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: hasLocation ? t.success : t.brandPrimary,
+                      Expanded(
+                        child: Text(
+                          _isCapturingLocation
+                              ? (isAr
+                                    ? 'جارٍ تحديد موقعك...'
+                                    : 'Getting your location...')
+                              : hasLocation
+                              ? (isAr
+                                    ? 'تم تحديد موقعك — اضغط للتحديث'
+                                    : 'Location set — tap to update')
+                              : (isAr
+                                    ? 'حدد موقعك الحالي'
+                                    : 'Set your current location'),
+                          style: GoogleFonts.notoNaskhArabic(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: hasLocation ? t.success : t.brandPrimary,
+                          ),
                         ),
                       ),
                     ],
@@ -1269,7 +1330,7 @@ class _ProfileLogoutButtonState extends ConsumerState<ProfileLogoutButton> {
         backgroundColor: t.statusUrgentContainer,
         foregroundColor: t.danger,
         elevation: 0,
-        padding: const EdgeInsets.symmetric(vertical: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
           side: BorderSide(color: t.danger, width: 1.2),
