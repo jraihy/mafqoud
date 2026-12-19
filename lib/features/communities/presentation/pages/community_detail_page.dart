@@ -44,7 +44,7 @@ class CommunityDetailPage extends ConsumerWidget {
         appBar: AppBar(
           title: Text(
             community?.name ?? '',
-            style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w800),
+            style: GoogleFonts.tajawal(fontWeight: FontWeight.w800),
           ),
           backgroundColor: theme.cardTheme.color ?? theme.colorScheme.surface,
           foregroundColor: theme.colorScheme.onSurface,
@@ -94,7 +94,7 @@ class CommunityDetailPage extends ConsumerWidget {
                           const SizedBox(width: 8),
                           Text(
                             isAr ? 'حذف المجتمع' : 'Delete Community',
-                            style: GoogleFonts.notoNaskhArabic(
+                            style: GoogleFonts.tajawal(
                               color: t.danger,
                               fontWeight: FontWeight.w700,
                             ),
@@ -178,7 +178,7 @@ class CommunityDetailPage extends ConsumerWidget {
                   Flexible(
                     child: Text(
                       isAr ? 'حذف المجتمع' : 'Delete Community',
-                      style: GoogleFonts.notoNaskhArabic(
+                      style: GoogleFonts.tajawal(
                         fontWeight: FontWeight.w800,
                         fontSize: 17,
                         color: t.textPrimary,
@@ -191,7 +191,7 @@ class CommunityDetailPage extends ConsumerWidget {
                 isAr
                     ? 'هل أنت متأكد من حذف مجتمع "${community.name}" نهائياً؟ سيتم إلغاء المجتمع ولن يتمكن الأعضاء من الوصول إليه.'
                     : 'Are you sure you want to permanently delete "${community.name}"? This action cannot be undone.',
-                style: GoogleFonts.notoNaskhArabic(
+                style: GoogleFonts.tajawal(
                   fontSize: 13.5,
                   color: t.textSecondary,
                   height: 1.5,
@@ -204,7 +204,7 @@ class CommunityDetailPage extends ConsumerWidget {
                       : () => Navigator.of(dialogContext).pop(),
                   child: Text(
                     isAr ? 'إلغاء' : 'Cancel',
-                    style: GoogleFonts.notoNaskhArabic(
+                    style: GoogleFonts.tajawal(
                       color: t.textMuted,
                       fontWeight: FontWeight.bold,
                     ),
@@ -264,7 +264,7 @@ class CommunityDetailPage extends ConsumerWidget {
                         },
                   child: Text(
                     isAr ? 'تأكيد الحذف' : 'Delete',
-                    style: GoogleFonts.notoNaskhArabic(
+                    style: GoogleFonts.tajawal(
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -373,7 +373,7 @@ class _BodyState extends ConsumerState<_Body>
                     ),
                     label: Text(
                       isAr ? 'انشر داخل المجتمع' : 'Post in Community',
-                      style: GoogleFonts.notoNaskhArabic(
+                      style: GoogleFonts.tajawal(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
@@ -401,7 +401,7 @@ class _BodyState extends ConsumerState<_Body>
                                 builder: (dialogContext) => AlertDialog(
                                   title: Text(
                                     isAr ? 'مغادرة المجتمع' : 'Leave Community',
-                                    style: GoogleFonts.notoNaskhArabic(
+                                    style: GoogleFonts.tajawal(
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
@@ -554,7 +554,7 @@ class _BodyState extends ConsumerState<_Body>
         children: [
           Text(
             community.name,
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontSize: 19,
               fontWeight: FontWeight.w900,
               color: t.textPrimary,
@@ -566,7 +566,7 @@ class _BodyState extends ConsumerState<_Body>
               community.description,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.notoNaskhArabic(
+              style: GoogleFonts.tajawal(
                 fontSize: 13,
                 color: t.textSecondary,
                 height: 1.5,
@@ -617,14 +617,14 @@ class _BodyState extends ConsumerState<_Body>
             children: [
               Text(
                 label,
-                style: GoogleFonts.notoNaskhArabic(
+                style: GoogleFonts.tajawal(
                   fontSize: 10,
                   color: t.textMuted,
                 ),
               ),
               Text(
                 value,
-                style: GoogleFonts.notoNaskhArabic(
+                style: GoogleFonts.tajawal(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
                   color: t.textPrimary,
@@ -983,7 +983,7 @@ class _BodyState extends ConsumerState<_Body>
                   const SizedBox(width: 8),
                   Text(
                     isAr ? 'عن هذا المجتمع' : 'About this community',
-                    style: GoogleFonts.notoNaskhArabic(
+                    style: GoogleFonts.tajawal(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
                       color: t.textPrimary,
@@ -998,7 +998,7 @@ class _BodyState extends ConsumerState<_Body>
                           ? 'لا يوجد وصف مضاف لهذا المجتمع.'
                           : 'No description provided for this community.')
                     : community.description,
-                style: GoogleFonts.notoNaskhArabic(
+                style: GoogleFonts.tajawal(
                   fontSize: 13.5,
                   color: t.textSecondary,
                   height: 1.6,
@@ -1027,7 +1027,7 @@ class _BodyState extends ConsumerState<_Body>
                       isAr
                           ? 'قواعد المجتمع وإرشاداته'
                           : 'Community Rules & Guidelines',
-                      style: GoogleFonts.notoNaskhArabic(
+                      style: GoogleFonts.tajawal(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                         color: t.textPrimary,
@@ -1045,7 +1045,7 @@ class _BodyState extends ConsumerState<_Body>
                       ),
                       label: Text(
                         isAr ? 'تعديل' : 'Edit',
-                        style: GoogleFonts.notoNaskhArabic(
+                        style: GoogleFonts.tajawal(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: t.brandPrimary,
@@ -1161,7 +1161,7 @@ class _BodyState extends ConsumerState<_Body>
             isAr
                 ? 'لا توجد بلاغات داخل هذا المجتمع بعد'
                 : 'No reports yet in this community',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontSize: 15,
               fontWeight: FontWeight.w800,
               color: t.textPrimary,
@@ -1498,7 +1498,7 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                     Expanded(
                       child: Text(
                         isAr ? 'تعديل قواعد المجتمع' : 'Edit Community Rules',
-                        style: GoogleFonts.notoNaskhArabic(
+                        style: GoogleFonts.tajawal(
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
                           color: t.textPrimary,
@@ -1512,7 +1512,7 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                   isAr
                       ? 'يمكنك إضافة قواعد جديدة أو حذف وتعديل القواعد الحالية لتوجيه الأعضاء.'
                       : 'Add, edit, or remove rules to guide community members.',
-                  style: GoogleFonts.notoNaskhArabic(
+                  style: GoogleFonts.tajawal(
                     fontSize: 12.5,
                     color: t.textSecondary,
                   ),
@@ -1554,7 +1554,7 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                             child: TextField(
                               controller: _controllers[index],
                               maxLines: null,
-                              style: GoogleFonts.notoNaskhArabic(
+                              style: GoogleFonts.tajawal(
                                 fontSize: 13,
                                 color: t.textPrimary,
                               ),
@@ -1605,7 +1605,7 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                     Expanded(
                       child: TextField(
                         controller: _newRuleController,
-                        style: GoogleFonts.notoNaskhArabic(
+                        style: GoogleFonts.tajawal(
                           fontSize: 13,
                           color: t.textPrimary,
                         ),
@@ -1613,7 +1613,7 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                           hintText: isAr
                               ? 'اكتب نص قاعدة جديدة...'
                               : 'Enter new rule text...',
-                          hintStyle: GoogleFonts.notoNaskhArabic(
+                          hintStyle: GoogleFonts.tajawal(
                             fontSize: 13,
                             color: t.textMuted,
                           ),
@@ -1660,7 +1660,7 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                   const SizedBox(height: 12),
                   Text(
                     _errorMessage!,
-                    style: GoogleFonts.notoNaskhArabic(
+                    style: GoogleFonts.tajawal(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                       color: t.danger,
@@ -1689,7 +1689,7 @@ class _EditRulesSheetState extends ConsumerState<_EditRulesSheet> {
                         )
                       : Text(
                           isAr ? 'حفظ القواعد' : 'Save Rules',
-                          style: GoogleFonts.notoNaskhArabic(
+                          style: GoogleFonts.tajawal(
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
                           ),

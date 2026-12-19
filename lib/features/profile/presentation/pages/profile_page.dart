@@ -75,7 +75,7 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
               Expanded(
                 child: Text(
                   message,
-                  style: GoogleFonts.notoNaskhArabic(
+                  style: GoogleFonts.tajawal(
                     fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                     color: Colors.white,
@@ -160,7 +160,7 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
               Text(
                 isAr ? 'إذن الموقع مطلوب' : 'Location permission needed',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.notoNaskhArabic(
+                style: GoogleFonts.tajawal(
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
                   color: scheme.onSurface,
@@ -172,7 +172,7 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                     ? 'الإذن مرفوض بشكل دائم. افتح إعدادات النظام لتفعيله.'
                     : 'Permission permanently denied. Open system settings to enable.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.notoNaskhArabic(
+                style: GoogleFonts.tajawal(
                   fontSize: 13.5,
                   height: 1.6,
                   color: scheme.onSurface.withValues(alpha: 0.65),
@@ -192,7 +192,7 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                       ),
                       child: Text(
                         isAr ? 'إلغاء' : 'Cancel',
-                        style: GoogleFonts.notoNaskhArabic(
+                        style: GoogleFonts.tajawal(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -211,7 +211,7 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                       ),
                       child: Text(
                         isAr ? 'فتح الإعدادات' : 'Open settings',
-                        style: GoogleFonts.notoNaskhArabic(
+                        style: GoogleFonts.tajawal(
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -392,7 +392,7 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
         ),
         title: Text(
           isAr ? 'البلاغات المحفوظة' : 'Saved Reports',
-          style: GoogleFonts.notoNaskhArabic(
+          style: GoogleFonts.tajawal(
             fontSize: 15,
             fontWeight: FontWeight.w800,
             color: theme.colorScheme.onSurface,
@@ -425,7 +425,7 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
         children: [
           Text(
             isAr ? 'إعدادات الحساب' : 'Account Settings',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontSize: 22,
               fontWeight: FontWeight.w900,
               color: context.tokens.textPrimary,
@@ -495,7 +495,7 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
       );
       return InputDecoration(
         labelText: label,
-        labelStyle: GoogleFonts.notoNaskhArabic(
+        labelStyle: GoogleFonts.tajawal(
           fontSize: 13.5,
           color: scheme.onSurface.withValues(alpha: 0.6),
         ),
@@ -524,7 +524,7 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
         keyboardType: keyboardType,
         autocorrect: autocorrect,
         textInputAction: TextInputAction.next,
-        style: GoogleFonts.notoNaskhArabic(fontSize: 14.5),
+        style: GoogleFonts.tajawal(fontSize: 14.5),
         decoration: fieldDecoration(label, icon),
       );
     }
@@ -574,7 +574,7 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                           isAr
                               ? 'تعديل البيانات الشخصية'
                               : 'Edit Profile Details',
-                          style: GoogleFonts.notoNaskhArabic(
+                          style: GoogleFonts.tajawal(
                             fontSize: 19,
                             fontWeight: FontWeight.w800,
                             color: scheme.onSurface,
@@ -585,7 +585,7 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                           isAr
                               ? 'حدّث بيانات التواصل والعمل والدراسة. تغيير البريد يتطلب التأكيد.'
                               : 'Update your contact, work, and education details. Email changes require confirmation.',
-                          style: GoogleFonts.notoNaskhArabic(
+                          style: GoogleFonts.tajawal(
                             fontSize: 13,
                             color: scheme.onSurface.withValues(alpha: 0.55),
                           ),
@@ -647,7 +647,7 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                                 Expanded(
                                   child: Text(
                                     sheetError!,
-                                    style: GoogleFonts.notoNaskhArabic(
+                                    style: GoogleFonts.tajawal(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w600,
                                       color: tokens.danger,
@@ -756,7 +756,7 @@ class MafqudProfilePageState extends ConsumerState<MafqudProfilePage> {
                                 )
                               : Text(
                                   isAr ? 'حفظ التعديلات' : 'Save Changes',
-                                  style: GoogleFonts.notoNaskhArabic(
+                                  style: GoogleFonts.tajawal(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 15,
                                   ),
@@ -811,7 +811,7 @@ class _ErrorCard extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w700,
               color: scheme.onSurface,
             ),
@@ -822,7 +822,7 @@ class _ErrorCard extends StatelessWidget {
             icon: const Icon(Icons.refresh_rounded, size: 18),
             label: Text(
               retryLabel,
-              style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w800),
+              style: GoogleFonts.tajawal(fontWeight: FontWeight.w800),
             ),
           ),
         ],

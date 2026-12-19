@@ -36,7 +36,7 @@ Widget _sectionHeader({
         const SizedBox(width: 8),
         Text(
           title,
-          style: GoogleFonts.notoNaskhArabic(
+          style: GoogleFonts.tajawal(
             fontSize: 15,
             fontWeight: FontWeight.w800,
             color: theme.colorScheme.onSurface,
@@ -87,7 +87,7 @@ class ProfileSuperAdminSection extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 isAr ? 'لوحة تحكم المشرف العام' : 'Super Admin Panel',
-                style: GoogleFonts.notoNaskhArabic(
+                style: GoogleFonts.tajawal(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                   color: theme.colorScheme.onSurface,
@@ -118,7 +118,7 @@ class ProfileSuperAdminSection extends StatelessWidget {
                         isAr
                             ? 'حساب بصلاحيات سوبر يوزر (Super Admin)'
                             : 'Super Admin Account Active',
-                        style: GoogleFonts.notoNaskhArabic(
+                        style: GoogleFonts.tajawal(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
                           color: theme.colorScheme.onSurface,
@@ -129,7 +129,7 @@ class ProfileSuperAdminSection extends StatelessWidget {
                         isAr
                             ? 'يمتلك هذا الحساب الصلاحية الكاملة لاستعراض ومعالجة كافة البلاغات، حظر المخالفين، وحذف أي منشورات مخالفة مباشرة على مستوى السيرفر.'
                             : 'This account has full privileges to review and resolve reports, ban bad actors, and delete violating posts across the platform.',
-                        style: GoogleFonts.notoNaskhArabic(
+                        style: GoogleFonts.tajawal(
                           fontSize: 11.5,
                           height: 1.5,
                           color: t.textSecondary,
@@ -147,7 +147,7 @@ class ProfileSuperAdminSection extends StatelessWidget {
           leading: _iconBox(context, Icons.dashboard_customize_rounded),
           title: Text(
             isAr ? 'فتح لوحة الإدارة' : 'Open admin dashboard',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w800,
               fontSize: 14,
               color: theme.colorScheme.onSurface,
@@ -207,7 +207,7 @@ class ProfileAppearanceSection extends ConsumerWidget {
           },
           title: Text(
             isAr ? 'الوضع الداكن' : 'Dark Mode',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
@@ -237,7 +237,7 @@ class ProfileAppearanceSection extends ConsumerWidget {
           leading: _iconBox(context, Icons.language_rounded),
           title: Text(
             isAr ? 'لغة التطبيق' : 'App Language',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
@@ -260,7 +260,7 @@ class ProfileAppearanceSection extends ConsumerWidget {
                     const SizedBox(width: 8),
                     Text(
                       context.l10n.arabicLang,
-                      style: GoogleFonts.notoNaskhArabic(),
+                      style: GoogleFonts.tajawal(),
                     ),
                   ],
                 ),
@@ -273,7 +273,7 @@ class ProfileAppearanceSection extends ConsumerWidget {
                     const SizedBox(width: 8),
                     Text(
                       context.l10n.englishLang,
-                      style: GoogleFonts.notoNaskhArabic(),
+                      style: GoogleFonts.tajawal(),
                     ),
                   ],
                 ),
@@ -293,7 +293,7 @@ class ProfileAppearanceSection extends ConsumerWidget {
                 children: [
                   Text(
                     locale.languageCode == 'ar' ? 'العربية' : 'English',
-                    style: GoogleFonts.notoNaskhArabic(
+                    style: GoogleFonts.tajawal(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: t.brandPrimary,
@@ -361,7 +361,7 @@ class ProfileNotificationsSection extends ConsumerWidget {
           },
           title: Text(
             isAr ? 'إشعارات البلاغات والتحديثات' : 'Report Notifications',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
@@ -418,7 +418,7 @@ class ProfileNotificationsSection extends ConsumerWidget {
           },
           title: Text(
             isAr ? 'الصوت والاهتزاز' : 'Sound & Vibration',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
@@ -465,7 +465,7 @@ class ProfileNotificationsSection extends ConsumerWidget {
           },
           title: Text(
             isAr ? 'ملخص البريد الأسبوعي' : 'Weekly Email Digest',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
@@ -553,7 +553,7 @@ class ProfileSecuritySection extends ConsumerWidget {
           onChanged: (val) => onToggleLocation(val, isAr),
           title: Text(
             isAr ? 'خدمة تحديد الموقع GPS' : 'GPS Location Access',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
@@ -577,7 +577,7 @@ class ProfileSecuritySection extends ConsumerWidget {
           },
           title: Text(
             isAr ? 'إخفاء رقم الهاتف' : 'Hide Phone Number',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
@@ -601,7 +601,7 @@ class ProfileSecuritySection extends ConsumerWidget {
           },
           title: Text(
             isAr ? 'إخفاء البريد الإلكتروني' : 'Hide Email Address',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
@@ -646,7 +646,7 @@ class ProfileAccountSecuritySection extends StatelessWidget {
           leading: _iconBox(context, Icons.password_rounded),
           title: Text(
             isAr ? 'تغيير كلمة المرور' : 'Change Password',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
@@ -668,7 +668,7 @@ class ProfileAccountSecuritySection extends StatelessWidget {
           leading: _iconBox(context, Icons.delete_forever_rounded),
           title: Text(
             isAr ? 'حذف حسابي' : 'Delete My Account',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w700,
               fontSize: 14,
               color: context.tokens.danger,
@@ -722,7 +722,7 @@ class ProfileLinkedAccountsSection extends ConsumerWidget {
       builder: (dialogContext) => AlertDialog(
         title: Text(
           isAr ? 'إلغاء ربط حساب Google' : 'Unlink Google Account',
-          style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w800),
+          style: GoogleFonts.tajawal(fontWeight: FontWeight.w800),
         ),
         content: Text(
           isAr
@@ -788,7 +788,7 @@ class ProfileLinkedAccountsSection extends ConsumerWidget {
           ),
           title: Text(
             context.l10n.google,
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
@@ -998,7 +998,7 @@ class _ProfileNearbyAlertsSectionState
             isAr
                 ? 'تنبيهني بالبلاغات القريبة مني'
                 : 'Notify me about nearby reports',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
@@ -1020,7 +1020,7 @@ class _ProfileNearbyAlertsSectionState
               children: [
                 Text(
                   isAr ? 'نطاق التنبيه' : 'Alert radius',
-                  style: GoogleFonts.notoNaskhArabic(
+                  style: GoogleFonts.tajawal(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: t.textSecondary,
@@ -1056,7 +1056,7 @@ class _ProfileNearbyAlertsSectionState
                         ),
                         child: Text(
                           context.l10n.distanceKm(km),
-                          style: GoogleFonts.notoNaskhArabic(
+                          style: GoogleFonts.tajawal(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: selected ? t.brandOnPrimary : t.textPrimary,
@@ -1107,7 +1107,7 @@ class _ProfileNearbyAlertsSectionState
                               : (isAr
                                     ? 'حدد موقعك الحالي'
                                     : 'Set your current location'),
-                          style: GoogleFonts.notoNaskhArabic(
+                          style: GoogleFonts.tajawal(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                             color: hasLocation ? t.success : t.brandPrimary,
@@ -1163,7 +1163,7 @@ class ProfileSupportSection extends StatelessWidget {
           leading: _iconBox(context, Icons.support_agent_rounded),
           title: Text(
             isAr ? 'مركز المساعدة والأسئلة الشائعة' : 'Help Center & FAQ',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
@@ -1185,7 +1185,7 @@ class ProfileSupportSection extends StatelessWidget {
           leading: _iconBox(context, Icons.privacy_tip_outlined),
           title: Text(
             isAr ? 'سياسة الخصوصية' : 'Privacy Policy',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
@@ -1207,7 +1207,7 @@ class ProfileSupportSection extends StatelessWidget {
           leading: _iconBox(context, Icons.gavel_rounded),
           title: Text(
             isAr ? 'شروط الاستخدام' : 'Terms of Service',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
@@ -1227,7 +1227,7 @@ class ProfileSupportSection extends StatelessWidget {
           leading: _iconBox(context, Icons.alternate_email_rounded),
           title: Text(
             isAr ? 'تواصل مع الدعم الفني' : 'Contact Support Team',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
@@ -1272,7 +1272,7 @@ class _ProfileLogoutButtonState extends ConsumerState<ProfileLogoutButton> {
       builder: (dialogContext) => AlertDialog(
         title: Text(
           isAr ? 'تسجيل الخروج' : 'Log Out',
-          style: GoogleFonts.notoNaskhArabic(fontWeight: FontWeight.w800),
+          style: GoogleFonts.tajawal(fontWeight: FontWeight.w800),
         ),
         content: Text(
           isAr
@@ -1351,7 +1351,7 @@ class _ProfileLogoutButtonState extends ConsumerState<ProfileLogoutButton> {
           const SizedBox(width: 8),
           Text(
             isAr ? 'تسجيل الخروج من الحساب' : 'Log Out of Account',
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontWeight: FontWeight.w800,
               fontSize: 15,
               color: t.danger,

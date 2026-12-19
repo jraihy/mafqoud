@@ -388,31 +388,115 @@ class _StatsList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final total = int.tryParse(items.isNotEmpty ? items.first.value : '0') ?? 0;
+    final resolved =
+        int.tryParse(items.length >= 4 ? items[3].value : '0') ?? 0;
+    final ratio = total > 0 ? (resolved / total).clamp(0.0, 1.0) : 0.0;
+    final percent = (ratio * 100).round();
+    final isAr = Directionality.of(context) == TextDirection.rtl;
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final item in items)
-          Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            child: ListTile(
-              leading: Icon(item.icon, color: t.brandPrimary),
-              title: Text(
-                item.label,
-                style: GoogleFonts.notoNaskhArabic(
-                  fontSize: 13,
-                  color: t.textSecondary,
-                ),
-              ),
-              trailing: Text(
-                item.value,
-                style: GoogleFonts.tajawal(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  color: t.textPrimary,
-                ),
-              ),
-            ),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: items.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.45,
           ),
+          itemBuilder: (context, index) {
+            final item = items[index];
+            return Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: t.surfaceCard,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: t.borderSubtle),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Icon(item.icon, color: t.brandPrimary, size: 22),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.value,
+                        style: GoogleFonts.tajawal(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          color: t.textPrimary,
+                          height: 1.05,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        item.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.tajawal(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: t.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: t.surfaceCard,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: t.borderSubtle),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    isAr ? 'نسبة حل البلاغات' : 'Resolution rate',
+                    style: GoogleFonts.tajawal(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: t.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    '$percent%',
+                    style: GoogleFonts.tajawal(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: t.success,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  value: ratio,
+                  minHeight: 8,
+                  backgroundColor: t.borderSubtle,
+                  valueColor: AlwaysStoppedAnimation<Color>(t.success),
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }

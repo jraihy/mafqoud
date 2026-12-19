@@ -55,61 +55,54 @@ class PostCard extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(end: 4),
-              child: _buildActionsMenu(context, ref, t, isAr, isOwner),
-            ),
-          ),
-          const SizedBox(height: 4),
-          GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _openDetail(context),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: t.surfaceElevated,
-                    borderRadius: BorderRadius.circular(AppRadius.xl),
-                    border: Border.all(color: t.borderSubtle, width: 1.2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: t.shadow.withValues(alpha: 0.04),
-                        blurRadius: 14,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
+      child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _openDetail(context),
+            child: Container(
+              decoration: BoxDecoration(
+                color: t.surfaceElevated,
+                borderRadius: BorderRadius.circular(AppRadius.xl),
+                border: Border.all(color: t.borderSubtle, width: 1.2),
+                boxShadow: [
+                  BoxShadow(
+                    color: t.shadow.withValues(alpha: 0.03),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.xl),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildContent(context, t, isAr, accent),
-                        _buildImageBanner(context, t, accent, isAr),
-                        _buildActionBar(
-                          context,
-                          ref,
-                          t,
-                          accent,
-                          liked,
-                          isSaved,
-                          isAr,
-                          isOwner,
-                        ),
-                      ],
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildContent(
+                      context,
+                      ref,
+                      t,
+                      isAr,
+                      accent,
+                      isOwner,
                     ),
-                  ),
+                    _buildImageBanner(context, t, accent, isAr),
+                    _buildActionBar(
+                      context,
+                      ref,
+                      t,
+                      accent,
+                      liked,
+                      isSaved,
+                      isAr,
+                      isOwner,
+                    ),
+                  ],
                 ),
-              )
-              .animate()
-              .fadeIn(duration: 250.ms)
-              .slideY(begin: 0.03, end: 0, curve: Curves.easeOut),
-        ],
-      ),
+              ),
+            ),
+          )
+          .animate()
+          .fadeIn(duration: 250.ms)
+          .slideY(begin: 0.03, end: 0, curve: Curves.easeOut),
     );
   }
 
@@ -120,6 +113,7 @@ class PostCard extends ConsumerWidget {
     bool isAr,
   ) {
     final hasImage = post.imageUrl.isNotEmpty;
+    if (!hasImage) return const SizedBox.shrink();
     return Stack(
       children: [
         Hero(
@@ -369,7 +363,7 @@ class PostCard extends ConsumerWidget {
                 visualDensity: VisualDensity.compact,
                 onPressed: () => _openPrivateChat(context, ref, isAr),
                 icon: Icon(
-                  CupertinoIcons.chat_bubble_text,
+                  Icons.mail_outline_rounded,
                   size: 19,
                   color: t.brandPrimary,
                 ),
@@ -597,9 +591,11 @@ class PostCard extends ConsumerWidget {
 
   Widget _buildContent(
     BuildContext context,
+    WidgetRef ref,
     AppColorTokens t,
     bool isAr,
     Color accent,
+    bool isOwner,
   ) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 12, AppSpacing.lg, 12),
@@ -647,6 +643,8 @@ class PostCard extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               _pill(post.status.label(isAr), accent, t.textOnBrand),
+              const SizedBox(width: 4),
+              _buildActionsMenu(context, ref, t, isAr, isOwner),
             ],
           ),
           const SizedBox(height: 7),
@@ -654,7 +652,11 @@ class PostCard extends ConsumerWidget {
             spacing: 6,
             runSpacing: 6,
             children: [
-              _pill(post.category.label(isAr), t.scrim, t.textOnBrand),
+              _pill(
+                post.category.label(isAr),
+                t.brandPrimary.withValues(alpha: 0.1),
+                t.brandPrimary,
+              ),
               if (post.resolution != PostResolution.open)
                 _pill(
                   post.resolution.label(isAr),

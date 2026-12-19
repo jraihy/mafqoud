@@ -64,7 +64,7 @@ class ProfileInfoSection extends StatelessWidget {
                 Expanded(
                   child: Text(
                     isAr ? 'البيانات الشخصية' : 'Personal Details',
-                    style: GoogleFonts.notoNaskhArabic(
+                    style: GoogleFonts.tajawal(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
                       color: theme.colorScheme.onSurface,
@@ -217,7 +217,7 @@ class _InfoTile extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       value,
-                      style: GoogleFonts.notoNaskhArabic(
+                      style: GoogleFonts.tajawal(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: theme.colorScheme.onSurface,
