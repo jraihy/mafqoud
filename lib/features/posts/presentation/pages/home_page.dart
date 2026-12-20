@@ -484,6 +484,8 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
       child: AppWaveBackground(
         child: Scaffold(
           backgroundColor: Colors.transparent,
+          extendBody: true,
+          extendBodyBehindAppBar: true,
           appBar: HomeAppBar(
             isAr: isAr,
             onNotificationTap: () {
@@ -506,14 +508,19 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
             isSettingsOpen: _showProfileSettings,
             onSettingsTap: _toggleProfileSettings,
           ),
-          body: IndexedStack(
-            index: _currentTab,
-            children: [
-              _buildHomeTab(isAr),
-              const MafqudCommunitiesPage(),
-              _buildNotificationsTab(isAr),
-              MafqudProfilePage(key: _profilePageKey),
-            ],
+          body: Padding(
+            padding: EdgeInsets.only(
+              top: MediaQuery.paddingOf(context).top + 68,
+            ),
+            child: IndexedStack(
+              index: _currentTab,
+              children: [
+                _buildHomeTab(isAr),
+                const MafqudCommunitiesPage(),
+                _buildNotificationsTab(isAr),
+                MafqudProfilePage(key: _profilePageKey),
+              ],
+            ),
           ),
           bottomNavigationBar: HomeBottomNav(
             isAr: isAr,

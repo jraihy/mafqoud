@@ -732,15 +732,9 @@ class PostCard extends ConsumerWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              Icon(CupertinoIcons.location, size: 14, color: t.brandPrimary),
-              const SizedBox(width: 4),
               Expanded(
-                child: Text(
-                  post.location.isNotEmpty
-                      ? post.location
-                      : (post.geoPoint != null
-                            ? (isAr ? 'موقع محدد على الخريطة' : 'Pinned on map')
-                            : (isAr ? 'غير محدد' : 'Not specified')),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   textDirection: detectTextDirection(
                     post.location.isNotEmpty
                         ? post.location
@@ -749,15 +743,45 @@ class PostCard extends ConsumerWidget {
                               : (isAr ? 'غير محدد' : 'Not specified')),
                     fallbackIsArabic: isAr,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.tajawal(
-                    fontSize: 12,
-                    color: t.textMuted,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  children: [
+                    Icon(
+                      CupertinoIcons.location,
+                      size: 14,
+                      color: t.brandPrimary,
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        post.location.isNotEmpty
+                            ? post.location
+                            : (post.geoPoint != null
+                                  ? (isAr
+                                        ? 'موقع محدد على الخريطة'
+                                        : 'Pinned on map')
+                                  : (isAr ? 'غير محدد' : 'Not specified')),
+                        textDirection: detectTextDirection(
+                          post.location.isNotEmpty
+                              ? post.location
+                              : (post.geoPoint != null
+                                    ? (isAr
+                                          ? 'موقع محدد على الخريطة'
+                                          : 'Pinned on map')
+                                    : (isAr ? 'غير محدد' : 'Not specified')),
+                          fallbackIsArabic: isAr,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.tajawal(
+                          fontSize: 12,
+                          color: t.textMuted,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              const SizedBox(width: 10),
               Icon(Icons.access_time_rounded, size: 13, color: t.textMuted),
               const SizedBox(width: 4),
               Text(

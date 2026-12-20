@@ -65,7 +65,7 @@ class ProfileMyReportsSection extends ConsumerWidget {
                 isAr
                     ? 'جميع بلاغاتي (${posts.length})'
                     : 'All My Reports (${posts.length})',
-                style: GoogleFonts.notoNaskhArabic(
+                style: GoogleFonts.tajawal(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                   color: t.textPrimary,
