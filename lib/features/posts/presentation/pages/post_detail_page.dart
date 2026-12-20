@@ -17,6 +17,7 @@ import 'package:mafqud/features/posts/application/contact_request_providers.dart
 import 'package:mafqud/features/posts/application/ownership_claim_providers.dart';
 import 'package:mafqud/core/theme/app_dimens.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
+import 'package:mafqud/core/utils/text_direction_utils.dart';
 import 'package:mafqud/core/utils/time_ago.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/posts/application/comments_providers.dart';
@@ -1299,23 +1300,41 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
             ],
           ),
           const SizedBox(height: 14),
-          Text(
-            post.title,
-            style: GoogleFonts.tajawal(
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              color: t.textPrimary,
+          SizedBox(
+            width: double.infinity,
+            child: Text(
+              post.title,
+              textDirection: detectTextDirection(
+                post.title,
+                fallbackIsArabic: isAr,
+              ),
+              textAlign: TextAlign.start,
+              style: GoogleFonts.tajawal(
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                color: t.textPrimary,
+              ),
             ),
           ),
           const SizedBox(height: 12),
-          Text(
-            post.body.isEmpty
-                ? (isAr ? 'لا يوجد وصف إضافي' : 'No description provided')
-                : post.body,
-            style: TextStyle(
-              fontSize: 15,
-              color: t.textSecondary,
-              height: 1.65,
+          SizedBox(
+            width: double.infinity,
+            child: Text(
+              post.body.isEmpty
+                  ? (isAr ? 'لا يوجد وصف إضافي' : 'No description provided')
+                  : post.body,
+              textDirection: detectTextDirection(
+                post.body.isEmpty
+                    ? (isAr ? 'لا يوجد وصف إضافي' : 'No description provided')
+                    : post.body,
+                fallbackIsArabic: isAr,
+              ),
+              textAlign: TextAlign.start,
+              style: TextStyle(
+                fontSize: 15,
+                color: t.textSecondary,
+                height: 1.65,
+              ),
             ),
           ),
           const SizedBox(height: 14),
@@ -1330,6 +1349,14 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                       : (post.geoPoint != null
                             ? (isAr ? 'موقع محدد على الخريطة' : 'Pinned on map')
                             : (isAr ? 'غير محدد' : 'Not specified')),
+                  textDirection: detectTextDirection(
+                    post.location.isNotEmpty
+                        ? post.location
+                        : (post.geoPoint != null
+                              ? (isAr ? 'موقع محدد على الخريطة' : 'Pinned on map')
+                              : (isAr ? 'غير محدد' : 'Not specified')),
+                    fallbackIsArabic: isAr,
+                  ),
                   style: TextStyle(fontSize: 13, color: t.textSecondary),
                 ),
               ),
@@ -3080,12 +3107,20 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                   ],
                 ),
                 const SizedBox(height: 3),
-                Text(
-                  comment.text,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: t.textSecondary,
-                    height: 1.45,
+                SizedBox(
+                  width: double.infinity,
+                  child: Text(
+                    comment.text,
+                    textDirection: detectTextDirection(
+                      comment.text,
+                      fallbackIsArabic: isAr,
+                    ),
+                    textAlign: TextAlign.start,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: t.textSecondary,
+                      height: 1.45,
+                    ),
                   ),
                 ),
               ],
