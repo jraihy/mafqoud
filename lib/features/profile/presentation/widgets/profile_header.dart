@@ -196,6 +196,7 @@ class ProfileHeader extends ConsumerWidget {
                     decoration: BoxDecoration(
                       color: t.surfaceCard,
                       shape: BoxShape.circle,
+                      border: Border.all(color: t.borderSubtle, width: 1.5),
                       boxShadow: [
                         BoxShadow(
                           color: t.shadow.withValues(alpha: 0.25),
@@ -227,7 +228,7 @@ class ProfileHeader extends ConsumerWidget {
           Text(
             displayName,
             textAlign: TextAlign.center,
-            style: GoogleFonts.notoNaskhArabic(
+            style: GoogleFonts.tajawal(
               fontSize: 21,
               fontWeight: FontWeight.w900,
               color: theme.colorScheme.onSurface,
