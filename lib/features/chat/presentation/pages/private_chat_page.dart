@@ -7,6 +7,7 @@ import 'package:mafqud/core/models/chat_message.dart';
 import 'package:mafqud/core/providers/locale_controller.dart';
 import 'package:mafqud/core/theme/app_color_tokens.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
+import 'package:mafqud/core/utils/text_direction_utils.dart';
 import 'package:mafqud/core/utils/time_ago.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/chat/application/chat_providers.dart';
@@ -318,6 +319,11 @@ class _ChatBubble extends StatelessWidget {
               children: [
                 Text(
                   message.text,
+                  textDirection: detectTextDirection(
+                    message.text,
+                    fallbackIsArabic: isAr,
+                  ),
+                  textAlign: TextAlign.start,
                   style: GoogleFonts.tajawal(
                     fontSize: 13.5,
                     color: isMe ? t.brandOnPrimary : t.textPrimary,

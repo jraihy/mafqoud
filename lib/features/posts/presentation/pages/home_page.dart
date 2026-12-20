@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mafqud/core/constants/app_strings.dart';
+import 'package:mafqud/core/presentation/widgets/app_wave_background.dart';
 import 'package:mafqud/core/models/post_category.dart';
 import 'package:mafqud/core/models/post_status.dart';
 import 'package:mafqud/core/models/report_post.dart';
@@ -468,7 +469,6 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
   @override
   Widget build(BuildContext context) {
     final isAr = ref.watch(isArabicProvider);
-    final theme = Theme.of(context);
     final signedInEmail = ref
         .watch(supabaseUserStreamProvider)
         .value
@@ -481,53 +481,55 @@ class _MafqudHomePageState extends ConsumerState<MafqudHomePage> {
 
     return Directionality(
       textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        backgroundColor: theme.scaffoldBackgroundColor,
-        appBar: HomeAppBar(
-          isAr: isAr,
-          onNotificationTap: () {
-            setState(() {
-              _currentTab = 2;
-              _showProfileSettings = false;
-            });
-          },
-          onStatsTap: () {
-            final page = _currentTab == 1
-                ? const CommunitiesStatisticsPage()
-                : const SummaryPage();
-            Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
-          },
-          isProfileTab: _currentTab == 3,
-          isPlatformAdmin: isPlatformAdmin,
-          onAdminTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const AdminDashboardPage()),
+      child: AppWaveBackground(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: HomeAppBar(
+            isAr: isAr,
+            onNotificationTap: () {
+              setState(() {
+                _currentTab = 2;
+                _showProfileSettings = false;
+              });
+            },
+            onStatsTap: () {
+              final page = _currentTab == 1
+                  ? const CommunitiesStatisticsPage()
+                  : const SummaryPage();
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+            },
+            isProfileTab: _currentTab == 3,
+            isPlatformAdmin: isPlatformAdmin,
+            onAdminTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AdminDashboardPage()),
+            ),
+            isSettingsOpen: _showProfileSettings,
+            onSettingsTap: _toggleProfileSettings,
           ),
-          isSettingsOpen: _showProfileSettings,
-          onSettingsTap: _toggleProfileSettings,
-        ),
-        body: IndexedStack(
-          index: _currentTab,
-          children: [
-            _buildHomeTab(isAr),
-            const MafqudCommunitiesPage(),
-            _buildNotificationsTab(isAr),
-            MafqudProfilePage(key: _profilePageKey),
-          ],
-        ),
-        bottomNavigationBar: HomeBottomNav(
-          isAr: isAr,
-          currentIndex: _currentTab == 2 ? -1 : _currentTab,
-          onTabSelected: _onTabChanged,
-          onMiddleActionTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const CreatePostPage(
-                  postStatus: PostStatus.missing,
-                  category: PostCategory.people,
+          body: IndexedStack(
+            index: _currentTab,
+            children: [
+              _buildHomeTab(isAr),
+              const MafqudCommunitiesPage(),
+              _buildNotificationsTab(isAr),
+              MafqudProfilePage(key: _profilePageKey),
+            ],
+          ),
+          bottomNavigationBar: HomeBottomNav(
+            isAr: isAr,
+            currentIndex: _currentTab == 2 ? -1 : _currentTab,
+            onTabSelected: _onTabChanged,
+            onMiddleActionTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const CreatePostPage(
+                    postStatus: PostStatus.missing,
+                    category: PostCategory.people,
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );

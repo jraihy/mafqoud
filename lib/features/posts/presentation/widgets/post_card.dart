@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:mafqud/core/providers/locale_controller.dart';
 import 'package:mafqud/core/theme/app_dimens.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
+import 'package:mafqud/core/utils/text_direction_utils.dart';
 import 'package:mafqud/core/utils/time_ago.dart';
 import 'package:mafqud/features/auth/application/auth_controller.dart';
 import 'package:mafqud/features/posts/application/posts_providers.dart';
@@ -160,27 +161,35 @@ class PostCard extends ConsumerWidget {
   }
 
   Widget _pill(String text, Color bg, Color fg) {
+    final isSolid = bg.a >= 0.8;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+      padding: EdgeInsets.symmetric(
+        horizontal: isSolid ? 10 : 8,
+        vertical: isSolid ? 4.5 : 2.5,
+      ),
       decoration: BoxDecoration(
-        color: bg.withValues(alpha: 0.9),
+        color: bg,
         borderRadius: BorderRadius.circular(AppRadius.pill),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.18),
+          color: isSolid
+              ? Colors.white.withValues(alpha: 0.18)
+              : fg.withValues(alpha: 0.16),
           width: 0.8,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.2),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        boxShadow: isSolid
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.16),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : null,
       ),
       child: Text(
         text,
         style: GoogleFonts.tajawal(
-          fontSize: 11,
+          fontSize: isSolid ? 11 : 10.5,
           fontWeight: FontWeight.w800,
           color: fg,
         ),
@@ -606,38 +615,70 @@ class PostCard extends ConsumerWidget {
             children: [
               Expanded(
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     PostAuthorAvatar(
                       photoUrl: post.authorPhotoUrl,
                       tokens: t,
                       radius: 17,
                     ),
-                    const SizedBox(width: 7),
-                    Flexible(
-                      child: Text(
-                        post.reporterName.isNotEmpty
-                            ? post.reporterName
-                            : (isAr ? 'مستخدم' : 'User'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.tajawal(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: t.textPrimary,
-                        ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  post.reporterName.isNotEmpty
+                                      ? post.reporterName
+                                      : (isAr ? 'مستخدم' : 'User'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.tajawal(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: t.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              if (post.isAuthorVerified) ...[
+                                const SizedBox(width: 4),
+                                Tooltip(
+                                  message: isAr ? 'حساب موثق' : 'Verified account',
+                                  child: Icon(
+                                    Icons.verified_rounded,
+                                    size: 14,
+                                    color: t.brandPrimary,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              _pill(
+                                post.category.label(isAr),
+                                t.brandPrimary.withValues(alpha: 0.1),
+                                t.brandPrimary,
+                              ),
+                              if (post.resolution != PostResolution.open)
+                                _pill(
+                                  post.resolution.label(isAr),
+                                  post.resolution == PostResolution.resolved
+                                      ? t.success
+                                      : t.scrim,
+                                  t.textOnBrand,
+                                ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                    if (post.isAuthorVerified) ...[
-                      const SizedBox(width: 4),
-                      Tooltip(
-                        message: isAr ? 'حساب موثق' : 'Verified account',
-                        child: Icon(
-                          Icons.verified_rounded,
-                          size: 14,
-                          color: t.brandPrimary,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -647,48 +688,44 @@ class PostCard extends ConsumerWidget {
               _buildActionsMenu(context, ref, t, isAr, isOwner),
             ],
           ),
-          const SizedBox(height: 7),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              _pill(
-                post.category.label(isAr),
-                t.brandPrimary.withValues(alpha: 0.1),
-                t.brandPrimary,
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: Text(
+              post.title,
+              textDirection: detectTextDirection(
+                post.title,
+                fallbackIsArabic: isAr,
               ),
-              if (post.resolution != PostResolution.open)
-                _pill(
-                  post.resolution.label(isAr),
-                  post.resolution == PostResolution.resolved
-                      ? t.success
-                      : t.scrim,
-                  t.textOnBrand,
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            post.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.tajawal(
-              fontSize: 16.5,
-              fontWeight: FontWeight.w800,
-              color: t.textPrimary,
-              height: 1.35,
+              textAlign: TextAlign.start,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.tajawal(
+                fontSize: 16.5,
+                fontWeight: FontWeight.w800,
+                color: t.textPrimary,
+                height: 1.35,
+              ),
             ),
           ),
           if (post.body.trim().isNotEmpty) ...[
             const SizedBox(height: 4),
-            Text(
-              post.body,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                color: t.textSecondary,
-                height: 1.45,
+            SizedBox(
+              width: double.infinity,
+              child: Text(
+                post.body,
+                textDirection: detectTextDirection(
+                  post.body,
+                  fallbackIsArabic: isAr,
+                ),
+                textAlign: TextAlign.start,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: t.textSecondary,
+                  height: 1.45,
+                ),
               ),
             ),
           ],
@@ -704,6 +741,14 @@ class PostCard extends ConsumerWidget {
                       : (post.geoPoint != null
                             ? (isAr ? 'موقع محدد على الخريطة' : 'Pinned on map')
                             : (isAr ? 'غير محدد' : 'Not specified')),
+                  textDirection: detectTextDirection(
+                    post.location.isNotEmpty
+                        ? post.location
+                        : (post.geoPoint != null
+                              ? (isAr ? 'موقع محدد على الخريطة' : 'Pinned on map')
+                              : (isAr ? 'غير محدد' : 'Not specified')),
+                    fallbackIsArabic: isAr,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.tajawal(
