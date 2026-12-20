@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mafqud/core/constants/app_strings.dart';
 import 'package:mafqud/core/theme/theme_extensions.dart';
@@ -35,21 +36,28 @@ class HomeAppBar extends ConsumerWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
-    final softFill = Colors.white.withValues(alpha: 0.16);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fgColor = isDark ? Colors.white : const Color(0xFF0A2E5C);
+    final pillFill = isDark
+        ? const Color(0xFF13223B).withValues(alpha: 0.72)
+        : Colors.white.withValues(alpha: 0.80);
+    final pillBorder = isDark
+        ? Colors.white.withValues(alpha: 0.14)
+        : const Color(0xFF0A2E5C).withValues(alpha: 0.08);
     final unreadCount = ref.watch(unreadNotificationsCountProvider);
 
     return Directionality(
       textDirection: TextDirection.ltr,
       child: AppBar(
         toolbarHeight: 68,
-        backgroundColor: t.brandPrimary,
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
+        foregroundColor: fgColor,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
         automaticallyImplyLeading: false,
-        leadingWidth: isProfileTab ? 64 : 145,
+        leadingWidth: isProfileTab ? 64 : 132,
         leading: isProfileTab
             ? IconButton(
                 tooltip: isSettingsOpen
@@ -60,33 +68,53 @@ class HomeAppBar extends ConsumerWidget implements PreferredSizeWidget {
                   isSettingsOpen
                       ? CupertinoIcons.back
                       : CupertinoIcons.gear_alt,
-                  color: Colors.white,
+                  color: fgColor,
                 ),
               )
             : _HeaderAction(
-                icon: CupertinoIcons.chart_bar,
+                icon: Icons.bar_chart_rounded,
                 label: isAr ? 'الإحصائيات' : 'Stats',
                 onTap:
                     onStatsTap ??
                     () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const SummaryPage()),
                     ),
-                fill: softFill,
+                fill: pillFill,
+                border: pillBorder,
+                iconColor: isDark
+                    ? const Color(0xFF60A5FA)
+                    : t.brandPrimary,
+                textColor: fgColor,
+                isDark: isDark,
               ),
         title: Directionality(
           textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
-          child: Text(
-            AppStrings.appName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.tajawal(
-              fontSize: 23,
-              height: 1.15,
-              letterSpacing: isAr ? 0 : 0.2,
-              fontWeight: FontWeight.w900,
-              color: Colors.white,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SvgPicture.asset(
+                'assets/icons/app_icon.svg',
+                width: 28,
+                height: 28,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  AppStrings.appName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.tajawal(
+                    fontSize: 22,
+                    height: 1.15,
+                    letterSpacing: isAr ? 0 : 0.2,
+                    fontWeight: FontWeight.w900,
+                    color: fgColor,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         actions: isProfileTab
@@ -95,15 +123,14 @@ class HomeAppBar extends ConsumerWidget implements PreferredSizeWidget {
                       Padding(
                         padding: const EdgeInsetsDirectional.only(end: 10),
                         child: IconButton(
-                          tooltip: isAr
-                              ? 'لوحة الإدارة'
-                              : 'Admin dashboard',
+                          tooltip: isAr ? 'لوحة الإدارة' : 'Admin dashboard',
                           onPressed: onAdminTap,
                           style: IconButton.styleFrom(
-                            backgroundColor: softFill,
-                            foregroundColor: Colors.white,
+                            backgroundColor: pillFill,
+                            foregroundColor: fgColor,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
+                              side: BorderSide(color: pillBorder),
                             ),
                           ),
                           icon: const Icon(
@@ -121,7 +148,7 @@ class HomeAppBar extends ConsumerWidget implements PreferredSizeWidget {
                   icon: Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      const Icon(CupertinoIcons.bell, color: Colors.white),
+                      Icon(CupertinoIcons.bell, color: fgColor),
                       if (unreadCount > 0)
                         Positioned(
                           right: -8,
@@ -163,12 +190,20 @@ class _HeaderAction extends StatelessWidget {
     required this.label,
     required this.onTap,
     required this.fill,
+    required this.border,
+    required this.iconColor,
+    required this.textColor,
+    required this.isDark,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
   final Color fill;
+  final Color border;
+  final Color iconColor;
+  final Color textColor;
+  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
@@ -179,25 +214,33 @@ class _HeaderAction extends StatelessWidget {
         child: GestureDetector(
           onTap: onTap,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
             decoration: BoxDecoration(
               color: fill,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: border, width: 1),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 15, color: Colors.white),
+                Icon(icon, size: 16, color: iconColor),
                 const SizedBox(width: 5),
                 Flexible(
                   child: Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.notoNaskhArabic(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                    style: GoogleFonts.tajawal(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: textColor,
                     ),
                   ),
                 ),
